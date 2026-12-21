@@ -38,7 +38,7 @@ Needs Python 3.8+ (standard library only) and bash (Git Bash on Windows, which C
 | `/footprint mute` / `mute --week` / `unmute` | Silence the commentary |
 | `/footprint team <spend.csv> [--roast]` | Team page from the admin spend export (owners only) |
 
-Milestone messages appear after a response once your day crosses another 200 Wh (central estimate). They are shown to you and never enter the model's context.
+Milestone messages appear after a response once your day crosses another 200 Wh (central estimate). They are shown to you and never enter the model's context. Each one comes from the auditor, whose face sours as the day gets heavier: 🧐 🤨 😤, or in evil mode 😠 😡 😈.
 
 ## Tone packs
 

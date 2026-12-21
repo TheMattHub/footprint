@@ -29,8 +29,17 @@ def today_summary(db, factors):
     return report.summarize(ledger.totals(db, t, t), factors)
 
 
-def evil_tier(n):
+def day_tier(n):
+    """How heavy the day is, from today's milestone count: 1 (1-2), 2 (3-5), 3 (6+)."""
     return 1 if n <= 2 else 2 if n <= 5 else 3
+
+
+# The auditor's face on milestone messages: it sours as the day gets heavier, meaner in evil mode.
+FACES = {"gentle": ("🧐", "🤨", "😤"), "evil": ("😠", "😡", "😈")}
+
+
+def face(mode, n):
+    return FACES.get(mode, FACES["gentle"])[day_tier(n) - 1]
 
 
 def status_text(db, factors, cfg, s):
@@ -108,11 +117,11 @@ def cmd_hook(_args):
             return
         ledger.kv_set(db, "milestone", {"day": date.today().isoformat(), "n": n})
         bags = ledger.kv_get(db, "bags", {})
-        tier = evil_tier(n) if cfg["mode"] == "evil" else None
+        tier = day_tier(n) if cfg["mode"] == "evil" else None
         msg = messages.pick(f"{cfg['mode']}/milestone", bags, s["values"], tier)
         ledger.kv_set(db, "bags", bags)
     if msg:
-        print(json.dumps({"systemMessage": f"🌍 {msg}"}))
+        print(json.dumps({"systemMessage": f"{face(cfg['mode'], n)} {msg}"}))
 
 
 def cmd_receipt(args):

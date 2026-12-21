@@ -14,7 +14,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PLUGIN = os.path.join(ROOT, "plugins", "footprint")
 sys.path.insert(0, PLUGIN)
 
-from footprint import core, ledger, messages, report  # noqa: E402
+from footprint import cli, core, ledger, messages, report  # noqa: E402
 
 
 def assistant_line(mid, out=500, inp=10, cw=1000, cr=20000, model="claude-opus-4-5-20251101", ts=None):
@@ -110,6 +110,13 @@ class TestPacks(unittest.TestCase):
         self.assertEqual(tiers, {1, 2, 3})
 
 
+class TestFaces(unittest.TestCase):
+    def test_faces_escalate_by_tier(self):
+        self.assertEqual([cli.face("gentle", n) for n in (1, 2, 3, 5, 6, 40)], ["🧐", "🧐", "🤨", "🤨", "😤", "😤"])
+        self.assertEqual([cli.face("evil", n) for n in (1, 3, 6)], ["😠", "😡", "😈"])
+        self.assertEqual(cli.face("unknown-mode", 1), "🧐")
+
+
 class TestHook(Env):
     def run_fp(self, *args, stdin=""):
         env = dict(os.environ, CLAUDE_CONFIG_DIR=os.path.join(self.tmp.name, "claude"))
@@ -124,7 +131,8 @@ class TestHook(Env):
         r = self.run_fp("hook", stdin=json.dumps({"transcript_path": self.transcript}))
         self.assertEqual(r.returncode, 0, r.stderr)
         msg = json.loads(r.stdout)["systemMessage"]
-        self.assertTrue(msg.startswith("🌍 "))
+        self.assertIn(msg[0], cli.FACES["gentle"])
+        self.assertEqual(msg[1], " ")
         status = [n for n in os.listdir(os.environ["FOOTPRINT_HOME"]) if n.startswith("statusline-")]
         self.assertEqual(len(status), 1)
         with open(os.path.join(os.environ["FOOTPRINT_HOME"], status[0]), encoding="utf-8") as f:
