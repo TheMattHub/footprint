@@ -3,7 +3,7 @@
 An environmental receipt for your Claude tokens. Footprint estimates the energy, water and CO2e behind your Claude Code use and puts it in your status line, with gentle (or, if you ask for it, evil) commentary.
 
 ```
-🌍 11.6 L 💧 3.8 tree-days today ▂▃▅▇ · The glaciers are watching.
+Today: 💧 11.6 L of water · 🌳 620 g CO2 ▂▃▅▇ · The glaciers are watching.
 ```
 
 - **Zero model tokens.** Arithmetic runs in a local script; messages are pre-written. The only command that touches the model is `/footprint`, and only when you run it.

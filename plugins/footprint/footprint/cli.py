@@ -52,7 +52,10 @@ def status_text(db, factors, cfg, s):
         ledger.kv_set(db, "bags", bags)
         ledger.kv_set(db, "quip", st)
     quip = f" · {st['text']}" if st["text"] else ""
-    return f"🌍 {v['water_l']} L 💧 {v['tree_days']} tree-days today {spark}{quip}"
+    # Grams below 1 kg, so a light day doesn't read "0.0 kg".
+    co2_g = s["impact"]["co2_g"]["central"]
+    co2 = f"{co2_g / 1000:,.1f} kg" if co2_g >= 1000 else f"{co2_g:,.0f} g"
+    return f"Today: 💧 {v['water_l']} L of water · 🌳 {co2} CO2 {spark}{quip}"
 
 
 def write_status(text):

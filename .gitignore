@@ -3,3 +3,4 @@ __pycache__/
 *.csv
 footprint-team/
 .DS_Store
+.superpowers/

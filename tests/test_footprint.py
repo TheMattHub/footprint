@@ -127,6 +127,10 @@ class TestHook(Env):
         self.assertTrue(msg.startswith("🌍 "))
         status = [n for n in os.listdir(os.environ["FOOTPRINT_HOME"]) if n.startswith("statusline-")]
         self.assertEqual(len(status), 1)
+        with open(os.path.join(os.environ["FOOTPRINT_HOME"], status[0]), encoding="utf-8") as f:
+            line = f.read()
+        self.assertRegex(line, r"^Today: 💧 [\d.,]+ L of water · 🌳 [\d.,]+ (g|kg) CO2 ")
+        self.assertNotIn("tree-days", line)
         # same usage again: no new milestone, no output
         r2 = self.run_fp("hook", stdin=json.dumps({"transcript_path": self.transcript}))
         self.assertEqual(r2.stdout.strip(), "")
