@@ -1,6 +1,6 @@
 """Footprint command line. Every entry point the plugin uses goes through here.
 
-The Stop hook must never break Claude Code: any error is logged to ~/.footprint/error.log
+The hook must never break the user's session (Claude Code, Codex or Gemini CLI): any error is logged to ~/.footprint/error.log
 and the hook exits 0 with no output.
 """
 import json
@@ -81,19 +81,14 @@ def write_status(text):
         f.write(text)
 
 
-def refresh(db, factors, transcript_path=None):
-    """Ingest new usage. First run backfills 7 days so the numbers are not zero on day one."""
-    if transcript_path:
-        project_dir = os.path.dirname(transcript_path)
-        projects_root = os.path.dirname(project_dir)
-    else:
-        cfg_dir = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
-        projects_root = project_dir = os.path.join(cfg_dir, "projects")
-    if not ledger.kv_get(db, "backfilled"):
-        ledger.scan(db, projects_root, max_age_days=7)
-        ledger.kv_set(db, "backfilled", date.today().isoformat())
-    elif os.path.isdir(project_dir):
-        ledger.scan(db, project_dir)  # includes subagent transcripts in subfolders
+def refresh(db, transcript_path=None):
+    """Ingest new usage from every tool's log folder, files touched in the last 7 days (which is
+    also the first run's backfill). Walking all folders costs tens of milliseconds, so the hook
+    does it every time instead of keeping per-tool rules."""
+    for root in ledger.roots().values():
+        ledger.scan(db, root, max_age_days=7)
+    if transcript_path:  # in case the tool's folder sits where roots() cannot see it
+        ledger.ingest_file(db, transcript_path)
 
 
 def cmd_hook(_args):
@@ -104,7 +99,7 @@ def cmd_hook(_args):
     factors = core.load_factors()
     db = ledger.connect()
     with db:
-        refresh(db, factors, data.get("transcript_path"))
+        refresh(db, data.get("transcript_path"))
         cfg = config(db)
         s = today_summary(db, factors)
         write_status(status_text(db, factors, cfg, s))
@@ -130,7 +125,7 @@ def cmd_receipt(args):
     factors = core.load_factors()
     db = ledger.connect()
     with db:
-        refresh(db, factors)
+        refresh(db)
     since = (date.today() - timedelta(days=days - 1)).isoformat()
     s = report.summarize(ledger.totals(db, since), factors)
     label = "today" if days == 1 else f"last {days} days"
@@ -141,7 +136,7 @@ def cmd_report(args):
     factors = core.load_factors()
     db = ledger.connect()
     with db:
-        refresh(db, factors)
+        refresh(db)
     days = ledger.daily(db, 30)
     pts = []
     for i in range(29, -1, -1):
@@ -160,7 +155,7 @@ def cmd_report(args):
                 report.receipt(f"last 30 days · {date.today().isoformat()}", s30, factors)) + "</pre>")
     path = os.path.join(ledger.home(), "report.html")
     with open(path, "w", encoding="utf-8") as f:
-        f.write(report.page("Your AI footprint", "Last 30 days of Claude Code, computed on this machine", body, factors))
+        f.write(report.page("Your AI footprint", "Last 30 days of your coding agents, computed on this machine", body, factors))
     print(path)
     if "--open" in args:
         webbrowser.open("file://" + path)

@@ -16,11 +16,21 @@ def load_factors(path=None):
         return json.load(f)
 
 
+# Model name -> family, first match wins (all substrings must appear). Specific before general:
+# "gpt-5.3-codex" must hit codex before gpt. Multipliers live in factors.json.
+FAMILIES = (
+    ("fable", ("fable",)), ("opus", ("opus",)), ("sonnet", ("sonnet",)), ("haiku", ("haiku",)),
+    ("gpt-codex", ("codex",)), ("gpt-small", ("gpt", "luna")), ("gpt-small", ("gpt", "mini")),
+    ("gpt-small", ("gpt", "nano")), ("gpt-mid", ("gpt", "terra")), ("gpt", ("gpt-",)),
+    ("gemini-pro", ("gemini", "pro")), ("gemini-flash", ("gemini", "flash")),
+)
+
+
 def model_family(model):
     """'claude-opus-4-5-20251101' -> 'opus'. Unknown models return None and are not estimated."""
     m = (model or "").lower()
-    for fam in ("opus", "sonnet", "haiku"):
-        if fam in m:
+    for fam, parts in FAMILIES:
+        if all(p in m for p in parts):
             return fam
     return None
 

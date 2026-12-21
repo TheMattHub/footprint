@@ -1,5 +1,5 @@
 {
-  "revision": "2026-12-21.2",
+  "revision": "2026-12-21.3",
   "notes": "Estimates, not measurements. Anthropic publishes no energy data. Bands are wide on purpose. See README 'Method'.",
   "energy_wh_per_mtok": {
     "input":       {"low": 100, "central": 200, "high": 390},
@@ -8,8 +8,10 @@
     "cache_read":  {"low": 10,  "central": 20,  "high": 39}
   },
   "energy_notes": "High = Simon P. Couch's pessimistic Claude Code estimate (Epoch AI GPT-4o figure back-solved with Anthropic price ratios). Central = his non-pessimistic case, same ratios. Low = half of central, matching the lower quartile of Microsoft Research's per-query estimate (0.18 vs 0.34 Wh). Extended thinking counts as output.",
-  "family_multiplier": {"opus": 1.0, "sonnet": 0.6, "haiku": 0.2},
-  "family_notes": "Proxy: ratio of list prices per token, the same reasoning the energy figures use. Unknown model families are not estimated; they are counted and reported separately.",
+  "family_multiplier": {"opus": 1.0, "sonnet": 0.6, "haiku": 0.2, "fable": 1.6,
+                        "gpt": 1.1, "gpt-mid": 0.44, "gpt-small": 0.044, "gpt-codex": 0.46,
+                        "gemini-pro": 0.44, "gemini-flash": 0.15},
+  "family_notes": "Proxy: ratio of list prices per token to the model the energy figures were built on (Claude Opus 4.5, $5 in / $25 out per million), mean of the input and output ratios. Prices from the vendors' pricing pages, 2026-12-21: Fable 5.2 $8/$40; gpt-5.5 $5/$30 (used for every other gpt-5.x); gpt-5.6-terra $2/$12; gpt-5.6-luna $0.20/$1.20 (also used for mini and nano); gpt-5.3-codex $1.75/$14 (used for every codex model); gemini-3.1-pro $2/$12; gemini-3.8-flash $0.75/$3.75. Across vendors a price ratio is a weak proxy for energy: prices also reflect hardware, margins and promotions. Unknown model families are not estimated; they are counted and reported separately.",
   "grid_kg_co2e_per_kwh": {"low": 0.125, "central": 0.287, "high": 0.4},
   "grid_notes": "Low = implied by Google's Gemini disclosure (0.03 g / 0.24 Wh). Central = AWS grid factor used by centrail.org. High = approximate US grid average, to verify.",
   "water_l_per_kwh": {"low": 1.8, "central": 5.27, "high": 12.0},
@@ -35,6 +37,9 @@
     "https://cloud.google.com/blog/products/infrastructure/measuring-the-environmental-impact-of-ai-inference",
     "https://techbytes.app/posts/how-to-estimate-claude-codes-carbon-footprint/",
     "https://www.epa.gov/energy/greenhouse-gas-equivalencies-calculator-calculations-and-references",
-    "https://support.claude.com/en/articles/12883420-view-usage-analytics-for-team-and-enterprise-plans"
+    "https://support.claude.com/en/articles/12883420-view-usage-analytics-for-team-and-enterprise-plans",
+    "https://platform.claude.com/docs/en/about-claude/pricing",
+    "https://developers.openai.com/api/docs/pricing",
+    "https://aistudio.google.com/docs/pricing"
   ]
 }

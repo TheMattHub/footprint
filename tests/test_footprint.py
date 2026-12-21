@@ -9,6 +9,7 @@ import sys
 import tempfile
 import unittest
 from datetime import datetime, timezone
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PLUGIN = os.path.join(ROOT, "plugins", "footprint")
@@ -25,11 +26,43 @@ def assistant_line(mid, out=500, inp=10, cw=1000, cr=20000, model="claude-opus-4
                            "cache_creation_input_tokens": cw, "cache_read_input_tokens": cr}}}) + "\n"
 
 
+def codex_lines(session, steps, model="gpt-5.5"):
+    """Codex rollout: steps are (input, cached, output) per model call, each followed by a
+    re-emitted total like the real logs. Synthetic numbers, real field shapes."""
+    ts = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    out = [{"type": "session_meta", "payload": {"id": session}},
+           {"type": "turn_context", "payload": {"model": model}}]
+    total = 0
+    for inp, cached, o in steps:
+        total += inp + o
+        last = {"input_tokens": inp, "cached_input_tokens": cached, "output_tokens": o,
+                "reasoning_output_tokens": 0, "total_tokens": inp + o}
+        ev = {"type": "event_msg", "timestamp": ts, "payload": {"type": "token_count", "info": {
+            "last_token_usage": last, "total_token_usage": dict(last, total_tokens=total)}}}
+        out += [ev, ev]
+    return [json.dumps(x) + "\n" for x in out]
+
+
+def gemini_line(mid, tokens=None, model="gemini-3.1-pro-preview"):
+    ts = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    msg = {"id": mid, "timestamp": ts, "type": "gemini", "content": "", "model": model}
+    if tokens:
+        msg["tokens"] = dict(zip(("input", "output", "cached", "thoughts", "tool"), tokens))
+    return json.dumps(msg) + "\n"
+
+
 class Env(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)  # cleanups run LIFO, after any the test registers
-        os.environ["FOOTPRINT_HOME"] = os.path.join(self.tmp.name, "fp")
+        # Every tool folder points into the temp dir, so no test ever reads the real ~/.claude etc.
+        env = mock.patch.dict(os.environ, {
+            "FOOTPRINT_HOME": os.path.join(self.tmp.name, "fp"),
+            "CLAUDE_CONFIG_DIR": os.path.join(self.tmp.name, "claude"),
+            "CODEX_HOME": os.path.join(self.tmp.name, "codex"),
+            "GEMINI_CLI_HOME": os.path.join(self.tmp.name, "gemhome")})
+        env.start()
+        self.addCleanup(env.stop)
         self.projects = os.path.join(self.tmp.name, "claude", "projects", "proj")
         os.makedirs(self.projects)
         self.transcript = os.path.join(self.projects, "session.jsonl")
@@ -55,6 +88,55 @@ class TestLedger(Env):
         self.assertEqual(ledger.totals(db, "0000-01-01")["claude-opus-4-5-20251101"]["output"], 1007)
 
 
+class TestSources(Env):
+    def ingest_in_two_halves(self, path, lines):
+        db = ledger.connect()
+        self.addCleanup(db.close)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        half = len(lines) // 2
+        with open(path, "w") as f:
+            f.writelines(lines[:half])
+        ledger.ingest_file(db, path)
+        with open(path, "a") as f:
+            f.writelines(lines[half:])
+        ledger.ingest_file(db, path)
+        ledger.ingest_file(db, path)
+        return ledger.totals(db, "0000-01-01")
+
+    def test_codex(self):
+        steps = [(1000, 800, 50), (2000, 1900, 70), (3000, 2500, 90)]
+        lines = codex_lines("parent", steps)
+        zero = json.loads(lines[-1])  # a context-window event with no new usage
+        zero["payload"]["info"]["total_token_usage"]["total_tokens"] = 258400
+        zero["payload"]["info"]["last_token_usage"] = {"total_tokens": 0}
+        lines.append(json.dumps(zero) + "\n")
+        t = self.ingest_in_two_halves(os.path.join(self.tmp.name, "rollout-a.jsonl"), lines)
+        self.assertEqual(t["gpt-5.5"], {"input": 800, "output": 210, "cache_write": 0, "cache_read": 5200})
+
+    def test_codex_fork_keeps_both_sessions(self):
+        # A forked session carries its parent's session_meta too; same totals must not merge.
+        steps = [(1000, 0, 10)]
+        fork = codex_lines("fork", steps)[:1] + codex_lines("parent", steps)
+        db = ledger.connect()
+        self.addCleanup(db.close)
+        for name, lines in (("rollout-p.jsonl", codex_lines("parent", steps)), ("rollout-f.jsonl", fork)):
+            with open(os.path.join(self.tmp.name, name), "w") as f:
+                f.writelines(lines)
+            ledger.ingest_file(db, os.path.join(self.tmp.name, name))
+        self.assertEqual(ledger.totals(db, "0000-01-01")["gpt-5.5"]["output"], 20)
+
+    def test_gemini(self):
+        lines = [json.dumps({"sessionId": "s", "startTime": "2026-12-21T09:00:00Z"}) + "\n",
+                 json.dumps({"id": "u1", "type": "user", "content": "x"}) + "\n",
+                 gemini_line("g1"),  # written before its tokens arrive
+                 gemini_line("g1", (1200, 40, 1000, 60, 5)),  # input, output, cached, thoughts, tool
+                 json.dumps({"$patch": {"removeIds": ["u1"]}}) + "\n",
+                 gemini_line("g2", (300, 10, 0, 0, 0))]
+        path = os.path.join(self.tmp.name, "gemhome", ".gemini", "tmp", "p", "chats", "session-x.jsonl")
+        t = self.ingest_in_two_halves(path, lines)
+        self.assertEqual(t["gemini-3.1-pro-preview"], {"input": 505, "output": 110, "cache_write": 0, "cache_read": 1000})
+
+
 class TestImpact(unittest.TestCase):
     def test_arithmetic(self):
         f = core.load_factors()
@@ -68,9 +150,19 @@ class TestImpact(unittest.TestCase):
 
     def test_unknown_model_not_estimated(self):
         f = core.load_factors()
-        s = report.summarize({"gpt-9": {"output": 1000}, "claude-haiku-4-5": {"output": 1000}}, f)
+        s = report.summarize({"llama-9": {"output": 1000}, "claude-haiku-4-5": {"output": 1000}}, f)
         self.assertEqual(s["unknown_tokens"], 1000)
         self.assertAlmostEqual(s["impact"]["wh"]["central"], 0.2 * 990 / 1000)
+
+    def test_families(self):
+        f = core.load_factors()
+        names = {"claude-opus-4-5-20251101": "opus", "gpt-5.2-codex": "gpt-codex", "codex-auto-review": "gpt-codex",
+                 "gpt-5.5": "gpt", "gpt-5.6-luna": "gpt-small", "gpt-5-mini": "gpt-small",
+                 "gemini-3.1-pro-preview": "gemini-pro", "gemini-3.8-flash": "gemini-flash", "llama3.1:8b": None}
+        for model, fam in names.items():
+            self.assertEqual(core.model_family(model), fam, model)
+        for fam, _ in core.FAMILIES:
+            self.assertIn(fam, f["family_multiplier"])
 
     def test_worked_example_median_day(self):
         # Couch's median Claude Code day, 1.3 kWh at the high band, from the design doc.
@@ -156,6 +248,21 @@ class TestHook(Env):
         rec = self.run_fp("receipt", "today")
         self.assertIn("FOOTPRINT", rec.stdout)
         self.assertIn("1,000,000", rec.stdout)
+
+
+class TestAllTools(Env):
+    def test_receipt_counts_every_tool_without_bash(self):
+        with open(self.transcript, "w") as f:
+            f.write(assistant_line("m1", out=1000))
+        codex = os.path.join(self.tmp.name, "codex", "sessions", "2026", "12", "21", "rollout-x.jsonl")
+        gem = os.path.join(self.tmp.name, "gemhome", ".gemini", "tmp", "p", "chats", "session-x.jsonl")
+        for path, lines in ((codex, codex_lines("s", [(0, 0, 200)])), (gem, [gemini_line("g", (0, 30, 0, 0, 0))])):
+            os.makedirs(os.path.dirname(path))
+            with open(path, "w") as f:
+                f.writelines(lines)
+        r = subprocess.run([sys.executable, PLUGIN, "receipt", "today"], capture_output=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertRegex(r.stdout.decode("utf-8", "replace"), r"output\s+1,230\b")
 
 
 class TestTeam(Env):

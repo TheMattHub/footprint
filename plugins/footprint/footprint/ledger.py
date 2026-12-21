@@ -1,10 +1,12 @@
-"""Local ledger: reads Claude Code transcripts incrementally into SQLite.
+"""Local ledger: reads coding agents' own usage logs incrementally into SQLite.
 
 Design notes:
 - Only usage counters are stored (message id, day, model, four token counts). No prompts, no paths.
-- Transcripts are append-only JSONL; we keep a byte offset per file and read only new bytes.
+- Logs are append-only JSONL; we keep a byte offset per file and read only new bytes.
 - Streamed responses repeat one message id on several lines; the upsert keeps the max of
   each counter, so re-reading or duplicates never double count.
+- A source is a root folder plus a line parser. Every parser maps its tool's log line onto the same
+  record, so the rest of Footprint never knows which tool the tokens came from. Parsers never raise.
 """
 import json
 import os
@@ -48,12 +50,17 @@ def _local_day(ts):
         return date.today().isoformat()
 
 
-def parse_line(line):
-    """One transcript line -> (id, day, model, in, out, cw, cr) or None."""
-    try:
-        obj = json.loads(line)
-    except ValueError:
-        return None
+def roots():
+    """Where each tool keeps its logs, relocatable by the tool's own environment variable."""
+    user = os.path.expanduser("~")
+    return {
+        "claude": os.path.join(os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(user, ".claude"), "projects"),
+        "codex": os.path.join(os.environ.get("CODEX_HOME") or os.path.join(user, ".codex"), "sessions"),
+        "gemini": os.path.join(os.environ.get("GEMINI_CLI_HOME") or user, ".gemini", "tmp"),
+    }
+
+
+def _claude(obj, _state):
     msg = obj.get("message") if isinstance(obj, dict) else None
     if obj.get("type") != "assistant" or not isinstance(msg, dict):
         return None
@@ -75,6 +82,55 @@ def parse_line(line):
     )
 
 
+def _codex(obj, state):
+    """Codex CLI rollout line. Tokens are on event_msg/token_count; the model is on an earlier
+    turn_context line, so it is carried in `state` (persisted per file between reads).
+    OpenAI counts cached input inside input_tokens and reasoning inside output_tokens.
+    Ids use the file name (it holds the session uuid), not session_meta: a forked session also
+    carries its parent's session_meta, and keying on that would merge the two sessions' steps."""
+    t, p = obj.get("type"), obj.get("payload")
+    if not isinstance(p, dict):
+        return None
+    if t == "turn_context":
+        state["model"] = p.get("model") or state.get("model")
+    elif t == "event_msg" and p.get("type") == "token_count" and isinstance(p.get("info"), dict):
+        total = (p["info"].get("total_token_usage") or {}).get("total_tokens")
+        last = p["info"].get("last_token_usage") or {}
+        if total is None or total == state.get("total"):
+            return None  # Codex re-emits the same running total; count each step once
+        state["total"] = total
+        if not last.get("total_tokens"):
+            return None
+        inp, cached = int(last.get("input_tokens") or 0), int(last.get("cached_input_tokens") or 0)
+        return (f"codex:{state['file']}:{total}", _local_day(obj.get("timestamp")),
+                state.get("model") or "unknown", max(0, inp - cached), int(last.get("output_tokens") or 0),
+                0, cached)
+    return None
+
+
+def _gemini(obj, _state):
+    """Gemini CLI chat line. A message line is re-appended when its tokens arrive, so ids repeat;
+    the upsert keeps the max. Gemini counts cached tokens inside input and thoughts apart from
+    output (they are billed as output); tool-use prompt tokens are extra input."""
+    t = obj.get("tokens")
+    if not isinstance(t, dict) or not obj.get("id"):
+        return None
+    inp, cached = int(t.get("input") or 0), int(t.get("cached") or 0)
+    return (f"gemini:{obj['id']}", _local_day(obj.get("timestamp")), obj.get("model") or "unknown",
+            max(0, inp - cached) + int(t.get("tool") or 0),
+            int(t.get("output") or 0) + int(t.get("thoughts") or 0), 0, cached)
+
+
+def parse(obj, state):
+    """Any tool's log line -> record or None. The line's own shape says which tool wrote it, so
+    files need no classifying (Gemini subagent logs, for one, have no telltale name)."""
+    if isinstance(obj.get("payload"), dict):
+        return _codex(obj, state)
+    if obj.get("type") == "gemini":
+        return _gemini(obj, state)
+    return _claude(obj, state)
+
+
 UPSERT = """
 INSERT INTO msgs VALUES (?,?,?,?,?,?,?)
 ON CONFLICT(id) DO UPDATE SET
@@ -94,16 +150,26 @@ def ingest_file(db, path):
         return 0
     if st.st_size < offset:  # truncated or replaced: start over, the upsert dedupes
         offset = 0
+    # Codex names the model once, before its token lines; keep that between incremental reads.
+    key = "state:" + path
+    state = (kv_get(db, key, {}) if offset else {}) or {}
+    state.setdefault("file", os.path.splitext(os.path.basename(path))[0])
     n = 0
     with open(path, "rb") as f:
         f.seek(offset)
         chunk = f.read()
     end = chunk.rfind(b"\n") + 1  # leave a half-written last line for next time
     for raw in chunk[:end].splitlines():
-        rec = parse_line(raw.decode("utf-8", "replace"))
+        try:
+            obj = json.loads(raw.decode("utf-8", "replace"))
+            rec = parse(obj, state) if isinstance(obj, dict) else None
+        except (ValueError, TypeError, AttributeError, KeyError):
+            rec = None
         if rec:
             db.execute(UPSERT, rec)
             n += 1
+    if len(state) > 1:  # only Codex files carry state beyond their name
+        kv_set(db, key, state)
     db.execute("INSERT OR REPLACE INTO files VALUES (?,?,?)", (path, offset + end, st.st_mtime))
     return n
 
