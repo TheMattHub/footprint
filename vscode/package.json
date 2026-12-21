@@ -30,6 +30,7 @@
         "footprint.home": {
           "type": "string",
           "default": "",
+          "scope": "machine",
           "description": "Folder the Footprint plugin writes to. Empty: $FOOTPRINT_HOME, else ~/.footprint."
         },
         "footprint.statusBar": {

@@ -6,3 +6,4 @@ footprint-team/
 .superpowers/
 docs/HANDOVER.md
 dist/
+*.vsix

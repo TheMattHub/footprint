@@ -8,9 +8,15 @@ const path = require("path");
 const VIEW = "footprint.auditor";
 const MILESTONE = "last-milestone.json";
 
+const FRESH_MS = 5 * 60 * 1000; // a milestone older than this is not played any more
+
 function home() {
   const set = vscode.workspace.getConfiguration("footprint").get("home");
-  return set || process.env.FOOTPRINT_HOME || path.join(os.homedir(), ".footprint");
+  // Local absolute folders only: a network path would make the extension reach out to that host.
+  const ok = (p) => p && path.isAbsolute(p) && !/^[\\/]{2}/.test(p);
+  if (ok(set)) return set;
+  if (ok(process.env.FOOTPRINT_HOME)) return process.env.FOOTPRINT_HOME;
+  return path.join(os.homedir(), ".footprint");
 }
 
 function today() {
@@ -59,7 +65,7 @@ class AuditorView {
     view.onDidDispose(() => (this.view = null));
   }
 
-  // Shows the milestone; `play` restarts the scene's animation, otherwise its last frame is shown.
+  // Shows the milestone; `play` loads the scene under a new URL, so the animation starts again.
   post(m, play) {
     if (!this.view) {
       this.pending = Object.assign({}, m, { play });
@@ -74,7 +80,12 @@ class AuditorView {
       this.view.show(true); // true: keep the keyboard where the user is typing
       return this.post(m, true);
     }
+    // The panel has not been opened in this window, and opening it from here would take the
+    // keyboard focus. Offer it instead; the scene waits and plays when the panel opens.
     this.pending = Object.assign({}, m, { play: true });
+    vscode.window.showInformationMessage(`Footprint: ${m.text}`, "Show the auditor").then((pick) => {
+      if (pick) vscode.commands.executeCommand(VIEW + ".focus");
+    });
     return false;
   }
 }
@@ -153,11 +164,23 @@ function activate(context) {
   }
 
   let seen = (readMilestone() || {}).time; // what was there at start-up is old news
+  let waiting = null; // a milestone that came while no VS Code window had focus
   function onMilestone() {
     const m = readMilestone();
     if (!m || m.time === seen) return;
     seen = m.time;
-    if (!vscode.window.state.focused) return; // one window plays it: the one in use
+    waiting = m;
+    if (vscode.window.state.focused) playWaiting();
+  }
+
+  // Every window sees the file; the first one in use plays it, and the shared state tells the rest.
+  function playWaiting() {
+    const m = waiting;
+    waiting = null;
+    if (!m || context.globalState.get("played") === m.time) return;
+    const age = Date.now() - Date.parse(m.time);
+    if (!(age < FRESH_MS)) return;
+    context.globalState.update("played", m.time);
     if (vscode.workspace.getConfiguration("footprint").get("scenes")) auditor.play(m);
     flash = m.text.length > 70 ? m.text.slice(0, 67) + "..." : m.text;
     refreshBar();
@@ -186,6 +209,7 @@ function activate(context) {
   const minute = setInterval(() => { if (!watcher) watch(); refreshBar(); }, 60000);
   context.subscriptions.push(
     { dispose: () => { clearInterval(minute); clearTimeout(timer); if (watcher) watcher.close(); } },
+    vscode.window.onDidChangeWindowState((st) => { if (st.focused) playWaiting(); }),
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration("footprint")) { watch(); refreshBar(); }
     }),

@@ -13,13 +13,15 @@ makes no network calls.
 - **Status bar:** today's water and CO2, with the auditor's quip in the tooltip. Click it to open the panel.
 - **Footprint panel:** at each milestone, a short scene plays (a tree, a lake, a glacier, a squirrel or
   a polar bear) and the auditor says the milestone line. The panel comes forward without taking the
-  keyboard from you. Only the VS Code window you are using plays it.
+  keyboard from you. Until you have opened the panel once in a window, a notification offers it
+  instead. Only the VS Code window you are using plays it; a milestone that arrives while you are in
+  another app plays when you come back, if that is within five minutes.
 - **Footprint: Replay the last milestone** in the command palette.
 
 ## Setup
 
 1. Install the Footprint plugin and let it run once (see the
-   [main README](https://github.com/TheMattHub/footprint#install)).
+   [main README](https://github.com/TheMattHub/footprint#install-personal)).
 2. Install this extension.
 3. Optional: if you also turned on the plugin's desktop pop-ups, run `/footprint fancy editor` in
    Claude Code, so the scene plays here and not in a separate window as well.

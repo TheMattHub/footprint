@@ -61,6 +61,12 @@ def phase(t, a, b):
     return max(0.0, min(1.0, (t - a) / (b - a)))
 
 
+def sin(x):
+    """math.sin rounded, so the last bit, which differs between C libraries, cannot move a pixel
+    and the pre-rendered scenes in vscode/media match on every platform."""
+    return round(math.sin(x), 9)
+
+
 def ease(x):
     return 1 - (1 - x) ** 3
 
@@ -116,7 +122,7 @@ def scene_tree(c, t, n):
     if burn:
         for i in range(4):  # smoke puffs rising
             y = (GROUND - 30) - ((n * 0.8 + i * 7) % 26)
-            c.rect(56 + 6 * math.sin(n / 5 + i), y, 4, 3, mix("#9a9a9a", "#d0d0d0", i / 4))
+            c.rect(56 + 6 * sin(n / 5 + i), y, 4, 3, mix("#9a9a9a", "#d0d0d0", i / 4))
 
 
 def scene_lake(c, t, n):
@@ -165,7 +171,7 @@ def scene_glacier(c, t, n):
         for x in range(int(px - half), int(px + half) + 1):
             if 0 <= x < W:
                 rock = "#6b6f80" if x < px else "#4f5363"
-                ragged = snow_line + 2 * math.sin(x / 2.3)
+                ragged = snow_line + 2 * sin(x / 2.3)
                 c.px[y][x] = "#f4f8ff" if y < ragged else rock
     if 0 < melt < 1:
         for i in range(6):  # meltwater running down

@@ -10,7 +10,10 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), "footprint-vscode-"));
 process.env.FOOTPRINT_HOME = dir;
 const posted = [];
 const shown = [];
+const notes = [];
 const config = { home: "", statusBar: true, scenes: true };
+let windowState = null;
+const store = {};
 
 const fake = {
   StatusBarAlignment: { Right: 2 },
@@ -19,7 +22,8 @@ const fake = {
     state: { focused: true },
     createStatusBarItem: () => ({ text: "", visible: false, show() { this.visible = true; }, hide() { this.visible = false; }, dispose() {} }),
     registerWebviewViewProvider: () => ({ dispose() {} }),
-    showInformationMessage: () => {},
+    onDidChangeWindowState: (f) => { windowState = f; return { dispose() {} }; },
+    showInformationMessage: (text) => { notes.push(text); return Promise.resolve(undefined); },
   },
   workspace: {
     getConfiguration: () => ({ get: (k) => config[k] }),
@@ -33,21 +37,37 @@ Module._load = function (request, ...rest) {
 };
 const ext = require("../extension.js");
 
+const p2 = (n) => String(n).padStart(2, "0");
 function today() {
   const d = new Date();
-  const p = (n) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+}
+function now(offsetS) {
+  // Local time without zone, as Python's datetime.now().isoformat() writes it.
+  const d = new Date(Date.now() + offsetS * 1000);
+  return `${today()}T${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
+}
+function milestone(m) {
+  fs.writeFileSync(path.join(dir, "last-milestone.json"), JSON.stringify(m));
 }
 
 // An old milestone on disk at start-up is not played again.
-fs.writeFileSync(path.join(dir, "last-milestone.json"), JSON.stringify({ time: "old", text: "old news", tier: 1, mode: "gentle", scene: "lake" }));
+milestone({ time: now(-3600), text: "old news", tier: 1, mode: "gentle", scene: "lake" });
 fs.writeFileSync(path.join(dir, `statusline-${today()}.txt`), "Today: 💧 4.2 L of water · 🌳 310 g CO2 ▂▆ · A quip.");
-const context = { subscriptions: [], extensionUri: { fsPath: path.join(__dirname, "..") } };
+const context = {
+  subscriptions: [],
+  extensionUri: { fsPath: path.join(__dirname, "..") },
+  globalState: { get: (k) => store[k], update: (k, v) => { store[k] = v; return Promise.resolve(); } },
+};
 const api = ext.activate(context);
 assert.strictEqual(api.bar.text, "💧 4.2 L of water · 🌳 310 g CO2 ▂▆");
 assert.ok(api.bar.tooltip.includes("A quip."));
 
-// The panel opens: its webview gets a strict CSP page and shows the last milestone without replaying it.
+// A milestone before the panel was ever opened: a notification offers it, nothing steals focus,
+// and the scene plays once the panel opens.
+milestone({ time: now(-2), text: "First one.", tier: 1, mode: "gentle", scene: "squirrel" });
+api.onMilestone();
+assert.deepStrictEqual(notes, ["Footprint: First one."]);
 let onMessage = null;
 const view = {
   webview: {
@@ -63,20 +83,35 @@ api.auditor.resolveWebviewView(view);
 assert.match(view.webview.html, /default-src 'none'/);
 assert.doesNotMatch(view.webview.html, /unsafe-(inline|eval)/);
 onMessage({ ready: true });
-assert.deepStrictEqual(posted.pop(), { scene: "lake", tier: 1, mode: "gentle", text: "old news", play: false });
+assert.deepStrictEqual(posted.pop(), { scene: "squirrel", tier: 1, mode: "gentle", text: "First one.", play: true });
 
-// A new milestone plays in the panel, keeps the keyboard focus and flashes in the status bar.
-fs.writeFileSync(path.join(dir, "last-milestone.json"), JSON.stringify({ time: "new", text: "The bear moved out.", tier: 3, mode: "evil", scene: "bear" }));
+// A milestone while no window has focus waits, then plays when this window gets focus.
+fake.window.state.focused = false;
+milestone({ time: now(-1), text: "The bear moved out.", tier: 3, mode: "evil", scene: "bear" });
 api.onMilestone();
+assert.strictEqual(posted.length, 0);
+fake.window.state.focused = true;
+windowState({ focused: true });
 assert.deepStrictEqual(posted.pop(), { scene: "bear", tier: 3, mode: "evil", text: "The bear moved out.", play: true });
-assert.deepStrictEqual(shown, [true]);
+assert.deepStrictEqual(shown, [true]); // revealed with the keyboard left where it was
 assert.ok(api.bar.text.includes("The bear moved out."));
 api.onMilestone(); // same file again: nothing new
+windowState({ focused: true });
 assert.strictEqual(posted.length, 0);
 
-// Every scene and face the panel can ask for is in media/.
+// Another window already played it (shared state): this one stays quiet.
+milestone({ time: now(0), text: "Seen elsewhere.", tier: 2, mode: "gentle", scene: "glacier" });
+store.played = now(0);
+api.onMilestone();
+assert.strictEqual(posted.length, 0);
+
+// The webview knows every scene the plugin can pick, and media/ has each scene and face.
 const media = path.join(__dirname, "..", "media");
-for (const s of ["tree", "lake", "glacier", "squirrel", "bear"]) assert.ok(fs.existsSync(path.join(media, s + ".png")), s);
+const manifest = JSON.parse(fs.readFileSync(path.join(media, "scenes.json"), "utf8"));
+const picked = [...new Set(Object.values(manifest.by_tier).flat())].sort();
+const known = JSON.parse(view.webview.html.match(/const SCENES = (\[[^\]]*\])/)[1]).sort();
+assert.deepStrictEqual(known, picked);
+for (const s of known) assert.ok(fs.existsSync(path.join(media, s + ".png")), s);
 for (const m of ["gentle", "evil"]) for (const t of [1, 2, 3]) assert.ok(fs.existsSync(path.join(media, `face-${m}-${t}.png`)));
 
 context.subscriptions.forEach((s) => s.dispose());
