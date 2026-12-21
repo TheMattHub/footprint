@@ -101,10 +101,3 @@ Milestone. You're doing great. The planet is doing okay. Let's keep it that way.
 {espressos} espressos of water. Corto, intenso, evaporato.
 {tree_days} tree-days. Maybe close a tab or two. The trees would appreciate it.
 Milestone: {kwh} kWh. Not a crisis, just a nudge.
-# These read on from Claude Code's "Stop says:" label, which a hook cannot remove.
-collaborate and listen: {water_l} L of water so far today.
-Hammer time. {kwh} kWh, and the beat goes on.
-in the name of love, and of {bottles} bottles of water.
-...but only if you feel like it. {co2_g} g of CO2e so far, no pressure.
-and smell the roses, while there's still water for them: {water_l} L today.
-is only a suggestion. The data centre took it as one too: {kwh} kWh today.
