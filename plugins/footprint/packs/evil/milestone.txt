@@ -101,3 +101,10 @@ Milestone. The GPU fans are chanting your name, and not in a nice way.
 [3] Milestone. The model asked if you could please, for once, think first.
 [3] {kwh} kWh. You've officially out-consumed a sauna. A Finnish sauna. In winter.
 [3] {co2_g} g CO2e. The IPCC added a footnote. It just says your initials.
+# These read on from Claude Code's "Stop says:" label, which a hook cannot remove.
+collaborate and listen. Mostly listen. {co2_g} g of CO2e today.
+...and that's the whole message. {water_l} L today.
+[2] means stop. It's not a riddle. {kwh} kWh.
+[2] Hammer time. The hammer is a heatwave: {water_l} L today.
+[3] You keep reading this as a label. It's an instruction. {tree_days} tree-days.
+[3] in the name of every glacier you've ever met: {tokens_m} million tokens.
