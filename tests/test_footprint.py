@@ -441,10 +441,13 @@ class TestTeam(Env):
         with open(os.path.join(out, "team.html"), encoding="utf-8") as f:
             page = f.read()
         self.assertIn("Water per day", page)
-        self.assertIn("2026-12-10", page)
-        self.assertNotIn("2026-12-11", page)  # fewer than 5 people that day
+        self.assertIn("2026-12-10 to 2026-12-11", page)  # the quiet day is merged, never shown alone
         self.assertIn("By product", page)
         groups, users, everyone, days = team.read_api(rows)
+        from footprint import core as c
+        f = c.load_factors()
+        total = sum(c.impact(team.energy(p, fam, g, f), f)["water_l"]["central"] for (p, fam), g in groups.items())
+        self.assertAlmostEqual(sum(p[2] for p in team.daily_points(days, f, 5)), total)  # bars add up to the total
         self.assertEqual(len(everyone), 6)
         self.assertEqual(groups[("claude code", "opus")]["exact"],
                          {"input": 8000, "output": 4000, "cache_write": 4000, "cache_read": 160000})

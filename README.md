@@ -105,7 +105,7 @@ export FOOTPRINT_ANALYTICS_KEY=...   # read from the environment, never stored
 python3 ~/footprint/plugins/footprint team --api --days 30 --out /shared/footprint-team
 ```
 
-It reads the last 30 complete days per person, product and model, with exact cache splits, so the estimate is tighter than from the export. It adds a water-per-day chart; days with fewer than 5 active people are left out of the chart. The data refreshes about every 4 hours and lags about a day, so a daily schedule is enough: a cron line such as `0 7 * * * FOOTPRINT_ANALYTICS_KEY=... python3 ~/footprint/plugins/footprint team --api --out /shared/footprint-team`, or a Windows Task Scheduler task running the same command. The page reloads itself every hour when left open. Built from Anthropic's API reference and tested against synthetic responses; not yet run against a live Enterprise organization. The usage figures are complete on usage-based Enterprise plans.
+It reads the last 30 complete days per person, product and model, with exact cache splits, so the estimate is tighter than from the export. It adds a water-per-day chart; a day with fewer than 5 active people is merged with its neighbours into one bar, so no quiet day can be singled out. The data refreshes about every 4 hours and lags about a day, so a daily schedule is enough: a cron line such as `0 7 * * * FOOTPRINT_ANALYTICS_KEY=... python3 ~/footprint/plugins/footprint team --api --out /shared/footprint-team`, or a Windows Task Scheduler task running the same command. The page reloads itself every hour when left open. Built from Anthropic's API reference and tested against synthetic responses; not yet run against a live Enterprise organization. The usage figures are complete on usage-based Enterprise plans.
 
 **Team (and Enterprise): from the spend export.** A Team plan has no usage API, so an Owner exports the spend report (claude.ai, Settings, Analytics, Export spend report) and runs `/footprint team spend.csv`. The export has no cache split, so a share of prompt tokens is assumed to be cache reads (see `csv_cache_read_share` in the factors). Each export adds a bar to the page's history.
 
@@ -135,7 +135,7 @@ These are estimates, not measurements. Factor sources: [Couch](https://www.simon
 ## Privacy
 
 - Personal data never leaves your machine; `~/.footprint/` holds token counters per message id, nothing else.
-- The team edition reads emails and IDs (from the export or the API) only to count people in memory; they are never written. Any breakdown with a group under 5 people is dropped, as is any day under 5 people in the API chart, and fewer than 5 people overall is refused. The API key is read from the environment and never stored.
+- The team edition reads emails and IDs (from the export or the API) only to count people in memory; they are never written. Any breakdown with a group under 5 people is dropped, any day under 5 people in the API chart is merged with its neighbours, and fewer than 5 people overall is refused. The API key is read from the environment and never stored.
 - Nothing ranks or compares people. Evil mode never appears on team pages.
 
 If you deploy this in a workplace in Italy or the EU, read [docs/rollout.md](docs/rollout.md) first.

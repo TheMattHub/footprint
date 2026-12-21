@@ -7,7 +7,8 @@ Privacy by construction:
   users in memory, for the k-floor. They are never written anywhere.
 - A breakdown (by product or model family) is shown only if every group in it has at
   least k users; otherwise only the total appears. Fewer than k users overall: refuse.
-- Days with fewer than k active people are left out of the per-day chart.
+- A day with fewer than k active people is merged with its neighbours in the per-day chart, so the
+  bars add up to the total and no quiet day can be recovered by subtraction.
 """
 import csv
 import json
@@ -166,19 +167,38 @@ USAGE = """usage: footprint team <spend.csv> [--roast] [--period LABEL] [--out D
 
 
 def daily_points(days, factors, k):
-    """(day, low, central, high) water per day; days with fewer than k people are left out."""
-    pts = []
+    """(label, low, central, high) water per bar. A day with fewer than k people is merged with the
+    days after it (or, at the end, before it) until the bar has k people. The bars always add up to
+    the total, so no quiet day can be recovered by subtracting the others from it."""
+    buckets, cur = [], None
     for day in sorted(days):
         d = days[day]
-        if len(d["users"]) < k:
-            continue
-        e = core.zero_bands()
+        if cur is None:
+            cur = {"first": day, "last": day, "users": set(), "fams": {}}
+        cur["last"] = day
+        cur["users"] |= d["users"]
         for fam, toks in d["fams"].items():
+            _add(cur["fams"].setdefault(fam, dict.fromkeys(toks, 0)), toks)
+        if len(cur["users"]) >= k:
+            buckets.append(cur)
+            cur = None
+    if cur is not None:  # a quiet tail joins the last full bar
+        if not buckets:
+            return []
+        last = buckets[-1]
+        last["last"], last["users"] = cur["last"], last["users"] | cur["users"]
+        for fam, toks in cur["fams"].items():
+            _add(last["fams"].setdefault(fam, dict.fromkeys(toks, 0)), toks)
+    pts = []
+    for bk in buckets:
+        e = core.zero_bands()
+        for fam, toks in bk["fams"].items():
             ef = core.energy_wh(toks, fam, factors)
             if ef:
                 e = core.add_bands(e, ef)
         w = core.impact(e, factors)["water_l"]
-        pts.append((day, w["low"], w["central"], w["high"]))
+        label = bk["first"] if bk["first"] == bk["last"] else f"{bk['first']} to {bk['last']}"
+        pts.append((label, w["low"], w["central"], w["high"]))
     return pts
 
 
