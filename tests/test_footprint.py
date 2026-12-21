@@ -512,6 +512,12 @@ class TestBanner(unittest.TestCase):
             self.assertEqual(f.read(), built, "run: python tools/banner.py")
         self.assertNotIn("<script", built)
 
+    def test_extension_scenes_match_popup(self):
+        """vscode/media must be what tools/scenes.py renders from popup.py, so the art has one source."""
+        r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "scenes.py"), "--check"],
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

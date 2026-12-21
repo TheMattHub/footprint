@@ -1,0 +1,35 @@
+{
+ "width": 120,
+ "height": 60,
+ "seconds": 5.0,
+ "hold": 2.5,
+ "by_tier": {
+  "1": [
+   "squirrel",
+   "lake"
+  ],
+  "2": [
+   "lake",
+   "glacier",
+   "bear"
+  ],
+  "3": [
+   "tree",
+   "glacier",
+   "bear"
+  ]
+ },
+ "pixels": {
+  "bear.png": "dd8646773f3d3433",
+  "face-evil-1.png": "7e7296e41993542a",
+  "face-evil-2.png": "822c7028622a4627",
+  "face-evil-3.png": "200e93d69c1fee07",
+  "face-gentle-1.png": "47deefd38ba91cb0",
+  "face-gentle-2.png": "19e6e8b1233c3247",
+  "face-gentle-3.png": "b91609c90bcbf0d9",
+  "glacier.png": "3d6785d0576c77cd",
+  "lake.png": "df18b41d5d4454ec",
+  "squirrel.png": "2386682a0c004acc",
+  "tree.png": "5d1a7dfd1b458036"
+ }
+}
