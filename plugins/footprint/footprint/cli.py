@@ -287,6 +287,11 @@ HELP = """footprint: the environmental receipt for your tokens
 
 
 def main(argv=None):
+    # Windows pipes default to the ANSI code page (cp1252), but Claude Code and most terminals read
+    # UTF-8: without this, the receipt's "·" and "–" arrive as garbage.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
     argv = list(sys.argv[1:] if argv is None else argv)
     if not argv:
         argv = ["receipt"]

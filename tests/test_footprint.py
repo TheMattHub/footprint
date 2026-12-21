@@ -266,6 +266,12 @@ class TestAllTools(Env):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertRegex(r.stdout.decode("utf-8", "replace"), r"output\s+1,230\b")
 
+    def test_output_is_utf8_whatever_the_console(self):
+        env = dict(os.environ, PYTHONIOENCODING="cp1252")  # what a Windows pipe gets by default
+        r = subprocess.run([sys.executable, PLUGIN, "receipt", "today"], capture_output=True, timeout=60, env=env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("estimates, not measurements \u00b7 central (low\u2013high)", r.stdout.decode("utf-8"))
+
     def test_month_reads_files_older_than_a_week(self):
         old = os.path.join(self.tmp.name, "codex", "sessions", "rollout-old.jsonl")
         os.makedirs(os.path.dirname(old))
