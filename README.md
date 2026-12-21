@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/banner.svg" width="100%" alt="Pixel-art banner: a sunny valley where a pine is on fire, the lake drains through a pipe into an AI data centre, a squirrel carries a battery towards a petrol puddle, a polar bear sits on a melting ice floe, and a green-visored auditor pops up to say the glacier has filed a formal complaint."></p>
+<p align="center"><img src="docs/banner.svg" width="100%" alt="Pixel-art banner: a sunny valley where a pine is on fire, the lake drains through a pipe into an AI data centre, a squirrel carries a battery towards a petrol puddle, a polar bear sits on a melting ice floe, and in the status bar below, a green-visored auditor notes that the glaciers are watching."></p>
 
 # Footprint
 
