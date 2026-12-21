@@ -152,4 +152,6 @@ claude --plugin-dir plugins/footprint   # try local changes
 python3 tools/banner.py                 # rebuild docs/banner.svg after editing the scene
 ```
 
+Contributions welcome: see [CONTRIBUTING.md](CONTRIBUTING.md) for what fits, and [SECURITY.md](SECURITY.md) for what runs on your machine. Questions and tone-pack ideas go to [Discussions](https://github.com/TheMattHub/footprint/discussions).
+
 MIT licensed.

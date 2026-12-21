@@ -1,0 +1,16 @@
+# Security
+
+Report vulnerabilities privately: Security tab, "Report a vulnerability". Please don't open a public issue.
+
+## What Footprint does on your machine
+
+- **Hooks run code locally.** After each reply, Claude Code (or Codex, or Gemini CLI, if you add the hook) runs `fp hook`. It reads the token counters in your agents' own log folders (`~/.claude/projects`, `~/.codex/sessions`, `~/.gemini/tmp`) and writes counters to `~/.footprint/`. It stores message ids, days, model names and token counts: never prompts, code or file paths.
+- **No network calls by default.** Two opt-in features talk to the network:
+  - Live roasts (`roast on`) run `claude -p`, which sends today's numbers and the tone to Anthropic, plus Claude Code's own session context (account email, environment info).
+  - The team edition with `--api` reads the Enterprise Analytics API with a key from the `FOOTPRINT_ANALYTICS_KEY` environment variable. The key is never stored.
+- **Untrusted input.** Log lines are parsed as JSON and only numeric counters and model names are kept; a malformed line is skipped. The team page escapes everything it prints. Generated roast lines are filtered before display.
+- **Pop-ups** (`fancy`) start a local tkinter window. They read no input except a click to close.
+
+## What it is not
+
+Not a sandbox, and not a measurement: energy, water and CO2e are estimates with wide ranges. The team edition's privacy floor (groups under 5 people are never shown) protects colleagues from each other on the page; it does not hide anyone's usage from the organisation's admins, who already have it.
