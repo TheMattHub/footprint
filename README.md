@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/banner.svg" width="100%" alt="Pixel-art banner: a sunny valley where a pine is on fire, the lake drains through a pipe into an AI data centre, a squirrel carries a battery towards a petrol puddle, a polar bear sits on a melting ice floe, and a green-visored auditor pops up to say the glacier has filed a formal complaint."></p>
+
 # Footprint
 
 An environmental receipt for your Claude tokens. Footprint estimates the energy, water and CO2e behind your Claude Code use and puts it in your status line, with gentle (or, if you ask for it, evil) commentary.
@@ -78,6 +80,7 @@ Ideas from [claude-carbon](https://github.com/gwittebolle/claude-carbon) (MIT), 
 ```bash
 python3 -m unittest discover tests      # standard library only
 claude --plugin-dir plugins/footprint   # try local changes
+python3 tools/banner.py                 # rebuild docs/banner.svg after editing the scene
 ```
 
 MIT licensed.

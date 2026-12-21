@@ -185,5 +185,20 @@ class TestTeam(Env):
         self.assertFalse(os.path.exists(os.path.join(self.tmp.name, "out", "team.html")))
 
 
+
+class TestBanner(unittest.TestCase):
+    def test_banner_matches_generator(self):
+        """docs/banner.svg must be what tools/banner.py builds, so edits go through the script."""
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, "banner.svg")
+            subprocess.run([sys.executable, os.path.join(ROOT, "tools", "banner.py"), out],
+                           check=True, capture_output=True)
+            with open(out, encoding="utf-8") as f:
+                built = f.read()
+        with open(os.path.join(ROOT, "docs", "banner.svg"), encoding="utf-8") as f:
+            self.assertEqual(f.read(), built, "run: python tools/banner.py")
+        self.assertNotIn("<script", built)
+
+
 if __name__ == "__main__":
     unittest.main()
