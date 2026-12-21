@@ -1,5 +1,6 @@
 """Run: python -m unittest discover tests   (from the repo root; standard library only)."""
 import csv
+import io
 import json
 import os
 import re
@@ -278,6 +279,48 @@ class TestAllTools(Env):
         self.assertEqual(ledger.totals(db, "0000-01-01"), {})
         cli.refresh(db, days=30)  # receipt month, report
         self.assertEqual(ledger.totals(db, "0000-01-01")["gpt-5.5"]["output"], 200)
+
+
+class TestFancy(Env):
+    def test_scenes_draw_full_frames_that_change(self):
+        from footprint import popup
+        for scene in popup.SCENES:
+            first, last = popup.frame(scene, 0.0), popup.frame(scene, 1.0, 75)
+            for f in (first, last, popup.frame(scene, 0.5, 37)):
+                self.assertEqual((len(f), len(f[0])), (popup.H, popup.W), scene)
+                self.assertTrue(all(re.fullmatch(r"#[0-9a-f]{6}", c) for row in f for c in row), scene)
+            self.assertNotEqual(first, last, scene)
+
+    def test_auditor_face_sours(self):
+        from footprint import popup
+        faces = [popup.face_rows(t, "gentle") for t in (1, 2, 3)]
+        self.assertEqual(len({tuple(f) for f in faces}), 3)
+        self.assertTrue(all(len(r) == len(popup.FACE[0]) for f in faces for r in f))
+        self.assertIn("k", popup.face_rows(3, "evil")[0])  # horns, evil mode only
+
+    def test_hook_starts_popup_only_in_fancy_mode(self):
+        with open(self.transcript, "w") as f:
+            for i in range(3):
+                f.write(assistant_line(f"m{i}", out=100_000, cr=500_000))
+        from footprint import popup
+        for fancy in (False, True):
+            db = ledger.connect()
+            with db:
+                ledger.kv_set(db, "config", dict(cli.DEFAULT_CONFIG, fancy=fancy))
+                ledger.kv_set(db, "milestone", {})
+            db.close()
+            calls = []
+            stdin = mock.patch("sys.stdin", io.StringIO(json.dumps({"transcript_path": self.transcript})))
+            with stdin, mock.patch.object(popup, "launch", lambda *a: calls.append(a)), \
+                    mock.patch("sys.stdout", io.StringIO()) as out:
+                cli.main(["hook"])
+            self.assertIn("systemMessage", out.getvalue())
+            self.assertEqual(len(calls), 1 if fancy else 0)
+
+    def test_no_display_no_popup(self):
+        from footprint import popup
+        with mock.patch.object(popup, "can_show", lambda: False):
+            self.assertFalse(popup.launch("x", 1, "gentle"))
 
 
 class TestTeam(Env):

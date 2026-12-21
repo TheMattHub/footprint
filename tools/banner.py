@@ -10,6 +10,11 @@ import os
 import random
 import sys
 
+# Sprites live in the plugin, so the pop-up scenes and this banner share one look.
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "plugins", "footprint"))
+from footprint.art import (BATT, BATT_PAL, BEAR, BEAR_PAL, BURNT_PAL, CLOUD, FLAME_A, FLAME_B,  # noqa: E402
+                           FLAME_PAL, NUT, NUT_PAL, PINE, PINE_PAL, ROUND, ROUND_PAL, SQ, SQ_PAL, VBATT)
+
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "..", "docs", "banner.svg")
 TODAY = "Today: \U0001F4A7 11.6 L \u00b7 \U0001F333 620 g CO2 \u2582\u2583\u2585\u2587"
 NAGS = ("The glaciers are watching.", "Noted, in triplicate.", "A glacier filed a complaint.")  # 6 s each
@@ -163,14 +168,6 @@ rect(296, 34, 1, 2, "#20304f")
 stamp(288, 27, [".#.", "#.#", "###", "#.#", "#.#"], {"#": "#7dffb0"})
 stamp(293, 27, ["###", ".#.", ".#.", ".#.", "###"], {"#": "#7dffb0"})
 
-PINE = [".....g.....", "....ggg....", "....gGg....", "...ggggg...", "...gGggg...", "..ggggGgg..",
-        "..gGggggg..", ".ggggggGgg.", ".gGggggggg.", "ggggGggggGg", "gggggggGggg", ".....t.....",
-        ".....t.....", ".....t....."]
-PINE_PAL = {"g": "#2f8f43", "G": "#1f6b30", "t": "#7a4a21"}
-BURNT_PAL = {"g": "#5f6b3a", "G": "#3a3526", "t": "#4a3420"}
-ROUND = ["..lll....", ".lllggg..", "lllggggg.", "llggggggg", "lggggggGg", ".gggggGGg", "..ggggGG.",
-         "....tt...", "....tt...", "....tt..."]
-ROUND_PAL = {"l": "#7ed36a", "g": "#4fb04a", "G": "#35873a", "t": "#7a4a21"}
 for x, y in [(4, 46), (20, 53), (138, 47), (150, 55), (300, 86), (232, 50)]:
     stamp(x, y, PINE, PINE_PAL)
 for x, y in [(34, 60), (118, 58), (264, 49), (8, 82)]:
@@ -198,9 +195,6 @@ rect(106, 90, 6, 1, "#a6e22e")
 rect(104, 91, 11, 1, "#a6e22e")
 rect(106, 92, 12, 1, "#8fd11e")
 # batteries big enough to read: copper cap, white "+", dark minus end
-BATT = ["kgggggggg..", "kggggggwgyy", "kgggggwwwyy", "kggggggwgyy", "kgggggggg.."]
-BATT_PAL = {"y": "#e0b040", "g": "#2bb24c", "k": "#1c5a2c", "w": "#ffffff"}
-VBATT = ["..y..", "ggggg", "ggwgg", "gwwwg", "ggwgg", "ggggg", "kkkkk"]
 for x, y in [(112, 95), (110, 86), (76, 95)]:
     stamp(x, y, BATT, BATT_PAL)
 stamp(92, 92, VBATT, BATT_PAL)
@@ -271,18 +265,6 @@ def mini_portrait(dx):
 face = mini_portrait(152)
 nags = "".join(f'<text class="say s{i}" x="171" y="114.3">{t}</text>' for i, t in enumerate(NAGS, 1))
 
-SQ = [".dd..........", "dood.....oo..", "dooo....oooo.", "dooo....okoo.", ".doo...ooooo.", ".dooooooolll.",
-      "..ooooooolo..", "..oooooooo...", "...oo..oo....", "...dd..dd...."]
-SQ_PAL = {"o": "#c7692b", "d": "#8a4318", "l": "#f0b27a", "k": "#1a1a22", "g": "#2bb24c", "y": "#e0b040"}
-FLAME_A = ["..r..", ".ro..", ".oyo.", "royor", "oyyyo", ".oyo."]
-FLAME_B = ["..r..", "..or.", ".oyo.", "royor", "oyyyo", ".oyo."]
-FLAME_PAL = {"r": "#e63b1a", "o": "#ff7a1a", "y": "#ffd21a"}
-NUT = [".nn.", "nddn", "nddn", ".nn."]
-NUT_PAL = {"n": "#b8c0cc", "d": "#4a5060"}
-BEAR = ["...........ww...", "...wwwww..wwww..", ".wwwwwwwwwwwkww..", "wwwwwwwwwwwwwwwwk",
-        "wwwwwwwwwwwwww..", "wssssssssssww...", ".ww.ww...ww.ww..", ".ss.ss...ss.ss.."]
-BEAR_PAL = {"w": "#f6f8fb", "s": "#d5deeb", "k": "#1a1a22"}
-CLOUD = ["...www....", ".wwwwwww..", "wwwwwwwwww", ".wwwwwwww."]
 leds = "".join(f'<rect class="l{(i + r) % 2}" x="{284 + 3 * i}" y="{ry}" width="1" height="1" fill="#5dff9a"/>'
                for r, ry in enumerate((41, 45, 49, 53)) for i in range(8))
 

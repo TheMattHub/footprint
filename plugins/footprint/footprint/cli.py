@@ -12,7 +12,7 @@ from datetime import date, timedelta
 
 from . import core, ledger, messages, report
 
-DEFAULT_CONFIG = {"mode": "gentle", "muted_until": None, "step_wh": 200}
+DEFAULT_CONFIG = {"mode": "gentle", "muted_until": None, "step_wh": 200, "fancy": False}
 SPARK = "▁▂▃▄▅▆▇█"
 
 
@@ -115,8 +115,13 @@ def cmd_hook(_args):
         tier = day_tier(n) if cfg["mode"] == "evil" else None
         msg = messages.pick(f"{cfg['mode']}/milestone", bags, s["values"], tier)
         ledger.kv_set(db, "bags", bags)
+    db.close()
     if msg:
         print(json.dumps({"systemMessage": f"{face(cfg['mode'], n)} {msg}"}))
+        sys.stdout.flush()  # the text first; the pop-up is extra and must never delay or replace it
+        if cfg["fancy"]:
+            from . import popup
+            popup.launch(msg, day_tier(n), cfg["mode"])
 
 
 def cmd_receipt(args):
@@ -186,6 +191,18 @@ def cmd_mute(args):
     print(f"Muted until end of {until}. The trees will wait.")
 
 
+def cmd_fancy(args):
+    on = (args or ["on"])[0] != "off"
+    _set_config(fancy=on)
+    print("Fancy mode on: milestones now arrive with a scene. Still zero tokens." if on
+          else "Fancy mode off. Text only, like a civilised auditor.")
+
+
+def cmd_popup(args):
+    from . import popup
+    popup.main(args)
+
+
 def cmd_unmute(_args):
     _set_config(muted_until=None)
     print("Unmuted. Accountability resumes.")
@@ -223,6 +240,7 @@ def cmd_team(args):
 COMMANDS = {
     "hook": cmd_hook, "receipt": cmd_receipt, "report": cmd_report, "mode": cmd_mode,
     "mute": cmd_mute, "unmute": cmd_unmute, "setup-statusline": cmd_setup_statusline, "team": cmd_team,
+    "fancy": cmd_fancy, "popup": cmd_popup,
 }
 ALIASES = {"evil": ["mode", "evil"], "gentle": ["mode", "gentle"], "statusline": ["setup-statusline"],
            "today": ["receipt", "today"], "week": ["receipt", "week"], "month": ["receipt", "month"]}
@@ -232,6 +250,8 @@ HELP = """footprint: the environmental receipt for your tokens
   report [--open]              write ~/.footprint/report.html
   mode gentle|evil             choose the tone (also: gentle, evil)
   mute [--week|--forever]      silence messages; unmute to undo
+  fancy on|off                 milestones also play a pixel-art pop-up (zero tokens)
+  popup [tree|lake|glacier|squirrel]   preview a pop-up scene
   setup-statusline             add the status line to ~/.claude/settings.json
   team <spend.csv> [--roast] [--period LABEL] [--out DIR] [--k 5]
                                team page from the Claude Team spend export"""

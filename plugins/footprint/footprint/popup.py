@@ -1,0 +1,348 @@
+"""Fancy mode: a small pixel-art pop-up that plays a scene when a milestone is crossed.
+
+Zero model tokens: scenes are drawn by code. The hook starts this as a detached process
+(`launch`), so the reply is never held up; the window slides in at the bottom right, plays for
+a few seconds, fades out, and closes on a click. Without a display, or without tkinter,
+nothing happens and the text message stays the only one.
+
+Frames are pure functions (`frame(scene, t, tier, mode)` -> rows of colours), so tests and
+previews need no display.
+"""
+import json
+import math
+import os
+import random
+import subprocess
+import sys
+
+from .art import BATT_PAL, BURNT_PAL, FLAME_A, FLAME_B, FLAME_PAL, PINE, PINE_PAL, SQ, SQ_PAL, VBATT
+
+W, H = 120, 60          # scene size in art pixels
+SCALE = 3               # screen pixels per art pixel
+GROUND = 46             # first ground row
+SCENES = ("tree", "lake", "glacier", "squirrel")
+PLAY_S, HOLD_S, FADE_S, SLIDE_S = 5.0, 2.5, 0.5, 0.35
+FPS = 15
+
+
+# ---------------------------------------------------------------- drawing helpers
+class Canvas:
+    def __init__(self):
+        self.px = [[None] * W for _ in range(H)]
+
+    def rect(self, x, y, w, h, c):
+        for yy in range(max(0, int(y)), min(H, int(y + h))):
+            for xx in range(max(0, int(x)), min(W, int(x + w))):
+                self.px[yy][xx] = c
+
+    def stamp(self, x, y, rows, pal, k=1):
+        for j, row in enumerate(rows):
+            for i, ch in enumerate(row):
+                if ch in pal:
+                    self.rect(x + i * k, y + j * k, k, k, pal[ch])
+
+
+def mix(a, b, f):
+    """Blend two #rrggbb colours, f=0 gives a, f=1 gives b."""
+    f = max(0.0, min(1.0, f))
+    ca = [int(a[i:i + 2], 16) for i in (1, 3, 5)]
+    cb = [int(b[i:i + 2], 16) for i in (1, 3, 5)]
+    return "#" + "".join(f"{round(x + (y - x) * f):02x}" for x, y in zip(ca, cb))
+
+
+def phase(t, a, b):
+    """Progress 0..1 of t through the window [a, b]."""
+    return max(0.0, min(1.0, (t - a) / (b - a)))
+
+
+def ease(x):
+    return 1 - (1 - x) ** 3
+
+
+def backdrop(c, heat=0.0):
+    """Sky and meadow; heat turns the sky smoggy orange."""
+    for y in range(GROUND):
+        c.rect(0, y, W, 1, mix(mix("#8fcbff", "#d8efff", y / GROUND), "#f2a65a", heat * (1 - y / GROUND / 2)))
+    for y in range(GROUND, H):
+        c.rect(0, y, W, 1, "#6cbf4a" if y < GROUND + 3 else "#58a83c")
+    rnd = random.Random(7)
+    for _ in range(40):
+        c.rect(rnd.randrange(W), rnd.randrange(GROUND + 2, H), 1, 1, "#4c9a34")
+
+
+def sun(c, x, y, glow=0.0):
+    col = mix("#ffd84a", "#ff8a2a", glow)
+    c.rect(x - 2, y - 4, 5, 9, col)
+    c.rect(x - 4, y - 2, 9, 5, col)
+    c.rect(x - 3, y - 3, 7, 7, col)
+
+
+# ---------------------------------------------------------------- scenes
+def scene_tree(c, t, n):
+    """A pine sprouts, grows, catches fire and burns down to its roots."""
+    burn, fall = phase(t, 0.42, 0.75), phase(t, 0.75, 1.0)
+    backdrop(c, heat=burn * (1 - fall * 0.5))
+    sun(c, 100, 10, burn)
+    k, rows = 3, len(PINE)
+    x0 = 60 - len(PINE[0]) * k // 2
+    grown = max(1, math.ceil(ease(phase(t, 0.0, 0.3)) * rows))
+    shown = grown if fall == 0 else max(2, round(rows * (1 - fall)))
+    part = PINE[rows - shown:]
+    burnt_rows = int(burn * rows)
+    for j, row in enumerate(part):
+        src = rows - shown + j
+        c.stamp(x0, GROUND - (shown - j) * k, [row], BURNT_PAL if src < burnt_rows or fall else PINE_PAL, k)
+    if 0 < burn and fall < 1:
+        flame = FLAME_A if n % 2 else FLAME_B
+        spots = [(54, 30), (64, 24), (58, 16), (49, 36), (70, 34), (60, 8)]
+        for i, (fx, fy) in enumerate(spots[:1 + int(burn * len(spots))]):
+            fy = max(fy, GROUND - shown * k - 4)
+            c.stamp(fx, fy + (i + n) % 2, flame, FLAME_PAL, 2 if i % 2 else 1)
+    if fall:
+        for i in range(int(fall * 14)):
+            c.rect(44 + (i * 7) % 32, GROUND - 1 - (i % 2), 2, 1, "#8a8a8a" if i % 3 else "#5a5a5a")
+    if burn:
+        for i in range(4):  # smoke puffs rising
+            y = (GROUND - 30) - ((n * 0.8 + i * 7) % 26)
+            c.rect(56 + 6 * math.sin(n / 5 + i), y, 4, 3, mix("#9a9a9a", "#d0d0d0", i / 4))
+
+
+def scene_lake(c, t, n):
+    """The lake drains through a pipe into a data centre, which hums happily."""
+    backdrop(c)
+    sun(c, 14, 9)
+    d = phase(t, 0.1, 0.85)
+    d = d * d * (3 - 2 * d)  # smoothstep: the lake visibly drains across the whole scene
+    for y in range(GROUND - 1, H):  # mud bed
+        half = int(34 * math.sqrt(max(0, 1 - ((y - 52) / 8) ** 2)))
+        c.rect(40 - half, y, 2 * half, 1, "#8a6a3c")
+    c.stamp(32, 52, ["k.k.k.kk", "kkkkkkkkk", "k.k.k.kk"], {"k": "#e8e2cf"})  # fish skeleton
+    rx, ry = 32 * (1 - 0.9 * d), 6.5 * (1 - 0.7 * d)
+    for y in range(GROUND, H):
+        f = 1 - ((y - 52.5) / ry) ** 2 if ry else 0
+        if f > 0:
+            half = int(rx * math.sqrt(f))
+            c.rect(40 - half, y, 2 * half, 1, "#3d8fd6" if (y + n // 3) % 4 else "#6fb2ea")
+    c.rect(72, 48, 26, 2, "#7d8694")  # pipe
+    c.rect(96, 30, 2, 20, "#7d8694")
+    if d < 1:
+        for i in range(5):
+            p = (n * 1.5 + i * 9) % 44
+            x, y = (72 + p, 48) if p < 25 else (96, 48 - (p - 25))
+            c.rect(x, y, 2 if p < 25 else 1, 1, "#6fb2ea")
+    c.rect(98, 18, 20, 28, "#3a4152")  # data centre
+    c.rect(98, 16, 20, 2, "#262b36")
+    for r in range(4):
+        for i in range(5):
+            c.rect(101 + 3 * i, 21 + 6 * r, 1, 1, "#5dff9a" if (i + r + n // 2) % 3 else "#1d5a36")
+    for i in range(3):  # steam: where the lake went
+        y = 14 - ((n * 0.6 + i * 5) % 14)
+        c.rect(103 + 5 * i, y, 3, 2, "#f2f6fa")
+
+
+def scene_glacier(c, t, n):
+    """A mountain slides in from the side, and its snow melts away down the slope."""
+    melt = ease(phase(t, 0.32, 0.9))
+    backdrop(c, heat=melt * 0.35)
+    sun(c, 16, 10, melt)
+    off = (1 - ease(phase(t, 0.0, 0.3))) * 110
+    px, peak = 72 + off, 6
+    snow_line = peak + 22 - 19 * melt
+    for y in range(peak, GROUND):
+        half = (y - peak) * 1.15
+        for x in range(int(px - half), int(px + half) + 1):
+            if 0 <= x < W:
+                rock = "#6b6f80" if x < px else "#4f5363"
+                ragged = snow_line + 2 * math.sin(x / 2.3)
+                c.px[y][x] = "#f4f8ff" if y < ragged else rock
+    if 0 < melt < 1:
+        for i in range(6):  # meltwater running down
+            q = (n * 1.2 + i * 6) % 30
+            y = int(snow_line + q)
+            if y < GROUND:
+                c.rect(px + 4 + q * 0.9, y, 1, 2, "#6fb2ea")
+    c.rect(0, GROUND, W, 2, mix("#6cbf4a", "#4f9fdc", melt))  # the valley floods a little
+
+
+def scene_squirrel(c, t, n):
+    """A squirrel scampers across with a battery; the leak wilts every flower it passes."""
+    backdrop(c)
+    sun(c, 104, 9)
+    x = -28 + t * 150  # steady pace: the run lasts the whole scene
+    for i, fx in enumerate(range(6, W, 11)):
+        wilted = fx < x + 20
+        stem, head = ("#7a6a3a", "#8a5a3a") if wilted else ("#3f8f2f", ("#ff6fa8", "#ffd84a", "#b48cff")[i % 3])
+        c.rect(fx, GROUND - 4, 1, 4, stem)
+        c.rect(fx - 1 + (1 if wilted else 0), GROUND - (4 if wilted else 6), 3, 2, head)
+    for i in range(int(max(0, x + 20) // 3)):  # acid trail
+        c.rect(i * 3, GROUND + 1 + (i % 2), 2, 1, "#a6e22e")
+    hop = 3 if n % 4 < 2 else 0
+    c.stamp(x, GROUND - 20 - hop, SQ, SQ_PAL, 2)
+    c.stamp(x + 22, GROUND - 18 - hop, VBATT, BATT_PAL, 2)
+
+
+DRAW = {"tree": scene_tree, "lake": scene_lake, "glacier": scene_glacier, "squirrel": scene_squirrel}
+
+
+def frame(scene, t, n=0):
+    """Rows of #rrggbb colours for scene at progress t (0..1); n is the frame counter for flicker."""
+    c = Canvas()
+    DRAW[scene](c, t, n)
+    return [[p or "#000000" for p in row] for row in c.px]
+
+
+# ---------------------------------------------------------------- the auditor
+FACE = [
+    "..vvvvvvvv..",
+    ".VVVVVVVVVV.",
+    "..ssssssss..",
+    ".ssssssssss.",
+    ".swwbswwbss.",
+    ".swpwwwpwss.",
+    ".ssssssssss.",
+    ".ssssnssssss",
+    ".ssssssssss.",
+    "..smmmmmms..",
+    "...ssssss...",
+    "..cccttccc..",
+    ".cccctttccc.",
+]
+MOUTHS = {1: "..sssmmmss..", 2: "..smmmmmms..", 3: "..mmmmmmmm.."}
+
+
+def face_rows(tier, mode):
+    rows = list(FACE)
+    rows[9] = MOUTHS.get(tier, MOUTHS[1])
+    if tier >= 2:  # brows lower as the day gets heavier
+        rows[3] = ".sbbsssbbss." if tier == 2 else ".bbbsssbbbs."
+    if mode == "evil" and tier == 3:
+        rows[0] = ".k.vvvvvv.k."
+    return rows
+
+
+def face_pal(tier, mode):
+    skin = {1: "#d97757", 2: "#d0634a", 3: "#c9452f"}[tier]
+    if mode == "evil":
+        skin = mix(skin, "#b0201a", 0.35)
+    return {"v": "#2f8f43", "V": "#1f6b30", "s": skin, "w": "#ffffff", "b": "#20304f", "p": "#1a1a22",
+            "n": mix(skin, "#000000", 0.25), "m": "#5a2015", "c": "#2c3e63", "t": "#d8342c", "k": "#e63b1a"}
+
+
+# ---------------------------------------------------------------- window
+def can_show():
+    """A display is there to draw on: always on Windows and macOS (unless over SSH), X or Wayland on Linux."""
+    if sys.platform.startswith("win"):
+        return True
+    if sys.platform == "darwin":
+        return not os.environ.get("SSH_CONNECTION")
+    return bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
+
+
+def launch(text, tier, mode, scene=None):
+    """Start the pop-up as a detached process and return at once. Never raises."""
+    try:
+        if not can_show():
+            return False
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        args = [sys.executable, root, "popup", json.dumps({"text": text, "tier": tier, "mode": mode, "scene": scene})]
+        kw = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL,
+              "close_fds": True}
+        if sys.platform.startswith("win"):
+            kw["creationflags"] = 0x08000000 | 0x00000200  # no console window, own process group
+        else:
+            kw["start_new_session"] = True  # outlives the hook
+        subprocess.Popen(args, **kw)
+        return True
+    except Exception:
+        return False
+
+
+def to_photo_data(rows):
+    return " ".join("{" + " ".join(r) + "}" for r in rows)
+
+
+def show(text, tier=1, mode="gentle", scene=None):
+    """Run the pop-up window in this process until it closes."""
+    import tkinter as tk
+    from tkinter import font as tkfont
+
+    scene = scene if scene in DRAW else random.choice(SCENES)
+    sw, bar = W * SCALE, 70
+    ww, wh = sw + 4, H * SCALE + bar + 4
+    root = tk.Tk()
+    root.overrideredirect(True)
+    root.attributes("-topmost", True)
+    root.configure(bg="#0f1420")
+    scr_w, scr_h = root.winfo_screenwidth(), root.winfo_screenheight()
+    x_end, y = scr_w - ww - 24, scr_h - wh - 72
+    root.geometry(f"{ww}x{wh}+{scr_w}+{y}")
+    cv = tk.Canvas(root, width=sw, height=H * SCALE + bar, bg="#1d2333", highlightthickness=0)
+    cv.place(x=2, y=2)
+
+    img = tk.PhotoImage(width=W, height=H)
+    big = [img.zoom(SCALE)]
+    holder = cv.create_image(0, 0, anchor="nw", image=big[0])
+
+    fimg = tk.PhotoImage(width=len(FACE[0]), height=len(FACE))
+    pal = face_pal(tier, mode)
+    fimg.put(to_photo_data([[pal.get(ch, "#1d2333") for ch in r] for r in face_rows(tier, mode)]))
+    face_big = fimg.zoom(4)
+    cv.create_image(10, H * SCALE + 9, anchor="nw", image=face_big)
+    fnt = tkfont.Font(family="Segoe UI" if sys.platform.startswith("win") else "Helvetica", size=10)
+    cv.create_text(70, H * SCALE + bar // 2, anchor="w", width=sw - 80, text=text, fill="#ffe7a8", font=fnt)
+
+    state = {"n": 0, "closing": False}
+    total = int((PLAY_S + HOLD_S) * FPS)
+
+    def close(_=None):
+        if state["closing"]:
+            return
+        state["closing"] = True
+        fade(10)
+
+    def fade(k):
+        try:
+            root.attributes("-alpha", k / 10)
+        except tk.TclError:
+            k = 0
+        if k <= 0:
+            root.destroy()
+        else:
+            root.after(int(FADE_S * 100), fade, k - 1)
+
+    def tick():
+        n = state["n"]
+        if state["closing"]:
+            return
+        t = min(1.0, n / (PLAY_S * FPS))
+        img.put(to_photo_data(frame(scene, t, n)))
+        big[0] = img.zoom(SCALE)
+        cv.itemconfigure(holder, image=big[0])
+        slide = ease(min(1.0, n / (SLIDE_S * FPS)))
+        root.geometry(f"+{int(scr_w + (x_end - scr_w) * slide)}+{y}")
+        state["n"] = n + 1
+        if n >= total:
+            close()
+        else:
+            root.after(1000 // FPS, tick)
+
+    root.bind("<Button-1>", close)
+    cv.bind("<Button-1>", close)
+    tick()
+    root.mainloop()
+
+
+def main(args):
+    """`popup '<json>'` from the hook, or `popup [scene]` to preview one by hand."""
+    if args and args[0].startswith("{"):
+        try:
+            show(**json.loads(args[0]))
+        except Exception:
+            pass  # a pop-up that cannot open just does not appear
+        return
+    scene = args[0] if args and args[0] in DRAW else random.choice(SCENES)
+    text = "Preview: the auditor has notes. 620 g of CO2 so far today."
+    if launch(text, 2, "gentle", scene):
+        print(f"Playing '{scene}' at the bottom right of your screen.")
+    else:
+        print("No display here (SSH or a headless machine), so no pop-up; the text messages still work.")
