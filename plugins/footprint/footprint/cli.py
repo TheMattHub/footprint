@@ -121,7 +121,7 @@ def cmd_hook(_args):
         sys.stdout.flush()  # the text first; the pop-up is extra and must never delay or replace it
         if cfg["fancy"]:
             from . import popup
-            popup.launch(msg, day_tier(n), cfg["mode"])
+            popup.launch(msg, day_tier(n), cfg["mode"], style="float" if cfg["fancy"] == "float" else "scene")
 
 
 def cmd_receipt(args):
@@ -192,10 +192,12 @@ def cmd_mute(args):
 
 
 def cmd_fancy(args):
-    on = (args or ["on"])[0] != "off"
-    _set_config(fancy=on)
-    print("Fancy mode on: milestones now arrive with a scene. Still zero tokens." if on
-          else "Fancy mode off. Text only, like a civilised auditor.")
+    choice = (args or ["on"])[0]
+    style = {"on": "scene", "scene": "scene", "float": "float"}.get(choice)
+    _set_config(fancy=style or False)
+    print({"scene": "Fancy mode on: milestones now arrive with a framed scene. Still zero tokens.",
+           "float": "Fancy mode on: scenes now float over your screen, no frame. Still zero tokens."}.get(
+        style, "Fancy mode off. Text only, like a civilised auditor."))
 
 
 def cmd_popup(args):
@@ -250,8 +252,9 @@ HELP = """footprint: the environmental receipt for your tokens
   report [--open]              write ~/.footprint/report.html
   mode gentle|evil             choose the tone (also: gentle, evil)
   mute [--week|--forever]      silence messages; unmute to undo
-  fancy on|off                 milestones also play a pixel-art pop-up (zero tokens)
-  popup [tree|lake|glacier|squirrel]   preview a pop-up scene
+  fancy scene|float|off        milestones also play a pixel-art pop-up (zero tokens);
+                               float has no background, the pieces move over your screen
+  popup [tree|lake|glacier|squirrel] [--float]   preview a pop-up
   setup-statusline             add the status line to ~/.claude/settings.json
   team <spend.csv> [--roast] [--period LABEL] [--out DIR] [--k 5]
                                team page from the Claude Team spend export"""

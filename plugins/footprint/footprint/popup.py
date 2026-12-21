@@ -26,9 +26,13 @@ FPS = 15
 
 
 # ---------------------------------------------------------------- drawing helpers
+KEY = "#ff00fe"  # window colour made transparent in float style; nothing is ever drawn in it
+
+
 class Canvas:
-    def __init__(self):
+    def __init__(self, floating=False):
         self.px = [[None] * W for _ in range(H)]
+        self.floating = floating
 
     def rect(self, x, y, w, h, c):
         for yy in range(max(0, int(y)), min(H, int(y + h))):
@@ -60,7 +64,11 @@ def ease(x):
 
 
 def backdrop(c, heat=0.0):
-    """Sky and meadow; heat turns the sky smoggy orange."""
+    """Sky and meadow; heat turns the sky smoggy orange. Floating: only a strip of turf to stand on."""
+    if c.floating:
+        c.rect(0, GROUND, W, 2, "#6cbf4a")
+        c.rect(0, GROUND + 2, W, 1, "#4c9a34")
+        return
     for y in range(GROUND):
         c.rect(0, y, W, 1, mix(mix("#8fcbff", "#d8efff", y / GROUND), "#f2a65a", heat * (1 - y / GROUND / 2)))
     for y in range(GROUND, H):
@@ -71,6 +79,8 @@ def backdrop(c, heat=0.0):
 
 
 def sun(c, x, y, glow=0.0):
+    if c.floating:
+        return
     col = mix("#ffd84a", "#ff8a2a", glow)
     c.rect(x - 2, y - 4, 5, 9, col)
     c.rect(x - 4, y - 2, 9, 5, col)
@@ -184,11 +194,12 @@ def scene_squirrel(c, t, n):
 DRAW = {"tree": scene_tree, "lake": scene_lake, "glacier": scene_glacier, "squirrel": scene_squirrel}
 
 
-def frame(scene, t, n=0):
-    """Rows of #rrggbb colours for scene at progress t (0..1); n is the frame counter for flicker."""
-    c = Canvas()
+def frame(scene, t, n=0, floating=False):
+    """Rows of #rrggbb colours for scene at progress t (0..1); n is the frame counter for flicker.
+    Floating frames leave everything but the scene's pieces in KEY, the transparent colour."""
+    c = Canvas(floating)
     DRAW[scene](c, t, n)
-    return [[p or "#000000" for p in row] for row in c.px]
+    return [[p or KEY for p in row] for row in c.px]
 
 
 # ---------------------------------------------------------------- the auditor
@@ -229,6 +240,11 @@ def face_pal(tier, mode):
 
 
 # ---------------------------------------------------------------- window
+def can_float():
+    """Transparent windows: Windows and macOS Tk support them; X11 and Wayland do not reliably."""
+    return sys.platform.startswith("win") or sys.platform == "darwin"
+
+
 def can_show():
     """A display is there to draw on: always on Windows and macOS (unless over SSH), X or Wayland on Linux."""
     if sys.platform.startswith("win"):
@@ -238,13 +254,14 @@ def can_show():
     return bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
 
 
-def launch(text, tier, mode, scene=None):
+def launch(text, tier, mode, scene=None, style="scene"):
     """Start the pop-up as a detached process and return at once. Never raises."""
     try:
         if not can_show():
             return False
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        args = [sys.executable, root, "popup", json.dumps({"text": text, "tier": tier, "mode": mode, "scene": scene})]
+        spec = {"text": text, "tier": tier, "mode": mode, "scene": scene, "style": style}
+        args = [sys.executable, root, "popup", json.dumps(spec)]
         kw = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL,
               "close_fds": True}
         if sys.platform.startswith("win"):
@@ -261,23 +278,38 @@ def to_photo_data(rows):
     return " ".join("{" + " ".join(r) + "}" for r in rows)
 
 
-def show(text, tier=1, mode="gentle", scene=None):
-    """Run the pop-up window in this process until it closes."""
+def show(text, tier=1, mode="gentle", scene=None, style="scene"):
+    """Run the pop-up window in this process until it closes. style: "scene" (framed, with sky) or
+    "float" (no background: the pieces move over whatever is on screen)."""
     import tkinter as tk
     from tkinter import font as tkfont
 
     scene = scene if scene in DRAW else random.choice(SCENES)
+    floating = style == "float" and can_float()
     sw, bar = W * SCALE, 70
     ww, wh = sw + 4, H * SCALE + bar + 4
     root = tk.Tk()
     root.overrideredirect(True)
     root.attributes("-topmost", True)
-    root.configure(bg="#0f1420")
+    edge = KEY if floating else "#0f1420"
+    root.configure(bg=edge)
+    if floating:
+        try:
+            if sys.platform == "darwin":
+                root.attributes("-transparent", True)
+                root.configure(bg="systemTransparent")
+            else:
+                root.attributes("-transparentcolor", KEY)
+        except tk.TclError:
+            floating = False
+            root.configure(bg="#0f1420")
     scr_w, scr_h = root.winfo_screenwidth(), root.winfo_screenheight()
     x_end, y = scr_w - ww - 24, scr_h - wh - 72
     root.geometry(f"{ww}x{wh}+{scr_w}+{y}")
-    cv = tk.Canvas(root, width=sw, height=H * SCALE + bar, bg="#1d2333", highlightthickness=0)
+    cv = tk.Canvas(root, width=sw, height=H * SCALE + bar, bg=KEY if floating else "#1d2333", highlightthickness=0)
     cv.place(x=2, y=2)
+    if floating:  # the auditor still speaks from a dark bar; the scene above floats free
+        cv.create_rectangle(0, H * SCALE + 4, sw, H * SCALE + bar, fill="#1d2333", outline="#0f1420", width=2)
 
     img = tk.PhotoImage(width=W, height=H)
     big = [img.zoom(SCALE)]
@@ -315,7 +347,7 @@ def show(text, tier=1, mode="gentle", scene=None):
         if state["closing"]:
             return
         t = min(1.0, n / (PLAY_S * FPS))
-        img.put(to_photo_data(frame(scene, t, n)))
+        img.put(to_photo_data(frame(scene, t, n, floating)))
         big[0] = img.zoom(SCALE)
         cv.itemconfigure(holder, image=big[0])
         slide = ease(min(1.0, n / (SLIDE_S * FPS)))
@@ -340,9 +372,10 @@ def main(args):
         except Exception:
             pass  # a pop-up that cannot open just does not appear
         return
-    scene = args[0] if args and args[0] in DRAW else random.choice(SCENES)
+    scene = next((a for a in args if a in DRAW), None) or random.choice(SCENES)
+    style = "float" if "--float" in args else "scene"
     text = "Preview: the auditor has notes. 620 g of CO2 so far today."
-    if launch(text, 2, "gentle", scene):
-        print(f"Playing '{scene}' at the bottom right of your screen.")
+    if launch(text, 2, "gentle", scene, style):
+        print(f"Playing '{scene}' ({style}) at the bottom right of your screen.")
     else:
         print("No display here (SSH or a headless machine), so no pop-up; the text messages still work.")

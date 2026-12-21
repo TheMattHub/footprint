@@ -290,6 +290,9 @@ class TestFancy(Env):
                 self.assertEqual((len(f), len(f[0])), (popup.H, popup.W), scene)
                 self.assertTrue(all(re.fullmatch(r"#[0-9a-f]{6}", c) for row in f for c in row), scene)
             self.assertNotEqual(first, last, scene)
+            floating = popup.frame(scene, 0.5, 37, floating=True)
+            self.assertEqual(floating[0][0], popup.KEY, scene)  # no sky: the corner is see-through
+            self.assertGreater(sum(c != popup.KEY for row in floating for c in row), 50, scene)
 
     def test_auditor_face_sours(self):
         from footprint import popup
@@ -303,7 +306,7 @@ class TestFancy(Env):
             for i in range(3):
                 f.write(assistant_line(f"m{i}", out=100_000, cr=500_000))
         from footprint import popup
-        for fancy in (False, True):
+        for fancy in (False, "scene"):
             db = ledger.connect()
             with db:
                 ledger.kv_set(db, "config", dict(cli.DEFAULT_CONFIG, fancy=fancy))
@@ -311,7 +314,7 @@ class TestFancy(Env):
             db.close()
             calls = []
             stdin = mock.patch("sys.stdin", io.StringIO(json.dumps({"transcript_path": self.transcript})))
-            with stdin, mock.patch.object(popup, "launch", lambda *a: calls.append(a)), \
+            with stdin, mock.patch.object(popup, "launch", lambda *a, **k: calls.append(a)), \
                     mock.patch("sys.stdout", io.StringIO()) as out:
                 cli.main(["hook"])
             self.assertIn("systemMessage", out.getvalue())
