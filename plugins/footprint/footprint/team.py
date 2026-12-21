@@ -1,16 +1,22 @@
-"""Team edition: Claude Team spend CSV -> anonymous team page + one weekly line.
+"""Team edition: an anonymous team page + one weekly line, from either source:
+- the spend CSV an Owner exports from claude.ai (Team and Enterprise), or
+- the Enterprise Analytics API (`--api`), live, with exact cache splits and a per-day chart.
 
 Privacy by construction:
-- Columns that identify people (email, uuid, user, name) are read only to count distinct
+- Fields that identify people (email, uuid, user id, name) are read only to count distinct
   users in memory, for the k-floor. They are never written anywhere.
 - A breakdown (by product or model family) is shown only if every group in it has at
   least k users; otherwise only the total appears. Fewer than k users overall: refuse.
+- Days with fewer than k active people are left out of the per-day chart.
 """
 import csv
 import json
 import os
 import sys
-from datetime import date
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import date, timedelta
 
 from . import core, messages, report
 
@@ -59,11 +65,77 @@ def read_csv(path):
     return groups, users, everyone
 
 
+API_URL = "https://api.anthropic.com/v1/organizations/analytics/usage"
+KEY_ENV = "FOOTPRINT_ANALYTICS_KEY"
+
+
+def fetch_usage(key, start, end):
+    """Rows of /v1/organizations/analytics/usage per day, person, product and model; follows pages."""
+    params = [("starting_at", f"{start}T00:00:00Z"), ("ending_at", f"{end}T00:00:00Z"),
+              ("time_bucket_width", "1d"), ("group_by[]", "actor"), ("group_by[]", "product"),
+              ("group_by[]", "model"), ("actor_types[]", "user_actor"), ("limit", "1000")]
+    headers = {"x-api-key": key, "anthropic-version": "2026-10-21",
+               "anthropic-beta": "analytics-usage-cost-2026-08-24", "user-agent": "footprint"}
+    page = None
+    while True:
+        query = urllib.parse.urlencode(params + ([("page", page)] if page else []))
+        try:
+            with urllib.request.urlopen(urllib.request.Request(f"{API_URL}?{query}", headers=headers), timeout=60) as r:
+                body = json.loads(r.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            detail = e.read().decode("utf-8", "replace")[:300]
+            hint = (" The key needs the read:analytics scope; only an Enterprise Primary Owner can create it."
+                    if e.code in (401, 403) else "")
+            sys.exit(f"Analytics API error {e.code}: {detail}{hint}")
+        except (urllib.error.URLError, OSError, ValueError) as e:
+            sys.exit(f"Could not reach the Analytics API: {e}")
+        for row in body.get("data") or []:
+            yield row
+        page = body.get("next_page")
+        if not body.get("has_more") or not page:
+            return
+
+
+def _add(into, toks):
+    for t, n in toks.items():
+        into[t] += n
+
+
+def read_api(rows):
+    """Same shape as read_csv, plus per-day groups: exact token types, no cache-share guess."""
+    groups, users, everyone, days = {}, {}, set(), {}
+    for row in rows:
+        grp, u = row.get("group") or {}, row.get("usage") or {}
+        cw = u.get("cache_creation") or {}
+        toks = {"input": _int(u.get("uncached_input_tokens")), "output": _int(u.get("output_tokens")),
+                "cache_write": _int(cw.get("ephemeral_5m_input_tokens")) + _int(cw.get("ephemeral_1h_input_tokens")),
+                "cache_read": _int(u.get("cache_read_input_tokens"))}
+        if not any(toks.values()):
+            continue
+        prod = (grp.get("product") or "unknown").replace("_", " ").lower()
+        fam = core.model_family(grp.get("model") or "") or "unknown"
+        actor = grp.get("actor") or {}
+        who = hash(actor.get("user_id") or actor.get("email_address") or "")
+        g = groups.setdefault((prod, fam), {"prompt": 0, "completion": 0, "exact": dict.fromkeys(toks, 0)})
+        _add(g["exact"], toks)
+        g["prompt"] += toks["input"] + toks["cache_write"] + toks["cache_read"]
+        g["completion"] += toks["output"]
+        d = days.setdefault((row.get("starting_at") or "")[:10], {"fams": {}, "users": set()})
+        _add(d["fams"].setdefault(fam, dict.fromkeys(toks, 0)), toks)
+        d["users"].add(who)
+        users.setdefault((prod, fam), set()).add(who)
+        everyone.add(who)
+    return groups, users, everyone, days
+
+
 def energy(prod, fam, g, factors):
-    """CSV rows have no cache split: assume a share of prompt tokens are cache reads, per band."""
+    """Exact token types when the source has them (API); otherwise (CSV, no cache split) assume a
+    share of prompt tokens are cache reads, per band."""
     mult = factors["family_multiplier"].get(fam)
     if mult is None:
         return None
+    if "exact" in g:
+        return core.energy_wh(g["exact"], fam, factors)
     shares = factors["csv_cache_read_share"].get(prod, factors["csv_cache_read_share"]["default"])
     per = factors["energy_wh_per_mtok"]
     out = {}
@@ -88,18 +160,54 @@ def split(groups, users, dim, k):
     return agg
 
 
+USAGE = """usage: footprint team <spend.csv> [--roast] [--period LABEL] [--out DIR] [--k 5]
+       footprint team --api [--days 30] [--roast] [--out DIR] [--k 5]
+         (--api reads the Enterprise Analytics API; key in the FOOTPRINT_ANALYTICS_KEY env var)"""
+
+
+def daily_points(days, factors, k):
+    """(day, low, central, high) water per day; days with fewer than k people are left out."""
+    pts = []
+    for day in sorted(days):
+        d = days[day]
+        if len(d["users"]) < k:
+            continue
+        e = core.zero_bands()
+        for fam, toks in d["fams"].items():
+            ef = core.energy_wh(toks, fam, factors)
+            if ef:
+                e = core.add_bands(e, ef)
+        w = core.impact(e, factors)["water_l"]
+        pts.append((day, w["low"], w["central"], w["high"]))
+    return pts
+
+
 def main(args):
-    if not args or args[0].startswith("-"):
-        sys.exit("usage: footprint team <spend.csv> [--roast] [--period LABEL] [--out DIR] [--k 5]")
-    path = args[0]
-    opt = {a: args[i + 1] for i, a in enumerate(args[:-1]) if a in ("--period", "--out", "--k")}
+    api = "--api" in args
+    if not args or (args[0].startswith("-") and not api):
+        sys.exit(USAGE)
+    opt = {a: args[i + 1] for i, a in enumerate(args[:-1]) if a in ("--period", "--out", "--k", "--days")}
     k = int(opt.get("--k", 5))
-    out_dir = opt.get("--out", os.path.join(os.path.dirname(os.path.abspath(path)), "footprint-team"))
-    period = opt.get("--period", date.today().isoformat())
     tone = "team/roast" if "--roast" in args else "team/gentle"
     factors = core.load_factors()
 
-    groups, users, everyone = read_csv(path)
+    days = None
+    if api:
+        key = os.environ.get(KEY_ENV)
+        if not key:
+            sys.exit(f"Set {KEY_ENV} to an Enterprise Analytics API key (read:analytics scope). It is never stored.")
+        n = int(opt.get("--days", 30))
+        # The API lags about a day; ending at today (exclusive) asks only for complete days.
+        end = date.today()
+        start = end - timedelta(days=n)
+        groups, users, everyone, days = read_api(fetch_usage(key, start, end))
+        period = opt.get("--period", f"{start.isoformat()} to {(end - timedelta(days=1)).isoformat()}")
+        out_dir = opt.get("--out", os.path.join(os.getcwd(), "footprint-team"))
+    else:
+        path = args[0]
+        out_dir = opt.get("--out", os.path.join(os.path.dirname(os.path.abspath(path)), "footprint-team"))
+        period = opt.get("--period", date.today().isoformat())
+        groups, users, everyone = read_csv(path)
     if len(everyone) < k:
         sys.exit(f"Only {len(everyone)} people in this export; the privacy floor is {k}. Nothing written.")
 
@@ -147,16 +255,22 @@ def main(args):
             rows += f"<tr><td>{report.html.escape(name.title())}</td><td>{a['prompt'] + a['completion']:,}</td><td>{w['central']:,.1f} L</td></tr>"
         breakdowns += f"<h2>{title}</h2><table><tr><th>Group</th><th>Tokens</th><th>Water (central)</th></tr>{rows}</table>"
 
-    pts = [(h["period"], h["water_l"]["low"], h["water_l"]["central"], h["water_l"]["high"]) for h in state["history"]]
+    if api:
+        chart_title, pts = "Water per day", daily_points(days, factors, k)
+    else:
+        chart_title = "Water per export"
+        pts = [(h["period"], h["water_l"]["low"], h["water_l"]["central"], h["water_l"]["high"]) for h in state["history"]]
     s = {"impact": imp, "values": vals}
     body = (f'<div class="line">{report.html.escape(line)}</div>' + report.cards(s)
             + f"<p>{vals['bottles']} bottles · {vals['showers']} showers · {vals['tree_days']} tree-days · "
               f"{vals['km_car']} km by car · {vals['pool_pct']}% of an Olympic pool · {tokens:,} tokens "
               f"({completion:,} of them output and thinking)</p>"
             + (f"<p class='sub'>{unknown:,} tokens from unrecognised models not estimated.</p>" if unknown else "")
-            + "<h2>Water per export</h2>" + report.bar_chart(pts, "L") + breakdowns)
+            + f"<h2>{chart_title}</h2>" + report.bar_chart(pts, "L") + breakdowns)
     with open(os.path.join(out_dir, "team.html"), "w", encoding="utf-8") as f:
-        f.write(report.page("Team footprint", f"Period: {period} · {len(everyone)} people, shown only as a total", body, factors))
+        source = "Enterprise Analytics API" if api else "spend export"
+        f.write(report.page("Team footprint", f"Period: {period} · {len(everyone)} people, shown only as a total · from the {source}",
+                            body, factors, refresh_s=3600 if api else None))
     with open(os.path.join(out_dir, "weekly-line.txt"), "w", encoding="utf-8") as f:
         f.write(line + "\n")
     print(line)

@@ -104,8 +104,10 @@ def bar_chart(points, unit, height=160, width=820):
     return "".join(out)
 
 
-def page(title, subtitle, body, factors):
-    return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+def page(title, subtitle, body, factors, refresh_s=None):
+    # A page left open on a shared screen picks up the scheduled rebuilds by itself.
+    meta = f'<meta http-equiv="refresh" content="{int(refresh_s)}">' if refresh_s else ""
+    return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">{meta}
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{html.escape(title)}</title>
 <style>{CSS}</style></head><body>
 <h1>{html.escape(title)}</h1><div class="sub">{html.escape(subtitle)}</div>

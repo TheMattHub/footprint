@@ -390,6 +390,71 @@ class TestTeam(Env):
         with open(os.path.join(out, "team.html"), encoding="utf-8") as f:
             self.assertIn("By product", f.read())
 
+    def api_rows(self, people, day="2026-12-10"):
+        """Synthetic /v1/organizations/analytics/usage rows (real field shapes, fake numbers)."""
+        rows = []
+        for i in range(people):
+            for product, model in (("claude_code", "claude-opus-5-5"), ("chat", "claude-sonnet-5-5")):
+                rows.append({"starting_at": f"{day}T00:00:00Z", "ending_at": f"{day}T23:59:59Z",
+                             "group": {"actor": {"type": "user_actor", "user_id": f"user_{i:04d}",
+                                                 "email_address": f"person{i}@example.com", "name": f"Person {i}"},
+                                       "product": product, "model": model},
+                             "usage": {"uncached_input_tokens": 1000, "output_tokens": 500,
+                                       "cache_read_input_tokens": 20000,
+                                       "cache_creation": {"ephemeral_5m_input_tokens": 300, "ephemeral_1h_input_tokens": 200},
+                                       "requests": 3, "total_tokens": 22000}})
+        return rows
+
+    def fake_api(self, pages):
+        seen = []
+
+        class Resp(io.BytesIO):
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+        def opener(req, timeout=None):
+            seen.append(req)
+            i = len(seen) - 1
+            body = {"data": pages[i], "has_more": i < len(pages) - 1, "next_page": f"cursor{i}" if i < len(pages) - 1 else None}
+            return Resp(json.dumps(body).encode())
+        return opener, seen
+
+    def test_api_page_is_live_exact_and_anonymous(self):
+        from footprint import team
+        rows = self.api_rows(6) + self.api_rows(2, day="2026-12-11")  # a quiet day: 2 people
+        opener, seen = self.fake_api([rows[:7], rows[7:]])
+        out = os.path.join(self.tmp.name, "out")
+        with mock.patch.dict(os.environ, {"FOOTPRINT_ANALYTICS_KEY": "test-key"}), \
+                mock.patch("urllib.request.urlopen", opener), mock.patch("sys.stdout", io.StringIO()):
+            team.main(["--api", "--days", "14", "--out", out])
+        self.assertEqual(len(seen), 2)  # followed the cursor
+        self.assertEqual(seen[0].get_header("X-api-key"), "test-key")
+        self.assertIn("group_by%5B%5D=actor", seen[0].full_url)
+        self.assertIn("page=cursor0", seen[1].full_url)
+        for name in os.listdir(out):
+            with open(os.path.join(out, name), encoding="utf-8") as f:
+                text = f.read()
+            self.assertNotRegex(text, r"person\d|user_\d|example\.com|test-key", name)
+        with open(os.path.join(out, "team.html"), encoding="utf-8") as f:
+            page = f.read()
+        self.assertIn("Water per day", page)
+        self.assertIn("2026-12-10", page)
+        self.assertNotIn("2026-12-11", page)  # fewer than 5 people that day
+        self.assertIn("By product", page)
+        groups, users, everyone, days = team.read_api(rows)
+        self.assertEqual(len(everyone), 6)
+        self.assertEqual(groups[("claude code", "opus")]["exact"],
+                         {"input": 8000, "output": 4000, "cache_write": 4000, "cache_read": 160000})
+
+    def test_api_needs_a_key(self):
+        from footprint import team
+        with mock.patch.dict(os.environ, {"FOOTPRINT_ANALYTICS_KEY": ""}), self.assertRaises(SystemExit) as e:
+            team.main(["--api"])
+        self.assertIn("FOOTPRINT_ANALYTICS_KEY", str(e.exception))
+
     def test_privacy_floor(self):
         path = self.write_csv(3)
         from footprint import team

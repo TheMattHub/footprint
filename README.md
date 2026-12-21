@@ -11,7 +11,7 @@ Today: 💧 11.6 L of water · 🌳 620 g CO2 ▂▃▅▇ · The glaciers are w
 - **Zero model tokens.** Arithmetic runs in a local script; messages are pre-written. The model is touched only by `/footprint` when you run it, and by live roasts if you turn them on.
 - **Local only.** Reads the token counters each tool already writes to its own folder (`~/.claude/projects`, `~/.codex/sessions`, `~/.gemini/tmp`). Stores counters, never prompts. No network calls.
 - **Honest numbers.** Every figure is an estimate with a low–high range. No model vendor publishes per-token energy data, so the ranges are wide on purpose.
-- **Team edition.** Turns the Claude Team spend export into an anonymous team page, with a privacy floor that refuses to show any group smaller than 5 people.
+- **Team edition.** An anonymous team page from the claude.ai spend export (Team and Enterprise), or live from the Enterprise Analytics API, with a privacy floor that refuses to show any group smaller than 5 people.
 
 ## Install (personal)
 
@@ -80,6 +80,7 @@ The Claude, ChatGPT and Gemini apps keep no token counts on your machine, so Foo
 | `/footprint evil` / `/footprint gentle` | Switch tone. Evil is opt-in and stays on your machine |
 | `/footprint mute` / `mute --week` / `unmute` | Silence the commentary |
 | `/footprint team <spend.csv> [--roast]` | Team page from the admin spend export (owners only) |
+| `/footprint team --api [--days 30]` | Team page live from the Enterprise Analytics API |
 
 Outside Claude Code, run the same commands as `python3 ~/footprint/plugins/footprint <command>`.
 
@@ -92,6 +93,21 @@ Both are off by default.
 **Fancy mode** (`/footprint fancy scene`, `fancy float`, `fancy off`) adds a pop-up to each milestone: a few seconds of pixel art at the bottom right of your screen, with the auditor's face and the line. A tree grows and burns to its roots, the lake drains into a data centre, a mountain loses its snow, a squirrel runs past with a leaking battery, or a polar bear's ice floe melts until it has to swim. `scene` plays in a small framed window; `float` has no background, so the pieces move over whatever is on your screen (Windows and macOS; elsewhere it falls back to `scene`). Try one with `/footprint popup tree --float` (scenes: `tree`, `lake`, `glacier`, `squirrel`, `bear`). It costs zero tokens: the scenes are drawn by code. It closes by itself after about ten seconds, or on a click, and does nothing over SSH or without a display. Tested on Windows, where it takes no keyboard focus; macOS and Linux are untested, so tell us how it behaves there. It needs Python's tkinter, which most installs include (on Linux, `sudo apt install python3-tk`).
 
 **Live roasts** (`/footprint roast on`) replace the hand-written lines with fresh ones from the smallest Claude model, written about today's numbers. This is the one feature that spends tokens: about 1,300 per roast, well under 1 mL of water, and each roast says what it cost and is counted in your footprint. Each roast is written in the background after a milestone and shown at the next one, so it never slows a reply. Footprint's prompt holds only today's numbers and the tone, never your prompts, code or file names. Like any Claude Code call, it also carries Claude Code's own session context (your account email and basic environment info) to Anthropic. It needs the `claude` command; lines that break the pack rules below are dropped, and the hand-written packs take over.
+
+## Team edition
+
+One anonymous page for the whole organization: total water, CO2e and energy, a line from the team pack, and breakdowns by product (chat, Claude Code, Cowork) and model family when every group has at least 5 people. People's own milestone messages don't need any of this: each person's plugin reads their own logs.
+
+**Enterprise: live from the Analytics API.** The Primary Owner creates an Analytics API key with the `read:analytics` scope (claude.ai, Organization settings, API). Then:
+
+```bash
+export FOOTPRINT_ANALYTICS_KEY=...   # read from the environment, never stored
+python3 ~/footprint/plugins/footprint team --api --days 30 --out /shared/footprint-team
+```
+
+It reads the last 30 complete days per person, product and model, with exact cache splits, so the estimate is tighter than from the export. It adds a water-per-day chart; days with fewer than 5 active people are left out of the chart. The data refreshes about every 4 hours and lags about a day, so a daily schedule is enough: a cron line such as `0 7 * * * FOOTPRINT_ANALYTICS_KEY=... python3 ~/footprint/plugins/footprint team --api --out /shared/footprint-team`, or a Windows Task Scheduler task running the same command. The page reloads itself every hour when left open. Built from Anthropic's API reference and tested against synthetic responses; not yet run against a live Enterprise organization. The usage figures are complete on usage-based Enterprise plans.
+
+**Team (and Enterprise): from the spend export.** A Team plan has no usage API, so an Owner exports the spend report (claude.ai, Settings, Analytics, Export spend report) and runs `/footprint team spend.csv`. The export has no cache split, so a share of prompt tokens is assumed to be cache reads (see `csv_cache_read_share` in the factors). Each export adds a bar to the page's history.
 
 ## Tone packs
 
@@ -119,7 +135,7 @@ These are estimates, not measurements. Factor sources: [Couch](https://www.simon
 ## Privacy
 
 - Personal data never leaves your machine; `~/.footprint/` holds token counters per message id, nothing else.
-- The team edition reads emails and IDs only to count people in memory; they are never written. Any breakdown with a group under 5 people is dropped, and exports with fewer than 5 people are refused.
+- The team edition reads emails and IDs (from the export or the API) only to count people in memory; they are never written. Any breakdown with a group under 5 people is dropped, as is any day under 5 people in the API chart, and fewer than 5 people overall is refused. The API key is read from the environment and never stored.
 - Nothing ranks or compares people. Evil mode never appears on team pages.
 
 If you deploy this in a workplace in Italy or the EU, read [docs/rollout.md](docs/rollout.md) first.
