@@ -21,6 +21,8 @@ W, H = 120, 60          # scene size in art pixels
 SCALE = 3               # screen pixels per art pixel
 GROUND = 46             # first ground row
 SCENES = ("tree", "lake", "glacier", "squirrel", "bear")
+# The day escalates: mischief first, the burning tree only on a heavy day.
+BY_TIER = {1: ("squirrel", "lake"), 2: ("lake", "glacier", "bear"), 3: ("tree", "glacier", "bear")}
 PLAY_S, HOLD_S, FADE_S, SLIDE_S = 5.0, 2.5, 0.5, 0.35
 FPS = 15
 
@@ -306,7 +308,7 @@ def show(text, tier=1, mode="gentle", scene=None, style="scene"):
     import tkinter as tk
     from tkinter import font as tkfont
 
-    scene = scene if scene in DRAW else random.choice(SCENES)
+    scene = scene if scene in DRAW else random.choice(BY_TIER.get(tier, SCENES))
     floating = style == "float" and can_float()
     sw, bar = W * SCALE, 70
     ww, wh = sw + 4, H * SCALE + bar + 4

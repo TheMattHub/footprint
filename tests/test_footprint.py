@@ -294,6 +294,11 @@ class TestFancy(Env):
             self.assertEqual(floating[0][0], popup.KEY, scene)  # no sky: the corner is see-through
             self.assertGreater(sum(c != popup.KEY for row in floating for c in row), 50, scene)
 
+    def test_every_scene_has_a_tier(self):
+        from footprint import popup
+        self.assertEqual(set(popup.SCENES), {sc for v in popup.BY_TIER.values() for sc in v})
+        self.assertTrue(set(popup.SCENES) <= set(popup.DRAW))
+
     def test_auditor_face_sours(self):
         from footprint import popup
         faces = [popup.face_rows(t, "gentle") for t in (1, 2, 3)]
