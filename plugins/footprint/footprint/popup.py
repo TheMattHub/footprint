@@ -15,12 +15,12 @@ import random
 import subprocess
 import sys
 
-from .art import BATT_PAL, BURNT_PAL, FLAME_A, FLAME_B, FLAME_PAL, PINE, PINE_PAL, SQ, SQ_PAL, VBATT
+from .art import BATT_PAL, BEAR, BEAR_PAL, BURNT_PAL, FLAME_A, FLAME_B, FLAME_PAL, PINE, PINE_PAL, SQ, SQ_PAL, VBATT
 
 W, H = 120, 60          # scene size in art pixels
 SCALE = 3               # screen pixels per art pixel
 GROUND = 46             # first ground row
-SCENES = ("tree", "lake", "glacier", "squirrel")
+SCENES = ("tree", "lake", "glacier", "squirrel", "bear")
 PLAY_S, HOLD_S, FADE_S, SLIDE_S = 5.0, 2.5, 0.5, 0.35
 FPS = 15
 
@@ -191,7 +191,29 @@ def scene_squirrel(c, t, n):
     c.stamp(x + 22, GROUND - 18 - hop, VBATT, BATT_PAL, 2)
 
 
-DRAW = {"tree": scene_tree, "lake": scene_lake, "glacier": scene_glacier, "squirrel": scene_squirrel}
+def scene_bear(c, t, n):
+    """A polar bear on an ice floe that melts from both ends until the bear has to swim."""
+    backdrop(c, heat=phase(t, 0.2, 1.0) * 0.3)
+    sun(c, 98, 10, phase(t, 0.2, 1.0))
+    sea = (GROUND, GROUND + 4) if c.floating else (GROUND, H)
+    for y in range(*sea):  # the sea replaces the meadow
+        c.rect(0, y, W, 1, "#2f6fb0" if (y + n // 3) % 5 else "#5a9ad8")
+    m = phase(t, 0.12, 0.88)
+    half = 42 * (1 - m * m)
+    k, bw = 3, len(BEAR[0]) * 3
+    if half >= 4:
+        c.rect(60 - half, GROUND - 3, 2 * half, 4, "#eaf4ff")
+        c.rect(60 - half, GROUND + 1, 2 * half, 1, "#b9d6f2")
+        for i in range(3):  # meltwater dripping off the edges
+            c.rect(60 - half - 1 + (i % 2) * (2 * half + 1), GROUND + 1 + (n + i * 2) % 4, 1, 1, "#9cc8f0")
+        c.stamp(60 - bw // 2, GROUND - 3 - len(BEAR) * k, BEAR, BEAR_PAL, k)
+    else:  # swimming: head and back above the waterline
+        bob = 1 if n % 6 < 3 else 0
+        c.stamp(60 - bw // 2, GROUND - 9 + bob, BEAR[:3], BEAR_PAL, k)
+        c.rect(60 - bw // 2 - 2, GROUND, bw + 4, 1, "#9cc8f0")
+
+
+DRAW = {"tree": scene_tree, "lake": scene_lake, "glacier": scene_glacier, "squirrel": scene_squirrel, "bear": scene_bear}
 
 
 def frame(scene, t, n=0, floating=False):

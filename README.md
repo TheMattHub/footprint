@@ -8,7 +8,7 @@ An environmental receipt for your AI coding tokens. Footprint estimates the ener
 Today: 💧 11.6 L of water · 🌳 620 g CO2 ▂▃▅▇ · The glaciers are watching.
 ```
 
-- **Zero model tokens.** Arithmetic runs in a local script; messages are pre-written. The only command that touches the model is `/footprint`, and only when you run it.
+- **Zero model tokens.** Arithmetic runs in a local script; messages are pre-written. The model is touched only by `/footprint` when you run it, and by live roasts if you turn them on.
 - **Local only.** Reads the token counters each tool already writes to its own folder (`~/.claude/projects`, `~/.codex/sessions`, `~/.gemini/tmp`). Stores counters, never prompts. No network calls.
 - **Honest numbers.** Every figure is an estimate with a low–high range. No model vendor publishes per-token energy data, so the ranges are wide on purpose.
 - **Team edition.** Turns the Claude Team spend export into an anonymous team page, with a privacy floor that refuses to show any group smaller than 5 people.
@@ -84,6 +84,14 @@ The Claude, ChatGPT and Gemini apps keep no token counts on your machine, so Foo
 Outside Claude Code, run the same commands as `python3 ~/footprint/plugins/footprint <command>`.
 
 Milestone messages appear after a response once your day crosses another 200 Wh (central estimate). They are shown to you and never enter the model's context. Each one comes from the auditor, whose face sours as the day gets heavier: 🧐 🤨 😤, or in evil mode 😠 😡 😈.
+
+## Fancy mode and live roasts
+
+Both are off by default.
+
+**Fancy mode** (`/footprint fancy scene`, `fancy float`, `fancy off`) adds a pop-up to each milestone: a few seconds of pixel art at the bottom right of your screen, with the auditor's face and the line. A tree grows and burns to its roots, the lake drains into a data centre, a mountain loses its snow, a squirrel runs past with a leaking battery, or a polar bear's ice floe melts until it has to swim. `scene` plays in a small framed window; `float` has no background, so the pieces move over whatever is on your screen (Windows and macOS; elsewhere it falls back to `scene`). Try one with `/footprint popup tree --float` (scenes: `tree`, `lake`, `glacier`, `squirrel`, `bear`). It costs zero tokens: the scenes are drawn by code. It never takes keyboard focus, closes by itself after about eight seconds, or on a click, and does nothing over SSH or without a display. It needs Python's tkinter, which most installs include (on Linux, `sudo apt install python3-tk`).
+
+**Live roasts** (`/footprint roast on`) replace the hand-written lines with fresh ones from the smallest Claude model, written about today's numbers. This is the one feature that spends tokens: about 1,300 per roast, well under 1 mL of water, and each roast says what it cost and is counted in your footprint. Each roast is written in the background after a milestone and shown at the next one, so it never slows a reply. Only today's numbers are sent: never prompts, code or file names. It needs the `claude` command; lines that break the pack rules below are dropped, and the hand-written packs take over.
 
 ## Tone packs
 

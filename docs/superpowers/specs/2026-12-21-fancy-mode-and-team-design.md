@@ -1,0 +1,68 @@
+# Fancy mode, live roasts and a live team page: design and roadmap
+
+```
+Goal: a Footprint people notice and talk about, for Matteo, then colleagues, then the company
+ ├─ 1 Pop-up scenes (opt-in, 0 tokens)   -> built: 5 scenes, framed or floating, auditor's face
+ ├─ 2 Live roasts (opt-in, ~1.3k tokens) -> built: Claude writes the next line; cost shown, counted
+ ├─ 3 Live team page                      -> designed, not built: needs Matteo's decision (below)
+ └─ 4 More scenes and polish              -> bear floe built; per-scene odds by tier next
+```
+
+Written 2026-12-21 while Matteo was away. Decisions marked **(my call)** are open to reverse.
+
+## Intent
+
+Matteo: the milestone line is "a little bit of a note, side note, written in gray". He wants something that pops up, surprises and engages: the auditor in a dialog box, the lake drying or being piped away, a squirrel with a battery, a tree that sprouts and burns to its roots, a mountain sliding in and melting. It may "customize your harness", but "if it doesn't happen, it looks the same". An opt-in mode may spend tokens for this. Later: "if the pop-up is actually without a background ... it will feel cooler", so try both, with and without.
+
+## 1. Pop-up scenes (built)
+
+- `footprint/popup.py`, tkinter only (standard library). The hook prints the text message first, then starts the pop-up as a detached process, so a reply is never delayed and the text is never replaced.
+- Five scenes (tree, lake, glacier, squirrel, bear), five seconds each, then a hold, then a fade; a click closes. Scenes are pure functions of progress `t` (rows of colours), so tests and previews need no display.
+- Styles: `scene` (framed, sky and meadow) and `float` (no background: a transparent window colour on Windows and macOS, the pieces stand on a strip of turf). Linux falls back to `scene` **(my call: X11/Wayland transparency is unreliable)**.
+- The auditor is drawn in pixel art, not emoji (Tk renders colour emoji poorly): the mouth and brows sour by tier, the skin reddens in evil mode, horns appear at evil tier 3.
+- Never shown without a display (SSH, headless). Checked on this machine: bottom right, on top, no focus taken, closes in about 10 s.
+- Sprites moved to `footprint/art.py`, shared with the README banner.
+- Works the same from Claude Code, Codex and Gemini, since it starts from the shared hook.
+
+Not chosen: a Claude Code mod (toast or panel) would look native but only in Claude Code; a VS Code webview needs an extension. Both are second workflows.
+
+## 2. Live roasts (built)
+
+- `footprint/roast.py`. After a milestone, a detached `claude -p` call writes the next line; the next milestone shows it with "(This roast cost 0.4 mL of water.)". The first milestone of a day uses the packs.
+- The call is trimmed: Haiku, no tools, no MCP servers, no skills or user settings, no extended thinking, a replacement system prompt, no session saved. Measured: about 1,230 input and 50 output tokens, about 2 s. First untrimmed try: 15,600 input and 700 thinking tokens.
+- The roast's tokens go into the ledger as `roast:<uuid>`, so they count in the footprint.
+- Sent to the model: today's numbers and the tone only.
+- Safety: the system prompt carries the pack rules; `clean()` drops lines that are too long or contain death or harm words. A failure leaves the packs in charge.
+- No recursion: the roast's own Claude Code session runs the user's hooks (`--bare` would skip them, but it needs an API key), and Footprint's hook exits at once when `FOOTPRINT_INNER` is set. Other hooks the user has still run for that call **(known cost)**.
+- Needs the `claude` command, so Codex-only and Gemini-only users keep the packs **(my call: one backend)**.
+
+## 3. Live team page (designed; Matteo decides)
+
+Verified (Anthropic docs, 2026-12-21): a claude.ai **Team** plan has no usage API. The Admin API, the Usage and Cost API and the Claude Code Analytics API do not return Team-seat usage, and the Enterprise Analytics API is Enterprise only. The spend CSV is the only source that also covers chat.
+
+The only automatic per-user feed on Team is **OpenTelemetry from Claude Code**. An Owner can push `CLAUDE_CODE_ENABLE_TELEMETRY=1` and an OTLP endpoint to every seat through server-managed settings. The metric `claude_code.token.usage` carries a `type` (input, output, cacheRead, cacheCreation), the `model` and `user.email`, exported every 60 s. Caveats: an endpoint delivered this way can show users an approval dialog; it covers Claude Code only, not chat.
+
+Options:
+
+| Option | What it takes | Covers | Privacy |
+| --- | --- | --- | --- |
+| A. Keep the CSV, monthly | Owner exports, runs `fp team` | chat + Code | best: nothing new collected |
+| B. `fp collector`: a small OTLP/HTTP receiver | a server the company runs; managed settings | Code only, live | it receives emails; it would store only day × model totals and a count of distinct users (privacy floor), never identifiers |
+| C. Move to Enterprise | a plan change | chat + Code, daily | Anthropic's analytics API |
+
+Recommendation: A now, B if the team wants a live page. B is a central collection of colleagues' usage: in Italy and the EU it needs the works council and privacy review in `docs/rollout.md` first. Not built, because it collects colleagues' data and runs a server: both are Matteo's call.
+
+Personal messages never needed any of this: each colleague's own plugin reads their own logs live.
+
+## 4. Next (roadmap)
+
+1. Done: a fifth scene, the polar bear on a shrinking ice floe.
+2. Matteo picks `scene` or `float` after trying both; the other could stay as an option or go.
+3. Odds per scene by tier (for example, the tree burns only at tier 2 and up).
+4. Live roasts for Codex/Gemini users through their own CLIs, only if asked.
+5. Option B above, if Matteo chooses it.
+6. M3 polish and M4 public release per CLAUDE.md.
+
+## Constraints kept
+
+Standard library only; Python 3.8+. The hook prints at most one `systemMessage` line and never fails; pop-up and roast are detached and swallow their own errors. Zero tokens by default. Shipped and generated lines roast usage, never people.
