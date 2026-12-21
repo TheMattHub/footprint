@@ -1,31 +1,23 @@
-# Handover: portability work (2026-12-21)
+# Handover (updated 2026-12-21, second autonomous run)
 
-Matteo was away; this ran autonomously. The design, with every decision marked **(my call)**, is in [docs/superpowers/specs/2026-12-21-portability-design.md](superpowers/specs/2026-12-21-portability-design.md).
-
-## Goal (Matteo's words, condensed)
-
-Make Footprint usable beyond Claude Code, by him, colleagues, the company and the public. One workflow that plugs into everything, lean scaffolding, and near-zero token cost (nothing automatic may spend model tokens).
+Read this first when resuming. Designs, with every decision marked **(my call)**:
+- [Portability](superpowers/specs/2026-12-21-portability-design.md): Codex CLI and Gemini CLI.
+- [Fancy mode, live roasts, team page](superpowers/specs/2026-12-21-fancy-mode-and-team-design.md).
 
 ## Done
 
-- Earlier in the session: Windows test fixes, status line "Today: 💧 L · 🌳 g/kg CO2", README banner (docs/banner.svg from tools/banner.py), auditor faces by day tier. Pushed.
-- Portability (this phase):
-  - One ledger reads Claude Code, Codex CLI and Gemini CLI logs. Each line's shape says which tool wrote it; every hook or command scans all three folders (hook: 7 days, about 40 ms; receipts and report: their period).
-  - Codex reader checked on 26 real sessions: matches an independent sum exactly, whole or in two appends. A forked session's file replays its parent's steps; they are counted once (keyed on the parent's session id).
-  - Gemini reader from Gemini CLI source; synthetic fixtures only (not installed here).
-  - Families and multipliers for GPT, Codex, Gemini, Fable (price-ratio proxy, sources in factors.json, revision 2026-12-21.3).
-  - `python3 <clone>/plugins/footprint <cmd>` runs without bash (for Codex, Gemini, Windows).
-  - README: "Works with" table, Codex and Gemini hook snippets (checked against both tools' source: empty stdout accepted, systemMessage shown to the user only), chat apps and local models.
-  - Real ledger backup before new folders were read: ~/.footprint/ledger.backup-2026-12-21.sqlite.
+- Earlier: Windows test fixes, status line in L and g/kg CO2, README banner, auditor faces by tier.
+- Portability: one ledger reads Claude Code, Codex CLI and Gemini CLI logs; `python3 <clone>/plugins/footprint <cmd>` runs without bash; README has the Codex and Gemini hook snippets. Codex checked on 26 real sessions; Gemini from source only.
+- Fancy mode (`fp fancy scene|float|off`, preview `fp popup [scene] [--float]`): a pixel-art pop-up on each milestone, zero tokens. Five scenes (tree burns, lake drains to a data centre, glacier melts, squirrel with a leaking battery, polar bear's floe melts); they escalate with the day's tier. `float` has no background (Windows and macOS). Checked on this machine: bottom right, on top, takes no focus, closes in about 10 s, survives the bash launcher. Not seen by eye: the screen was locked during the run, so I checked frames as PNG contact sheets and the window via Tk.
+- Live roasts (`fp roast on|off`): Haiku writes the next milestone line in the background; about 1,300 tokens and 0.4 mL of water each, shown on the line and counted in the ledger. Only today's numbers are sent.
+- Matteo's own settings: evil mode on; fancy and roast are off until he tries them.
 
 ## For Matteo to decide
 
-1. **Multipliers for non-Claude models** (spec, "Model families"): price ratio to Opus 4.5, mean of input and output. Cross-vendor this is a weak proxy. Alternative: leave GPT and Gemini unestimated (counted only).
-2. **Chat apps** (Claude, ChatGPT): an `fp import <export.zip>` estimator, labelled "lower bound". It needs a second workflow and misses most tokens (history re-sent every turn). Left out.
-3. **Local models**: an Ollama-log source storing Wh from request time × a wattage band. A second calculation path. Left out.
-4. Not run end to end: the Codex and Gemini hooks in the real tools. Try the README snippet in Codex once.
-5. The v0.2 design doc (Claude Doc) still lists other vendors as a non-goal; its coverage table is not updated.
+1. **Try both pop-up styles** and pick: `/footprint popup tree` and `/footprint popup tree --float`. Then `/footprint fancy float` (or `scene`) to turn it on.
+2. **Live team page**: a Team plan has no usage API (verified). Options: keep the monthly CSV; run a small company collector for Claude Code telemetry (Code only, needs privacy review); or Enterprise. Details in the fancy-mode design, section 3. Nothing built.
+3. From the portability run: price-ratio multipliers for GPT and Gemini; chat-app and local-model estimates left out; the Codex hook not yet tried in Codex itself.
 
 ## Next
 
-Nothing in progress. If resuming: try the Codex hook on this machine (Codex is installed), then M3 polish / M4 public release per CLAUDE.md.
+Nothing in progress. Candidates: Matteo's pick of pop-up style; the team-page option he chooses; M3 polish and M4 public release per CLAUDE.md.
