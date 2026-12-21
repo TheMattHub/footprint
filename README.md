@@ -2,15 +2,15 @@
 
 # Footprint
 
-An environmental receipt for your Claude tokens. Footprint estimates the energy, water and CO2e behind your Claude Code use and puts it in your status line, with gentle (or, if you ask for it, evil) commentary.
+An environmental receipt for your AI coding tokens. Footprint estimates the energy, water and CO2e behind your Claude Code, Codex CLI and Gemini CLI use and puts it in your status line, with gentle (or, if you ask for it, evil) commentary.
 
 ```
 Today: 💧 11.6 L of water · 🌳 620 g CO2 ▂▃▅▇ · The glaciers are watching.
 ```
 
 - **Zero model tokens.** Arithmetic runs in a local script; messages are pre-written. The only command that touches the model is `/footprint`, and only when you run it.
-- **Local only.** Reads the token counters Claude Code already writes to `~/.claude/projects`. Stores counters, never prompts. No network calls.
-- **Honest numbers.** Every figure is an estimate with a low–high range. Anthropic publishes no energy data, so the ranges are wide on purpose.
+- **Local only.** Reads the token counters each tool already writes to its own folder (`~/.claude/projects`, `~/.codex/sessions`, `~/.gemini/tmp`). Stores counters, never prompts. No network calls.
+- **Honest numbers.** Every figure is an estimate with a low–high range. No model vendor publishes per-token energy data, so the ranges are wide on purpose.
 - **Team edition.** Turns the Claude Team spend export into an anonymous team page, with a privacy floor that refuses to show any group smaller than 5 people.
 
 ## Install (personal)
@@ -28,6 +28,49 @@ Then, once, inside Claude Code:
 
 Needs Python 3.8+ (standard library only) and bash (Git Bash on Windows, which Claude Code already uses).
 
+### Works with
+
+| Tool | Usage counted | Auditor's messages | Status line |
+| --- | --- | --- | --- |
+| Claude Code | yes | yes | yes |
+| Codex CLI | yes | with the hook below | no; use `today` |
+| Gemini CLI | yes | with the hook below | no; use `today` |
+| Claude, ChatGPT and Gemini apps | no (no local logs; see below) | no | no |
+| Local models (Ollama, LM Studio) | no (no token logs) | no | no |
+
+There is one ledger for all tools. Each time any hook or command runs, it reads whatever any tool has written since the last run, so Codex and Gemini use also shows up in Claude Code's status line and receipts without the hooks below. The hooks only add the auditor's messages inside those tools.
+
+### Codex CLI and Gemini CLI
+
+Get the code once (any folder works; the commands below assume `~/footprint`). On Windows, write `python` instead of `python3`, and in the hook commands the full path (`C:/Users/you/footprint/plugins/footprint`), because Codex runs hooks through `cmd`, which does not expand `~`.
+
+```bash
+git clone https://github.com/TheMattHub/footprint ~/footprint
+python3 ~/footprint/plugins/footprint today      # receipt; also week, month, report --open
+```
+
+Codex CLI: add to `~/.codex/hooks.json`, then trust the hook once with `/hooks`.
+
+```json
+{"hooks": {"Stop": [{"hooks": [
+  {"type": "command", "command": "python3 ~/footprint/plugins/footprint hook", "timeout": 30}
+]}]}}
+```
+
+Gemini CLI: add to `~/.gemini/settings.json` (the timeout is in milliseconds).
+
+```json
+{"hooks": {"AfterAgent": [{"hooks": [
+  {"name": "footprint", "type": "command", "command": "python3 ~/footprint/plugins/footprint hook", "timeout": 30000}
+]}]}}
+```
+
+In both tools the message is shown to you only, as in Claude Code: the hook prints nothing or a `systemMessage`, never anything that reaches the model. The Codex reader is tested on real session logs. The Gemini reader is built from Gemini CLI's source and tested on synthetic logs only; if your numbers look off, open an issue.
+
+### Chat apps and local models
+
+The Claude, ChatGPT and Gemini apps keep no token counts on your machine, so Footprint cannot see them. Team owners can use the team edition below with the Claude Team spend export; individuals can try [AI Wattch](https://github.com/AIWattch/AI-Wattch), a browser extension. Local models run on your own electricity and write no token logs; a plug-in power meter gives a truer number than any estimate.
+
 ## Use
 
 | Command | What it does |
@@ -37,6 +80,8 @@ Needs Python 3.8+ (standard library only) and bash (Git Bash on Windows, which C
 | `/footprint evil` / `/footprint gentle` | Switch tone. Evil is opt-in and stays on your machine |
 | `/footprint mute` / `mute --week` / `unmute` | Silence the commentary |
 | `/footprint team <spend.csv> [--roast]` | Team page from the admin spend export (owners only) |
+
+Outside Claude Code, run the same commands as `python3 ~/footprint/plugins/footprint <command>`.
 
 Milestone messages appear after a response once your day crosses another 200 Wh (central estimate). They are shown to you and never enter the model's context. Each one comes from the auditor, whose face sours as the day gets heavier: 🧐 🤨 😤, or in evil mode 😠 😡 😈.
 
@@ -59,7 +104,7 @@ Energy = Σ tokens × Wh per million tokens, by token type (input, output incl. 
 | Cache write | 125 / 250 / 490 |
 | Cache read | 10 / 20 / 39 |
 
-High is Simon P. Couch's deliberately pessimistic Claude Code estimate; central is his non-pessimistic case; low is half of central, in line with Microsoft Research's lower quartile. Model families scale by list-price ratio (Opus 1, Sonnet 0.6, Haiku 0.2). Unknown models are counted but not estimated. Water covers data-centre cooling plus power generation.
+High is Simon P. Couch's deliberately pessimistic Claude Code estimate; central is his non-pessimistic case; low is half of central, in line with Microsoft Research's lower quartile. Model families scale by list-price ratio to Opus 4.5, the model the energy figures were built on: Opus 1, Sonnet 0.6, Haiku 0.2, Fable 1.6; GPT-5.x 1.1, Codex models 0.46, Gemini Pro 0.44, Gemini Flash 0.15. Across vendors a price ratio is a weak proxy for energy, so treat GPT and Gemini figures as rougher still. Unknown models are counted but not estimated. Water covers data-centre cooling plus power generation.
 
 These are estimates, not measurements. Factor sources: [Couch](https://www.simonpcouch.com/blog/2026-01-20-cc-impact/), [Microsoft Research](https://www.microsoft.com/en-us/research/?p=1150769), [Google](https://cloud.google.com/blog/products/infrastructure/measuring-the-environmental-impact-of-ai-inference), [centrail via TechBytes](https://techbytes.app/posts/how-to-estimate-claude-codes-carbon-footprint/), [US EPA](https://www.epa.gov/energy/greenhouse-gas-equivalencies-calculator-calculations-and-references).
 
@@ -73,7 +118,7 @@ If you deploy this in a workplace in Italy or the EU, read [docs/rollout.md](doc
 
 ## Prior art
 
-Ideas from [claude-carbon](https://github.com/gwittebolle/claude-carbon) (MIT), [EcoLogits](https://github.com/genai-impact/ecologits), [tokstat](https://pypi.org/project/tokstat), [AI Wattch](https://github.com/AIWattch/AI-Wattch) and LLM Energy Tracker. No code was copied. Chat-only users can try AI Wattch, a browser extension.
+Ideas from [claude-carbon](https://github.com/gwittebolle/claude-carbon) (MIT), [EcoLogits](https://github.com/genai-impact/ecologits), [tokstat](https://pypi.org/project/tokstat), [AI Wattch](https://github.com/AIWattch/AI-Wattch) and LLM Energy Tracker. No code was copied.
 
 ## Develop
 
