@@ -280,7 +280,10 @@ HELP = """footprint: the environmental receipt for your tokens
   roast on|off                 live roasts: Claude writes each line (opt-in, ~1,300 tokens each)
   setup-statusline             add the status line to ~/.claude/settings.json
   team <spend.csv> [--roast] [--period LABEL] [--out DIR] [--k 5]
-                               team page from the Claude Team spend export"""
+                               team page from the claude.ai spend export
+  team --api [--days 30] [--roast] [--out DIR]
+                               team page live from the Enterprise Analytics API
+                               (key in FOOTPRINT_ANALYTICS_KEY)"""
 
 
 def main(argv=None):

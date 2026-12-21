@@ -4,7 +4,7 @@
 Goal: a Footprint people notice and talk about, for Matteo, then colleagues, then the company
  ├─ 1 Pop-up scenes (opt-in, 0 tokens)   -> built: 5 scenes, framed or floating, auditor's face
  ├─ 2 Live roasts (opt-in, ~1.3k tokens) -> built: Claude writes the next line; cost shown, counted
- ├─ 3 Live team page                      -> designed, not built: needs Matteo's decision (below)
+ ├─ 3 Live team page                      -> built for Enterprise (Analytics API); Team keeps the CSV
  └─ 4 More scenes and polish              -> bear floe built; per-scene odds by tier next
 ```
 
@@ -52,7 +52,9 @@ Options:
 | B. `fp collector`: a small OTLP/HTTP receiver | a server the company runs; managed settings | Code only, live | it receives emails; it would store only day × model totals and a count of distinct users (privacy floor), never identifiers |
 | C. Move to Enterprise | a plan change | chat + Code, daily | Anthropic's analytics API |
 
-Recommendation: A now, B if the team wants a live page. B is a central collection of colleagues' usage: in Italy and the EU it needs the works council and privacy review in `docs/rollout.md` first. Not built, because it collects colleagues' data and runs a server: both are Matteo's call.
+**Decided by Matteo (2026-12-21): build C's client now (`team --api`), keep A for Team plans; B not built.** Built: `team --api` reads `/v1/organizations/analytics/usage` grouped by actor, product and model in 1-day buckets (user actors only, so API keys never count as people), with exact token types; a per-day chart drops days under the k-floor; the page reloads hourly and a daily cron or Task Scheduler run rebuilds it. Tested on synthetic responses shaped from the API reference; not run against a live organization. If Team plans ever get the API, the same command works.
+
+Earlier recommendation: A now, B if the team wants a live page. B is a central collection of colleagues' usage: in Italy and the EU it needs the works council and privacy review in `docs/rollout.md` first. Not built, because it collects colleagues' data and runs a server: both are Matteo's call.
 
 Personal messages never needed any of this: each colleague's own plugin reads their own logs live.
 

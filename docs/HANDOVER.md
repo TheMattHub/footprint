@@ -15,7 +15,7 @@ Read this first when resuming. Designs, with every decision marked **(my call)**
 ## For Matteo to decide
 
 1. **Try both pop-up styles** and pick: `/footprint popup tree` and `/footprint popup tree --float`. Then `/footprint fancy float` (or `scene`) to turn it on.
-2. **Live team page**: a Team plan has no usage API (verified). Options: keep the monthly CSV; run a small company collector for Claude Code telemetry (Code only, needs privacy review); or Enterprise. Details in the fancy-mode design, section 3. Nothing built.
+2. **Team page**: built for Enterprise as `team --api` (Analytics API, live, untested against a real org); Team plans keep the CSV. Matteo will send a real spend CSV to test and extend the CSV path.
 3. From the portability run: price-ratio multipliers for GPT and Gemini; chat-app and local-model estimates left out; the Codex hook not yet tried in Codex itself.
 
 ## Next

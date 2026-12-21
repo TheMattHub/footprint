@@ -1,6 +1,6 @@
 ---
-description: "Footprint: receipt (today|week|month), report, gentle|evil, mute|unmute, fancy scene|float|off, popup, roast on|off, statusline, team <csv>"
-argument-hint: "[today|week|month|report --open|gentle|evil|mute [--week]|unmute|fancy scene|fancy float|fancy off|popup [scene] [--float]|roast on|roast off|statusline|team <spend.csv> [--roast]]"
+description: "Footprint: receipt (today|week|month), report, gentle|evil, mute|unmute, fancy scene|float|off, popup, roast on|off, statusline, team <csv> | team --api"
+argument-hint: "[today|week|month|report --open|gentle|evil|mute [--week]|unmute|fancy scene|fancy float|fancy off|popup [scene] [--float]|roast on|roast off|statusline|team <spend.csv> [--roast]|team --api [--days 30]]"
 allowed-tools: Bash(bash:*)
 ---
 !`bash "${CLAUDE_PLUGIN_ROOT}/bin/fp" $ARGUMENTS`
