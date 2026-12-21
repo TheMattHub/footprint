@@ -237,6 +237,14 @@ class TestHook(Env):
         r2 = self.run_fp("hook", stdin=json.dumps({"transcript_path": self.transcript}))
         self.assertEqual(r2.stdout.strip(), "")
 
+    def test_first_run_mentions_the_extras_once(self):
+        r = self.run_fp("hook", stdin=json.dumps({"transcript_path": self.transcript}))
+        msg = json.loads(r.stdout)["systemMessage"]
+        self.assertIn("roast on", msg)
+        self.assertIn("1,300 tokens", msg)
+        self.assertEqual(r.stdout.count("\n"), 1)  # still exactly one JSON line
+        self.assertEqual(self.run_fp("hook", stdin="{}").stdout.strip(), "")
+
     def test_hook_never_fails(self):
         r = self.run_fp("hook", stdin="not json")
         self.assertEqual(r.returncode, 0)

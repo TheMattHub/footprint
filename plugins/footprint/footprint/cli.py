@@ -91,6 +91,12 @@ def refresh(db, transcript_path=None, days=7):
         ledger.ingest_file(db, transcript_path)
 
 
+# Shown once, on the hook's first run: the extras are all off, and live roasts must be found to be chosen.
+INTRO = ("Footprint is on: it counts your tokens on this machine and costs zero model tokens. Extras, all off: "
+         "/footprint:footprint roast on (Claude writes fresh roasts, about 1,300 tokens each), "
+         "fancy float (pixel-art pop-ups, free), evil (a meaner auditor).")
+
+
 def cmd_hook(_args):
     from . import roast
     if os.environ.get(roast.INNER):
@@ -108,25 +114,30 @@ def cmd_hook(_args):
         write_status(status_text(db, factors, cfg, s))
         if muted(cfg):
             return
+        intro = None if ledger.kv_get(db, "intro_shown") else INTRO
+        if intro:
+            ledger.kv_set(db, "intro_shown", date.today().isoformat())
         n = int(s["impact"]["wh"]["central"] // max(1, cfg["step_wh"]))
         ms = ledger.kv_get(db, "milestone", {})
         last = ms.get("n", 0) if ms.get("day") == date.today().isoformat() else 0
-        if n <= last:
-            return
-        ledger.kv_set(db, "milestone", {"day": date.today().isoformat(), "n": n})
-        bags = ledger.kv_get(db, "bags", {})
-        tier = day_tier(n) if cfg["mode"] == "evil" else None
-        msg = (cfg["roast"] and roast.take(db, cfg["mode"])) or messages.pick(
-            f"{cfg['mode']}/milestone", bags, s["values"], tier)
-        ledger.kv_set(db, "bags", bags)
+        msg = None
+        if n > last:
+            ledger.kv_set(db, "milestone", {"day": date.today().isoformat(), "n": n})
+            bags = ledger.kv_get(db, "bags", {})
+            tier = day_tier(n) if cfg["mode"] == "evil" else None
+            msg = (cfg["roast"] and roast.take(db, cfg["mode"])) or messages.pick(
+                f"{cfg['mode']}/milestone", bags, s["values"], tier)
+            ledger.kv_set(db, "bags", bags)
     db.close()
-    if msg:
-        print(json.dumps({"systemMessage": f"{face(cfg['mode'], n)} {msg}"}))
-        sys.stdout.flush()  # the text first; the pop-up is extra and must never delay or replace it
-        if cfg["fancy"]:
-            from . import popup
-            popup.launch(msg, day_tier(n), cfg["mode"], style="float" if cfg["fancy"] == "float" else "scene")
-    if cfg["roast"]:
+    lines = ([f"{face(cfg['mode'], n)} {msg}"] if msg else []) + ([intro] if intro else [])
+    if not lines:
+        return
+    print(json.dumps({"systemMessage": "\n".join(lines)}))
+    sys.stdout.flush()  # the text first; the pop-up is extra and must never delay or replace it
+    if msg and cfg["fancy"]:
+        from . import popup
+        popup.launch(msg, day_tier(n), cfg["mode"], style="float" if cfg["fancy"] == "float" else "scene")
+    if msg and cfg["roast"]:
         roast.launch(cfg["mode"], day_tier(n))  # written now, shown at the next milestone
 
 
