@@ -11,7 +11,8 @@ import random
 import sys
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "..", "docs", "banner.svg")
-STATUS = "Today: \U0001F4A7 11.6 L of water \u00b7 \U0001F333 620 g CO2 \u2582\u2583\u2585\u2587 \u00b7 The glaciers are watching."
+TODAY = "Today: \U0001F4A7 11.6 L \u00b7 \U0001F333 620 g CO2 \u2582\u2583\u2585\u2587"
+NAGS = ("The glaciers are watching.", "Noted, in triplicate.", "A glacier filed a complaint.")  # 6 s each
 
 # ---------------------------------------------------------------- pixel art
 W, H = 320, 120
@@ -248,63 +249,27 @@ for shadow, col in ((1, "#ffffff"), (0, "#20304f")):
 
 static = rle(lambda x, y: px[y][x], 0, 0, W, H)
 
-# the auditor: an RPG-style dialog in the top-left sky (portrait + text box), popping up to nag
-FULL = {k: v.split() for k, v in {
-    "A": "010 101 111 101 101", "B": "110 101 110 101 110", "C": "011 100 100 100 011",
-    "D": "110 101 101 101 110", "E": "111 100 110 100 111", "F": "111 100 110 100 100",
-    "G": "011 100 101 101 011", "H": "101 101 111 101 101", "I": "111 010 010 010 111",
-    "J": "001 001 001 101 010", "K": "101 101 110 101 101", "L": "100 100 100 100 111",
-    "M": "10001 11011 10101 10001 10001", "N": "110 101 101 101 101", "O": "010 101 101 101 010",
-    "P": "110 101 110 100 100", "Q": "010 101 101 110 011", "R": "110 101 110 101 101",
-    "S": "011 100 010 001 110", "T": "111 010 010 010 010", "U": "101 101 101 101 111",
-    "V": "101 101 101 101 010", "W": "10001 10001 10101 11011 10001", "X": "101 101 010 101 101",
-    "Y": "101 101 010 010 010", "Z": "111 001 010 100 111", "0": "111 101 101 101 111",
-    "1": "010 110 010 010 111", "2": "110 001 010 100 111", "3": "110 001 010 001 110",
-    "4": "101 101 111 001 001", "5": "111 100 110 001 110", "6": "011 100 111 101 111",
-    "7": "111 001 010 010 010", "8": "111 101 111 101 111", "9": "111 101 111 001 110",
-    ".": "0 0 0 0 1", ",": "0 0 0 1 1", ":": "0 1 0 1 0", "!": "1 1 1 0 1", "'": "1 1 0 0 0", "-": "000 000 111 000 000",
-    " ": "00 00 00 00 00",
-}.items()}
-
-
-def dialog(lines):
+# the auditor: a small portrait in the bottom bar, his nagging line beside it (like the real status line)
+def mini_portrait(dx):
     d = {}
 
     def r(x, y, w, h, c):
         for yy in range(y, y + h):
             for xx in range(x, x + w):
-                d[(xx, yy)] = c
-
-    def disc(cx, cy, rad, c):
-        for yy in range(int(cy - rad) - 1, int(cy + rad) + 2):
-            for xx in range(int(cx - rad) - 1, int(cx + rad) + 2):
-                if (xx - cx) ** 2 + (yy - cy) ** 2 <= rad * rad:
-                    d[(xx, yy)] = c
-
-    r(2, 3, 28, 28, "#20304f"); r(3, 4, 26, 26, "#f3e3c3")          # portrait frame
-    r(7, 24, 18, 6, "#2c3e63"); r(13, 24, 6, 2, "#ffffff"); r(15, 25, 2, 5, "#d8342c")  # suit, collar, tie
-    disc(15.5, 17, 7.5, "#d97757")                                     # face
-    for gx in (12, 19):
-        disc(gx, 17, 2.7, "#20304f"); disc(gx, 17, 1.6, "#ffffff"); r(gx, 17, 1, 1, "#1a1a22")
-    r(14, 17, 4, 1, "#20304f")
-    r(13, 21, 6, 1, "#7a3520"); r(12, 22, 1, 1, "#7a3520"); r(19, 22, 1, 1, "#7a3520")  # frown
-    r(9, 8, 14, 3, "#2f8f43"); r(7, 11, 18, 1, "#1f6b30")             # green visor
-    r(32, 3, 122, 28, "#20304f"); r(33, 4, 120, 26, "#ffffff")        # text box
-    for i, t in enumerate(lines):
-        x = 36
-        assert sum(len(FULL[c][0]) + 1 for c in t) <= 116, t
-        for ch in t:
-            for j, row in enumerate(FULL[ch]):
-                for k, bit in enumerate(row):
-                    if bit == "1":
-                        d[(x + k, 7 + i * 8 + j)] = "#20304f"
-            x += len(FULL[ch][0]) + 1
-    return rle(lambda x, y: d.get((x, y)), 0, 0, 160, 34)
+                d[(xx + dx, yy)] = c
+    r(4, 116, 12, 4, "#2c3e63"); r(9, 116, 2, 4, "#d8342c")                          # suit and tie
+    for yy, (x0, x1) in zip(range(107, 117), [(7, 13), (6, 14), (5, 15), (5, 15), (5, 15),
+                                               (5, 15), (5, 15), (6, 14), (7, 13), (8, 12)]):
+        r(x0, yy, x1 - x0, 1, "#d97757")                                              # face
+    r(6, 108, 3, 2, "#ffffff"); r(11, 108, 3, 2, "#ffffff"); r(9, 108, 2, 1, "#20304f")  # glasses
+    r(7, 109, 1, 1, "#1a1a22"); r(12, 109, 1, 1, "#1a1a22")                         # pupils
+    r(8, 113, 4, 1, "#7a3520")                                                      # frown
+    r(5, 105, 10, 2, "#2f8f43"); r(4, 107, 12, 1, "#1f6b30")                         # green visor
+    return rle(lambda x, y: d.get((x, y)), 0, 104, W, H)
 
 
-says = [dialog(["MILESTONE: 200 WH TODAY.", "THE GLACIER HAS FILED", "A FORMAL COMPLAINT."]),
-        dialog(["THAT PROMPT COST", "3 ESPRESSOS OF WATER.", "NOTED, IN TRIPLICATE."]),
-        dialog(["A TREE NOW NEEDS 4 DAYS", "TO SOAK UP YOUR CO2.", "I HAVE TOLD THE TREE."])]
+face = mini_portrait(152)
+nags = "".join(f'<text class="say s{i}" x="171" y="114.3">{t}</text>' for i, t in enumerate(NAGS, 1))
 
 SQ = [".dd..........", "dood.....oo..", "dooo....oooo.", "dooo....okoo.", ".doo...ooooo.", ".dooooooolll.",
       "..ooooooolo..", "..oooooooo...", "...oo..oo....", "...dd..dd...."]
@@ -314,7 +279,8 @@ FLAME_B = ["..r..", "..or.", ".oyo.", "royor", "oyyyo", ".oyo."]
 FLAME_PAL = {"r": "#e63b1a", "o": "#ff7a1a", "y": "#ffd21a"}
 NUT = [".nn.", "nddn", "nddn", ".nn."]
 NUT_PAL = {"n": "#b8c0cc", "d": "#4a5060"}
-BEAR = ["......w.w.", ".wwwwwwkww", "wwwwwwwwwk", "wwsssww...", "w.w..w.w.."]
+BEAR = ["...........ww...", "...wwwww..wwww..", ".wwwwwwwwwwwkww..", "wwwwwwwwwwwwwwwwk",
+        "wwwwwwwwwwwwww..", "wssssssssssww...", ".ww.ww...ww.ww..", ".ss.ss...ss.ss.."]
 BEAR_PAL = {"w": "#f6f8fb", "s": "#d5deeb", "k": "#1a1a22"}
 CLOUD = ["...www....", ".wwwwwww..", "wwwwwwwwww", ".wwwwwwww."]
 leds = "".join(f'<rect class="l{(i + r) % 2}" x="{284 + 3 * i}" y="{ry}" width="1" height="1" fill="#5dff9a"/>'
@@ -341,8 +307,8 @@ pixel_svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" sh
 .hop{{animation:hop .34s step-end infinite}}.nib{{animation:hop 1.2s step-end infinite}}
 @keyframes hop{{0%{{transform:translateY(0)}}50%{{transform:translateY(-2px)}}}}
 .sh{{animation:bl 1.8s step-end infinite}}
-.say{{opacity:0;animation:say 24s step-end -.5s infinite}}.s2{{animation-delay:7.5s}}.s3{{animation-delay:15.5s}}
-@keyframes say{{0%{{opacity:0}}2%{{opacity:1}}18%,100%{{opacity:0}}}}
+.say{{opacity:0;animation:say 18s step-end infinite}}.s2{{animation-delay:-12s}}.s3{{animation-delay:-6s}}
+@keyframes say{{0%{{opacity:1}}33.3%,100%{{opacity:0}}}}
 .sp{{animation:sp 24s step-end infinite}}@keyframes sp{{0%{{opacity:0}}35%,100%{{opacity:1}}}}
 @media (prefers-reduced-motion:reduce){{*{{animation:none!important}}.say.s1{{opacity:1}}}}
 </style>
@@ -352,9 +318,9 @@ pixel_svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" sh
 <g>{snow_band(0, 7)}</g><g class="m2">{snow_band(7, 13)}</g><g class="m1">{snow_band(13, 19)}</g>
 <g class="av" opacity="0"><rect x="103" y="22" width="5" height="3" fill="#fff"/><rect x="101" y="24" width="4" height="2" fill="#dbe9ff"/><rect x="107" y="20" width="2" height="2" fill="#fff"/></g>
 <g>{water(2)}</g><g class="m2">{water(1)}</g><g class="m1">{water(0)}</g>
-<g class="m2"><rect x="203" y="80" width="3" height="2" fill="#dff0ff"/><rect x="218" y="80" width="3" height="2" fill="#dff0ff"/></g>
-<rect x="206" y="80" width="12" height="2" fill="#eef6ff"/><rect x="206" y="81" width="12" height="1" fill="#bcdcf5"/>
-<g transform="translate(207 75)"><g class="nib">{sprite(BEAR, BEAR_PAL)}</g></g>
+<g class="m2"><rect x="198" y="80" width="4" height="2" fill="#dff0ff"/><rect x="222" y="80" width="4" height="2" fill="#dff0ff"/></g>
+<rect x="202" y="80" width="20" height="2" fill="#eef6ff"/><rect x="202" y="81" width="20" height="1" fill="#bcdcf5"/>
+<g transform="translate(204 72)"><g class="nib">{sprite(BEAR, BEAR_PAL)}</g></g>
 <rect x="250" y="76" width="6" height="2" fill="#5d6577"/>
 <g class="fl"><rect x="256" y="77" width="2" height="1" fill="#8fd0ff"/></g>
 <g class="fl e1"><rect x="256" y="77" width="2" height="1" fill="#8fd0ff"/></g>
@@ -377,8 +343,9 @@ pixel_svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" sh
 <rect x="176" y="99" width="24" height="2" fill="#241b33"/>
 <g class="sh"><rect x="180" y="96" width="3" height="1" fill="#b05cff"/><rect x="192" y="98" width="4" height="1" fill="#3be0c8"/></g>
 <g class="sh" style="animation-delay:-.9s"><rect x="186" y="95" width="3" height="1" fill="#ff6fae"/><rect x="178" y="98" width="2" height="1" fill="#3be0c8"/></g>
-<g class="say s1">{says[0]}</g><g class="say s2">{says[1]}</g><g class="say s3">{says[2]}</g>
-<text x="6" y="114.5" font-family="ui-monospace,Consolas,Menlo,monospace" font-size="6.6" fill="#d7e0ee">{STATUS}</text>
+{face}
+<g font-family="ui-monospace,Consolas,Menlo,monospace" font-size="6.3"><text x="6" y="114.3" fill="#d7e0ee">{TODAY}</text>
+<g fill="#ffe7a8">{nags}</g></g>
 </g></svg>'''
 
 with open(OUT, "w", encoding="utf-8", newline="\n") as f:
