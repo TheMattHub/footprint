@@ -8,7 +8,7 @@ import os
 import sys
 import traceback
 import webbrowser
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from . import core, ledger, messages, report
 
@@ -81,6 +81,17 @@ def write_status(text):
         f.write(text)
 
 
+def write_milestone(text, tier, mode, scene):
+    """The last milestone, for displays such as the VS Code extension. Replaced atomically, so a
+    watcher never reads half a file."""
+    path = os.path.join(ledger.home(), "last-milestone.json")
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump({"time": datetime.now().isoformat(timespec="seconds"), "text": text, "tier": tier,
+                   "mode": mode, "scene": scene}, f)
+    os.replace(tmp, path)
+
+
 def refresh(db, transcript_path=None, days=7):
     """Ingest new usage from every tool's log folder, from files touched in the last `days` (the
     hook's 7 are also the first run's backfill; receipts and reports pass their own period).
@@ -134,9 +145,12 @@ def cmd_hook(_args):
         return
     print(json.dumps({"systemMessage": "\n".join(lines)}))
     sys.stdout.flush()  # the text first; the pop-up is extra and must never delay or replace it
-    if msg and cfg["fancy"]:
+    if msg:
         from . import popup
-        popup.launch(msg, day_tier(n), cfg["mode"], style="float" if cfg["fancy"] == "float" else "scene")
+        scene = popup.pick_scene(day_tier(n))
+        write_milestone(msg, day_tier(n), cfg["mode"], scene)
+        if cfg["fancy"] in ("scene", "float"):  # "editor": the VS Code extension plays it instead
+            popup.launch(msg, day_tier(n), cfg["mode"], scene, style=cfg["fancy"])
     if msg and cfg["roast"]:
         roast.launch(cfg["mode"], day_tier(n))  # written now, shown at the next milestone
 
@@ -210,10 +224,11 @@ def cmd_mute(args):
 
 def cmd_fancy(args):
     choice = (args or ["on"])[0]
-    style = {"on": "scene", "scene": "scene", "float": "float"}.get(choice)
+    style = {"on": "scene", "scene": "scene", "float": "float", "editor": "editor"}.get(choice)
     _set_config(fancy=style or False)
     print({"scene": "Fancy mode on: milestones now arrive with a framed scene. Still zero tokens.",
-           "float": "Fancy mode on: scenes now float over your screen, no frame. Still zero tokens."}.get(
+           "float": "Fancy mode on: scenes now float over your screen, no frame. Still zero tokens.",
+           "editor": "Fancy mode on: scenes play inside VS Code (needs the Footprint extension). Still zero tokens."}.get(
         style, "Fancy mode off. Text only, like a civilised auditor."))
 
 
@@ -285,8 +300,8 @@ HELP = """footprint: the environmental receipt for your tokens
   report [--open]              write ~/.footprint/report.html
   mode gentle|evil             choose the tone (also: gentle, evil)
   mute [--week|--forever]      silence messages; unmute to undo
-  fancy scene|float|off        milestones also play a pixel-art pop-up (zero tokens);
-                               float has no background, the pieces move over your screen
+  fancy scene|float|editor|off milestones also play a pixel-art pop-up (zero tokens);
+                               float has no background; editor leaves it to the VS Code extension
   popup [tree|lake|glacier|squirrel] [--float]   preview a pop-up
   roast on|off                 live roasts: Claude writes each line (opt-in, ~1,300 tokens each)
   setup-statusline             add the status line to ~/.claude/settings.json

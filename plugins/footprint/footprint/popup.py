@@ -264,6 +264,10 @@ def face_pal(tier, mode):
 
 
 # ---------------------------------------------------------------- window
+def pick_scene(tier):
+    return random.choice(BY_TIER.get(tier, SCENES))
+
+
 def can_float():
     """Transparent windows: Windows and macOS Tk support them; X11 and Wayland do not reliably."""
     return sys.platform.startswith("win") or sys.platform == "darwin"
@@ -337,7 +341,7 @@ def show(text, tier=1, mode="gentle", scene=None, style="scene", anchor=None):
     import tkinter as tk
     from tkinter import font as tkfont
 
-    scene = scene if scene in DRAW else random.choice(BY_TIER.get(tier, SCENES))
+    scene = scene if scene in DRAW else pick_scene(tier)
     floating = style == "float" and can_float()
     sw, bar = W * SCALE, 70
     ww, wh = sw + 4, H * SCALE + bar + 4

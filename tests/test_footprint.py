@@ -325,7 +325,7 @@ class TestFancy(Env):
             for i in range(3):
                 f.write(assistant_line(f"m{i}", out=100_000, cr=500_000))
         from footprint import popup
-        for fancy in (False, "scene"):
+        for fancy in (False, "scene"):  # "editor" would also make no Tk window
             db = ledger.connect()
             with db:
                 ledger.kv_set(db, "config", dict(cli.DEFAULT_CONFIG, fancy=fancy))
@@ -338,6 +338,10 @@ class TestFancy(Env):
                 cli.main(["hook"])
             self.assertIn("systemMessage", out.getvalue())
             self.assertEqual(len(calls), 1 if fancy else 0)
+            with open(os.path.join(os.environ["FOOTPRINT_HOME"], "last-milestone.json"), encoding="utf-8") as f:
+                last = json.load(f)  # written either way, for the VS Code extension
+            self.assertIn(last["scene"], popup.SCENES)
+            self.assertIn(last["text"], json.loads(out.getvalue())["systemMessage"])
 
     def test_popup_follows_the_ide_window(self):
         from footprint import popup
