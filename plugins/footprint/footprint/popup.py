@@ -278,13 +278,42 @@ def can_show():
     return bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
 
 
+def active_window():
+    """(left, top, right, bottom) of the window in front, read when the hook fires: that is the
+    IDE or terminal that just showed the reply. Windows only (ctypes); None elsewhere or on error."""
+    if not sys.platform.startswith("win"):
+        return None
+    try:
+        import ctypes
+        from ctypes import wintypes
+        user32 = ctypes.windll.user32
+        hwnd = user32.GetForegroundWindow()
+        rect = wintypes.RECT()
+        if not hwnd or user32.IsIconic(hwnd) or not user32.GetWindowRect(hwnd, ctypes.byref(rect)):
+            return None
+        return [rect.left, rect.top, rect.right, rect.bottom]
+    except Exception:
+        return None
+
+
+def placement(anchor, ww, wh, screen_w, screen_h):
+    """(x_start, x_end, y): slide in from the anchor window's right edge to its bottom-right corner,
+    or the main screen's when there is no usable anchor (unreadable, minimised or too small)."""
+    if anchor:
+        left, top, right, bottom = anchor
+        if right - left >= ww + 48 and bottom - top >= wh + 48:
+            return right, right - ww - 24, bottom - wh - 24
+    return screen_w, screen_w - ww - 24, screen_h - wh - 72
+
+
 def launch(text, tier, mode, scene=None, style="scene"):
     """Start the pop-up as a detached process and return at once. Never raises."""
     try:
         if not can_show():
             return False
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        spec = {"text": text, "tier": tier, "mode": mode, "scene": scene, "style": style}
+        spec = {"text": text, "tier": tier, "mode": mode, "scene": scene, "style": style,
+                "anchor": active_window()}
         args = [sys.executable, root, "popup", json.dumps(spec)]
         kw = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL,
               "close_fds": True}
@@ -302,7 +331,7 @@ def to_photo_data(rows):
     return " ".join("{" + " ".join(r) + "}" for r in rows)
 
 
-def show(text, tier=1, mode="gentle", scene=None, style="scene"):
+def show(text, tier=1, mode="gentle", scene=None, style="scene", anchor=None):
     """Run the pop-up window in this process until it closes. style: "scene" (framed, with sky) or
     "float" (no background: the pieces move over whatever is on screen)."""
     import tkinter as tk
@@ -327,9 +356,8 @@ def show(text, tier=1, mode="gentle", scene=None, style="scene"):
         except tk.TclError:
             floating = False
             root.configure(bg="#0f1420")
-    scr_w, scr_h = root.winfo_screenwidth(), root.winfo_screenheight()
-    x_end, y = scr_w - ww - 24, scr_h - wh - 72
-    root.geometry(f"{ww}x{wh}+{scr_w}+{y}")
+    x_start, x_end, y = placement(anchor, ww, wh, root.winfo_screenwidth(), root.winfo_screenheight())
+    root.geometry(f"{ww}x{wh}+{x_start}+{y}")
     cv = tk.Canvas(root, width=sw, height=H * SCALE + bar, bg=KEY if floating else "#1d2333", highlightthickness=0)
     cv.place(x=2, y=2)
     if floating:  # the auditor still speaks from a dark bar; the scene above floats free
@@ -375,7 +403,7 @@ def show(text, tier=1, mode="gentle", scene=None, style="scene"):
         big[0] = img.zoom(SCALE)
         cv.itemconfigure(holder, image=big[0])
         slide = ease(min(1.0, n / (SLIDE_S * FPS)))
-        root.geometry(f"+{int(scr_w + (x_end - scr_w) * slide)}+{y}")
+        root.geometry(f"+{int(x_start + (x_end - x_start) * slide)}+{y}")
         state["n"] = n + 1
         if n >= total:
             close()
@@ -400,6 +428,6 @@ def main(args):
     style = "float" if "--float" in args else "scene"
     text = "Preview: the auditor has notes. 620 g of CO2 so far today."
     if launch(text, 2, "gentle", scene, style):
-        print(f"Playing '{scene}' ({style}) at the bottom right of your screen.")
+        print(f"Playing '{scene}' ({style}) in the corner of this window.")
     else:
         print("No display here (SSH or a headless machine), so no pop-up; the text messages still work.")

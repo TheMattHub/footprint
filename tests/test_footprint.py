@@ -331,6 +331,14 @@ class TestFancy(Env):
             self.assertIn("systemMessage", out.getvalue())
             self.assertEqual(len(calls), 1 if fancy else 0)
 
+    def test_popup_follows_the_ide_window(self):
+        from footprint import popup
+        # IDE on a second screen to the left of the main one: bottom-right corner of the IDE.
+        self.assertEqual(popup.placement([-1920, 0, 0, 1040], 364, 254, 1920, 1080), (0, -388, 762))
+        # No anchor, or a window too small to hold it: bottom right of the main screen.
+        self.assertEqual(popup.placement(None, 364, 254, 1920, 1080), (1920, 1532, 754))
+        self.assertEqual(popup.placement([0, 0, 300, 200], 364, 254, 1920, 1080), (1920, 1532, 754))
+
     def test_no_display_no_popup(self):
         from footprint import popup
         with mock.patch.object(popup, "can_show", lambda: False):
