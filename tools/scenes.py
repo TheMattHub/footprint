@@ -70,6 +70,17 @@ def face(tier, mode):
     return [[pal.get(ch, popup.KEY) for ch in row] for row in popup.face_rows(tier, mode)]
 
 
+def big(rows, k, size):
+    """rows scaled k times, centred on a size x size square of KEY (the marketplace icon)."""
+    out = [[popup.KEY] * size for _ in range(size)]
+    top, left = (size - len(rows) * k) // 2, (size - len(rows[0]) * k) // 2
+    for y, row in enumerate(rows):
+        for x, p in enumerate(row):
+            for dy in range(k):
+                out[top + y * k + dy][left + x * k:left + (x + 1) * k] = [p] * k
+    return out
+
+
 def render():
     """{file name: (png bytes, pixel hash)} for every scene and face."""
     files = {}
@@ -80,6 +91,8 @@ def render():
         for mode in ("gentle", "evil"):
             f = face(tier, mode)
             files[f"face-{mode}-{tier}.png"] = (png([f], [1], {popup.KEY}), digest([f], [1]))
+    icon = big(face(2, "gentle"), 9, 128)
+    files["icon.png"] = (png([icon], [1], {popup.KEY}), digest([icon], [1]))
     return files
 
 

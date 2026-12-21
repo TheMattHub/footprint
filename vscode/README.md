@@ -1,0 +1,35 @@
+# Footprint for VS Code
+
+The water and CO2 of your AI coding tokens, in the status bar, and the auditor's pixel-art scenes in a
+panel when you pass a milestone.
+
+This extension is a display. The [Footprint plugin](https://github.com/TheMattHub/footprint) does the
+counting: it reads the logs of Claude Code, Codex CLI and Gemini CLI on your machine and writes two
+small files to `~/.footprint`. The extension reads those files. It spends no tokens, runs no model and
+makes no network calls.
+
+## What you get
+
+- **Status bar:** today's water and CO2, with the auditor's quip in the tooltip. Click it to open the panel.
+- **Footprint panel:** at each milestone, a short scene plays (a tree, a lake, a glacier, a squirrel or
+  a polar bear) and the auditor says the milestone line. The panel comes forward without taking the
+  keyboard from you. Only the VS Code window you are using plays it.
+- **Footprint: Replay the last milestone** in the command palette.
+
+## Setup
+
+1. Install the Footprint plugin and let it run once (see the
+   [main README](https://github.com/TheMattHub/footprint#install)).
+2. Install this extension.
+3. Optional: if you also turned on the plugin's desktop pop-ups, run `/footprint fancy editor` in
+   Claude Code, so the scene plays here and not in a separate window as well.
+
+## Settings
+
+| Setting | Default | What it does |
+|---|---|---|
+| `footprint.home` | empty | Folder the plugin writes to. Empty means `$FOOTPRINT_HOME`, else `~/.footprint`. |
+| `footprint.statusBar` | on | Show today's numbers in the status bar. |
+| `footprint.scenes` | on | Play the scene in the panel at each milestone. |
+
+The numbers are estimates with wide ranges; the plugin's README explains the method and the sources.

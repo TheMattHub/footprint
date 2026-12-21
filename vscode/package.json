@@ -1,0 +1,48 @@
+{
+  "name": "footprint",
+  "displayName": "Footprint",
+  "description": "Water and CO2 of your AI coding tokens in the status bar, with the auditor's pixel-art scenes at each milestone. Shows what the Footprint plugin records; spends no tokens.",
+  "version": "0.1.0",
+  "publisher": "thematthub",
+  "license": "MIT",
+  "icon": "media/icon.png",
+  "repository": {"type": "git", "url": "https://github.com/TheMattHub/footprint"},
+  "bugs": {"url": "https://github.com/TheMattHub/footprint/issues"},
+  "homepage": "https://github.com/TheMattHub/footprint#vs-code-extension",
+  "categories": ["Visualization", "Other"],
+  "keywords": ["claude code", "codex", "gemini", "carbon", "sustainability"],
+  "engines": {"vscode": "^1.75.0"},
+  "main": "./extension.js",
+  "activationEvents": ["onStartupFinished"],
+  "contributes": {
+    "viewsContainers": {
+      "panel": [{"id": "footprint", "title": "Footprint", "icon": "media/tree.svg"}]
+    },
+    "views": {
+      "footprint": [{"type": "webview", "id": "footprint.auditor", "name": "Auditor"}]
+    },
+    "commands": [
+      {"command": "footprint.replay", "title": "Footprint: Replay the last milestone"}
+    ],
+    "configuration": {
+      "title": "Footprint",
+      "properties": {
+        "footprint.home": {
+          "type": "string",
+          "default": "",
+          "description": "Folder the Footprint plugin writes to. Empty: $FOOTPRINT_HOME, else ~/.footprint."
+        },
+        "footprint.statusBar": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show today's water and CO2 in the status bar."
+        },
+        "footprint.scenes": {
+          "type": "boolean",
+          "default": true,
+          "description": "Play the auditor's scene in the Footprint panel at each milestone."
+        }
+      }
+    }
+  }
+}

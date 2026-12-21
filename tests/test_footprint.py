@@ -519,5 +519,22 @@ class TestBanner(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
 
+class TestExtension(unittest.TestCase):
+    def test_smoke(self):
+        """extension.js against a fake vscode module: status bar, panel, CSP, one play per milestone."""
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node not installed")
+        r = subprocess.run([node, os.path.join(ROOT, "vscode", "test", "smoke.js")], capture_output=True, text=True,
+                           timeout=60)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_license_copy_matches(self):
+        """vsce packs vscode/LICENSE; it must stay the repo's licence."""
+        with open(os.path.join(ROOT, "LICENSE"), encoding="utf-8") as a, \
+                open(os.path.join(ROOT, "vscode", "LICENSE"), encoding="utf-8") as b:
+            self.assertEqual(a.read(), b.read())
+
+
 if __name__ == "__main__":
     unittest.main()
