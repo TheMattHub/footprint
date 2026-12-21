@@ -12,7 +12,7 @@ from datetime import date, timedelta
 
 from . import core, ledger, messages, report
 
-DEFAULT_CONFIG = {"mode": "gentle", "muted_until": None, "step_wh": 200, "fancy": False}
+DEFAULT_CONFIG = {"mode": "gentle", "muted_until": None, "step_wh": 200, "fancy": False, "roast": False}
 SPARK = "▁▂▃▄▅▆▇█"
 
 
@@ -92,6 +92,9 @@ def refresh(db, transcript_path=None, days=7):
 
 
 def cmd_hook(_args):
+    from . import roast
+    if os.environ.get(roast.INNER):
+        return  # the live roast's own claude call: no ingest, no message, no recursion
     try:
         data = json.loads(sys.stdin.read() or "{}")
     except ValueError:
@@ -113,7 +116,8 @@ def cmd_hook(_args):
         ledger.kv_set(db, "milestone", {"day": date.today().isoformat(), "n": n})
         bags = ledger.kv_get(db, "bags", {})
         tier = day_tier(n) if cfg["mode"] == "evil" else None
-        msg = messages.pick(f"{cfg['mode']}/milestone", bags, s["values"], tier)
+        msg = (cfg["roast"] and roast.take(db, cfg["mode"])) or messages.pick(
+            f"{cfg['mode']}/milestone", bags, s["values"], tier)
         ledger.kv_set(db, "bags", bags)
     db.close()
     if msg:
@@ -122,6 +126,8 @@ def cmd_hook(_args):
         if cfg["fancy"]:
             from . import popup
             popup.launch(msg, day_tier(n), cfg["mode"], style="float" if cfg["fancy"] == "float" else "scene")
+    if cfg["roast"]:
+        roast.launch(cfg["mode"], day_tier(n))  # written now, shown at the next milestone
 
 
 def cmd_receipt(args):
@@ -200,6 +206,22 @@ def cmd_fancy(args):
         style, "Fancy mode off. Text only, like a civilised auditor."))
 
 
+def cmd_roast(args):
+    from . import roast
+    on = (args or ["on"])[0] != "off"
+    if on and not roast.available():
+        sys.exit("Live roasts need the claude command on your PATH.")
+    _set_config(roast=on)
+    print("Live roasts on: the smallest Claude model writes each milestone line, about 1,300 tokens "
+          "(well under 1 mL of water) per roast, counted in your footprint like the rest." if on
+          else "Live roasts off. Back to the hand-written lines, which cost nothing.")
+
+
+def cmd_roast_prepare(args):
+    from . import roast
+    roast.prepare(args[0] if args else "gentle", int(args[1]) if len(args) > 1 else 1)
+
+
 def cmd_popup(args):
     from . import popup
     popup.main(args)
@@ -242,7 +264,7 @@ def cmd_team(args):
 COMMANDS = {
     "hook": cmd_hook, "receipt": cmd_receipt, "report": cmd_report, "mode": cmd_mode,
     "mute": cmd_mute, "unmute": cmd_unmute, "setup-statusline": cmd_setup_statusline, "team": cmd_team,
-    "fancy": cmd_fancy, "popup": cmd_popup,
+    "fancy": cmd_fancy, "popup": cmd_popup, "roast": cmd_roast, "roast-prepare": cmd_roast_prepare,
 }
 ALIASES = {"evil": ["mode", "evil"], "gentle": ["mode", "gentle"], "statusline": ["setup-statusline"],
            "today": ["receipt", "today"], "week": ["receipt", "week"], "month": ["receipt", "month"]}
@@ -255,6 +277,7 @@ HELP = """footprint: the environmental receipt for your tokens
   fancy scene|float|off        milestones also play a pixel-art pop-up (zero tokens);
                                float has no background, the pieces move over your screen
   popup [tree|lake|glacier|squirrel] [--float]   preview a pop-up
+  roast on|off                 live roasts: Claude writes each line (opt-in, ~1,300 tokens each)
   setup-statusline             add the status line to ~/.claude/settings.json
   team <spend.csv> [--roast] [--period LABEL] [--out DIR] [--k 5]
                                team page from the Claude Team spend export"""

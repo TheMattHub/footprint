@@ -326,6 +326,38 @@ class TestFancy(Env):
             self.assertFalse(popup.launch("x", 1, "gentle"))
 
 
+class TestRoast(Env):
+    def test_clean_keeps_one_safe_line(self):
+        from footprint import roast
+        self.assertEqual(roast.clean(' "Two\nlines  here." '), "Two lines here.")
+        self.assertIsNone(roast.clean("The glacier is dead."))
+        self.assertIsNone(roast.clean("Drowning a village in your name."))
+        self.assertIsNone(roast.clean("x" * 300))
+        self.assertIsNone(roast.clean(""))
+
+    def test_prepared_roast_replaces_one_line_and_is_counted(self):
+        from footprint import roast
+        usage = {"input_tokens": 2, "output_tokens": 50, "cache_creation_input_tokens": 1200}
+        with mock.patch.object(roast, "ask", lambda *a: ("A fresh roast.", usage, "claude-haiku-5-5")):
+            roast.prepare("evil", 2)
+        db = ledger.connect()
+        self.addCleanup(db.close)
+        self.assertEqual(ledger.totals(db, "0000-01-01")["claude-haiku-5-5"]["output"], 50)
+        self.assertIsNone(roast.take(db, "gentle"))  # written for evil mode
+        self.assertTrue(roast.take(db, "evil").startswith("A fresh roast. (This roast cost"))
+        self.assertIsNone(roast.take(db, "evil"))  # shown once
+
+    def test_hook_ignores_the_roast_call_itself(self):
+        with open(self.transcript, "w") as f:
+            f.write(assistant_line("m1", out=1_000_000))
+        with mock.patch.dict(os.environ, {"FOOTPRINT_INNER": "1"}), \
+                mock.patch("sys.stdin", io.StringIO(json.dumps({"transcript_path": self.transcript}))), \
+                mock.patch("sys.stdout", io.StringIO()) as out:
+            cli.main(["hook"])
+        self.assertEqual(out.getvalue(), "")
+        self.assertFalse(os.path.exists(os.path.join(os.environ["FOOTPRINT_HOME"], "ledger.sqlite")))
+
+
 class TestTeam(Env):
     def write_csv(self, users):
         path = os.path.join(self.tmp.name, "spend.csv")
