@@ -6,7 +6,7 @@
     {
       "name": "footprint",
       "source": "./plugins/footprint",
-      "description": "Estimated energy, water and CO2e of your Claude Code use, in your status line, with gentle or evil commentary. Local only, zero model tokens."
+      "description": "Estimated energy, water and CO2e of your AI coding (Claude Code, Codex CLI, Gemini CLI), in your status line, with gentle or evil commentary. Local only, zero model tokens by default."
     }
   ]
 }

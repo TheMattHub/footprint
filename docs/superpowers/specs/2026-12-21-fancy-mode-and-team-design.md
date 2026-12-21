@@ -31,7 +31,9 @@ Not chosen: a Claude Code mod (toast or panel) would look native but only in Cla
 - `footprint/roast.py`. After a milestone, a detached `claude -p` call writes the next line; the next milestone shows it with "(This roast cost 0.4 mL of water.)". The first milestone of a day uses the packs.
 - The call is trimmed: Haiku, no tools, no MCP servers, no skills or user settings, no extended thinking, a replacement system prompt, no session saved. Measured: about 1,230 input and 50 output tokens, about 2 s. First untrimmed try: 15,600 input and 700 thinking tokens.
 - The roast's tokens go into the ledger as `roast:<uuid>`, so they count in the footprint.
-- Sent to the model: today's numbers and the tone only.
+- Sent to the model: Footprint's prompt holds today's numbers and the tone only. Claude Code adds its own context to every call (checked: the account email and environment info), which goes to Anthropic as in any session; the README says so.
+- Known quirks: a roast quotes the numbers from the milestone before it; the day's last roast is paid for (about 0.4 to 0.9 mL of water) but never shown.
+- Checked end to end through a real Claude Code Stop hook: the pop-up outlives the hook, the roast is written, and the roast leaves no transcript, so its tokens are counted once.
 - Safety: the system prompt carries the pack rules; `clean()` drops lines that are too long or contain death or harm words. A failure leaves the packs in charge.
 - No recursion: the roast's own Claude Code session runs the user's hooks (`--bare` would skip them, but it needs an API key), and Footprint's hook exits at once when `FOOTPRINT_INNER` is set. Other hooks the user has still run for that call **(known cost)**.
 - Needs the `claude` command, so Codex-only and Gemini-only users keep the packs **(my call: one backend)**.
