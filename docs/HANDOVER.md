@@ -10,8 +10,8 @@ Make Footprint usable beyond Claude Code, by him, colleagues, the company and th
 
 - Earlier in the session: Windows test fixes, status line "Today: 💧 L · 🌳 g/kg CO2", README banner (docs/banner.svg from tools/banner.py), auditor faces by day tier. Pushed.
 - Portability (this phase):
-  - One ledger reads Claude Code, Codex CLI and Gemini CLI logs. Each line's shape says which tool wrote it; every hook or command scans all three folders (7 days, about 40 ms).
-  - Codex reader checked on 26 real sessions: matches an independent sum exactly, whole or in two appends. Found and fixed a fork bug (forks carry the parent's session_meta).
+  - One ledger reads Claude Code, Codex CLI and Gemini CLI logs. Each line's shape says which tool wrote it; every hook or command scans all three folders (hook: 7 days, about 40 ms; receipts and report: their period).
+  - Codex reader checked on 26 real sessions: matches an independent sum exactly, whole or in two appends. A forked session's file replays its parent's steps; they are counted once (keyed on the parent's session id).
   - Gemini reader from Gemini CLI source; synthetic fixtures only (not installed here).
   - Families and multipliers for GPT, Codex, Gemini, Fable (price-ratio proxy, sources in factors.json, revision 2026-12-21.3).
   - `python3 <clone>/plugins/footprint <cmd>` runs without bash (for Codex, Gemini, Windows).

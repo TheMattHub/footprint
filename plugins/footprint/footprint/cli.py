@@ -81,12 +81,12 @@ def write_status(text):
         f.write(text)
 
 
-def refresh(db, transcript_path=None):
-    """Ingest new usage from every tool's log folder, files touched in the last 7 days (which is
-    also the first run's backfill). Walking all folders costs tens of milliseconds, so the hook
-    does it every time instead of keeping per-tool rules."""
+def refresh(db, transcript_path=None, days=7):
+    """Ingest new usage from every tool's log folder, from files touched in the last `days` (the
+    hook's 7 are also the first run's backfill; receipts and reports pass their own period).
+    Walking all folders costs tens of milliseconds, so this runs every time, with no per-tool rules."""
     for root in ledger.roots().values():
-        ledger.scan(db, root, max_age_days=7)
+        ledger.scan(db, root, max_age_days=days)
     if transcript_path:  # in case the tool's folder sits where roots() cannot see it
         ledger.ingest_file(db, transcript_path)
 
@@ -125,7 +125,7 @@ def cmd_receipt(args):
     factors = core.load_factors()
     db = ledger.connect()
     with db:
-        refresh(db)
+        refresh(db, days=max(7, days))
     since = (date.today() - timedelta(days=days - 1)).isoformat()
     s = report.summarize(ledger.totals(db, since), factors)
     label = "today" if days == 1 else f"last {days} days"
@@ -136,7 +136,7 @@ def cmd_report(args):
     factors = core.load_factors()
     db = ledger.connect()
     with db:
-        refresh(db)
+        refresh(db, days=30)
     days = ledger.daily(db, 30)
     pts = []
     for i in range(29, -1, -1):

@@ -86,12 +86,15 @@ def _codex(obj, state):
     """Codex CLI rollout line. Tokens are on event_msg/token_count; the model is on an earlier
     turn_context line, so it is carried in `state` (persisted per file between reads).
     OpenAI counts cached input inside input_tokens and reasoning inside output_tokens.
-    Ids use the file name (it holds the session uuid), not session_meta: a forked session also
-    carries its parent's session_meta, and keying on that would merge the two sessions' steps."""
+    Ids are the latest session_meta id plus the running total. A forked session's file starts with
+    its own session_meta, then the parent's, then replays the parent's steps (same totals, new
+    timestamps): keying on the parent's id counts those steps once."""
     t, p = obj.get("type"), obj.get("payload")
     if not isinstance(p, dict):
         return None
-    if t == "turn_context":
+    if t == "session_meta":
+        state["session"] = p.get("id") or state.get("session")
+    elif t == "turn_context":
         state["model"] = p.get("model") or state.get("model")
     elif t == "event_msg" and p.get("type") == "token_count" and isinstance(p.get("info"), dict):
         total = (p["info"].get("total_token_usage") or {}).get("total_tokens")
@@ -102,7 +105,7 @@ def _codex(obj, state):
         if not last.get("total_tokens"):
             return None
         inp, cached = int(last.get("input_tokens") or 0), int(last.get("cached_input_tokens") or 0)
-        return (f"codex:{state['file']}:{total}", _local_day(obj.get("timestamp")),
+        return (f"codex:{state.get('session') or state['file']}:{total}", _local_day(obj.get("timestamp")),
                 state.get("model") or "unknown", max(0, inp - cached), int(last.get("output_tokens") or 0),
                 0, cached)
     return None

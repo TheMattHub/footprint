@@ -113,17 +113,18 @@ class TestSources(Env):
         t = self.ingest_in_two_halves(os.path.join(self.tmp.name, "rollout-a.jsonl"), lines)
         self.assertEqual(t["gpt-5.5"], {"input": 800, "output": 210, "cache_write": 0, "cache_read": 5200})
 
-    def test_codex_fork_keeps_both_sessions(self):
-        # A forked session carries its parent's session_meta too; same totals must not merge.
+    def test_codex_fork_counts_replayed_steps_once(self):
+        # A fork's file: its own session_meta, then the parent's, a replay of the parent's steps,
+        # then its own new step.
         steps = [(1000, 0, 10)]
-        fork = codex_lines("fork", steps)[:1] + codex_lines("parent", steps)
+        fork = codex_lines("fork", steps)[:1] + codex_lines("parent", steps + [(500, 0, 5)])
         db = ledger.connect()
         self.addCleanup(db.close)
         for name, lines in (("rollout-p.jsonl", codex_lines("parent", steps)), ("rollout-f.jsonl", fork)):
             with open(os.path.join(self.tmp.name, name), "w") as f:
                 f.writelines(lines)
             ledger.ingest_file(db, os.path.join(self.tmp.name, name))
-        self.assertEqual(ledger.totals(db, "0000-01-01")["gpt-5.5"]["output"], 20)
+        self.assertEqual(ledger.totals(db, "0000-01-01")["gpt-5.5"]["output"], 15)
 
     def test_gemini(self):
         lines = [json.dumps({"sessionId": "s", "startTime": "2026-12-21T09:00:00Z"}) + "\n",
@@ -263,6 +264,20 @@ class TestAllTools(Env):
         r = subprocess.run([sys.executable, PLUGIN, "receipt", "today"], capture_output=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertRegex(r.stdout.decode("utf-8", "replace"), r"output\s+1,230\b")
+
+    def test_month_reads_files_older_than_a_week(self):
+        old = os.path.join(self.tmp.name, "codex", "sessions", "rollout-old.jsonl")
+        os.makedirs(os.path.dirname(old))
+        with open(old, "w") as f:
+            f.writelines(codex_lines("s", [(0, 0, 200)]))
+        t = datetime.now().timestamp() - 20 * 86400
+        os.utime(old, (t, t))
+        db = ledger.connect()
+        self.addCleanup(db.close)
+        cli.refresh(db)  # the hook: last 7 days only
+        self.assertEqual(ledger.totals(db, "0000-01-01"), {})
+        cli.refresh(db, days=30)  # receipt month, report
+        self.assertEqual(ledger.totals(db, "0000-01-01")["gpt-5.5"]["output"], 200)
 
 
 class TestTeam(Env):
