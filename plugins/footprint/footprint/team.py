@@ -7,8 +7,9 @@ Privacy by construction:
   users in memory, for the k-floor. They are never written anywhere.
 - A breakdown (by product or model family) is shown only if every group in it has at
   least k users; otherwise only the total appears. Fewer than k users overall: refuse.
-- A day with fewer than k active people is merged with its neighbours in the per-day chart, so the
-  bars add up to the total and no quiet day can be recovered by subtraction.
+- API: any day x product x model group with fewer than k people is dropped before anything is
+  summed, so every number (total, chart, breakdowns) is built only from groups of k or more,
+  on one page and across daily rebuilds.
 """
 import csv
 import json
@@ -102,9 +103,14 @@ def _add(into, toks):
         into[t] += n
 
 
-def read_api(rows):
-    """Same shape as read_csv, plus per-day groups: exact token types, no cache-share guess."""
-    groups, users, everyone, days = {}, {}, set(), {}
+def read_api(rows, k):
+    """Same shape as read_csv, plus per-day totals, with exact token types (no cache-share guess).
+
+    Privacy: usage is first summed per cell (day, product, model family), and any cell with fewer
+    than k people is dropped before anything else is added up. Every published number is then a
+    sum of cells that each have k people, so neither subtracting numbers on one page nor comparing
+    two daily rebuilds can single out a small group."""
+    cells = {}
     for row in rows:
         grp, u = row.get("group") or {}, row.get("usage") or {}
         cw = u.get("cache_creation") or {}
@@ -116,16 +122,22 @@ def read_api(rows):
         prod = (grp.get("product") or "unknown").replace("_", " ").lower()
         fam = core.model_family(grp.get("model") or "") or "unknown"
         actor = grp.get("actor") or {}
-        who = hash(actor.get("user_id") or actor.get("email_address") or "")
+        c = cells.setdefault(((row.get("starting_at") or "")[:10], prod, fam),
+                             {"toks": dict.fromkeys(toks, 0), "users": set()})
+        _add(c["toks"], toks)
+        c["users"].add(hash(actor.get("user_id") or actor.get("email_address") or ""))
+    groups, users, everyone, days = {}, {}, set(), {}
+    for (day, prod, fam), c in cells.items():
+        if len(c["users"]) < k:
+            continue
+        toks = c["toks"]
         g = groups.setdefault((prod, fam), {"prompt": 0, "completion": 0, "exact": dict.fromkeys(toks, 0)})
         _add(g["exact"], toks)
         g["prompt"] += toks["input"] + toks["cache_write"] + toks["cache_read"]
         g["completion"] += toks["output"]
-        d = days.setdefault((row.get("starting_at") or "")[:10], {"fams": {}, "users": set()})
-        _add(d["fams"].setdefault(fam, dict.fromkeys(toks, 0)), toks)
-        d["users"].add(who)
-        users.setdefault((prod, fam), set()).add(who)
-        everyone.add(who)
+        _add(days.setdefault(day, {}).setdefault(fam, dict.fromkeys(toks, 0)), toks)
+        users.setdefault((prod, fam), set()).update(c["users"])
+        everyone |= c["users"]
     return groups, users, everyone, days
 
 
@@ -166,39 +178,17 @@ USAGE = """usage: footprint team <spend.csv> [--roast] [--period LABEL] [--out D
          (--api reads the Enterprise Analytics API; key in the FOOTPRINT_ANALYTICS_KEY env var)"""
 
 
-def daily_points(days, factors, k):
-    """(label, low, central, high) water per bar. A day with fewer than k people is merged with the
-    days after it (or, at the end, before it) until the bar has k people. The bars always add up to
-    the total, so no quiet day can be recovered by subtracting the others from it."""
-    buckets, cur = [], None
-    for day in sorted(days):
-        d = days[day]
-        if cur is None:
-            cur = {"first": day, "last": day, "users": set(), "fams": {}}
-        cur["last"] = day
-        cur["users"] |= d["users"]
-        for fam, toks in d["fams"].items():
-            _add(cur["fams"].setdefault(fam, dict.fromkeys(toks, 0)), toks)
-        if len(cur["users"]) >= k:
-            buckets.append(cur)
-            cur = None
-    if cur is not None:  # a quiet tail joins the last full bar
-        if not buckets:
-            return []
-        last = buckets[-1]
-        last["last"], last["users"] = cur["last"], last["users"] | cur["users"]
-        for fam, toks in cur["fams"].items():
-            _add(last["fams"].setdefault(fam, dict.fromkeys(toks, 0)), toks)
+def daily_points(days, factors):
+    """(day, low, central, high) water per day, from cells that already passed the privacy floor."""
     pts = []
-    for bk in buckets:
+    for day in sorted(days):
         e = core.zero_bands()
-        for fam, toks in bk["fams"].items():
+        for fam, toks in days[day].items():
             ef = core.energy_wh(toks, fam, factors)
             if ef:
                 e = core.add_bands(e, ef)
         w = core.impact(e, factors)["water_l"]
-        label = bk["first"] if bk["first"] == bk["last"] else f"{bk['first']} to {bk['last']}"
-        pts.append((label, w["low"], w["central"], w["high"]))
+        pts.append((day, w["low"], w["central"], w["high"]))
     return pts
 
 
@@ -220,7 +210,7 @@ def main(args):
         # The API lags about a day; ending at today (exclusive) asks only for complete days.
         end = date.today()
         start = end - timedelta(days=n)
-        groups, users, everyone, days = read_api(fetch_usage(key, start, end))
+        groups, users, everyone, days = read_api(fetch_usage(key, start, end), k)
         period = opt.get("--period", f"{start.isoformat()} to {(end - timedelta(days=1)).isoformat()}")
         out_dir = opt.get("--out", os.path.join(os.getcwd(), "footprint-team"))
     else:
@@ -276,7 +266,7 @@ def main(args):
         breakdowns += f"<h2>{title}</h2><table><tr><th>Group</th><th>Tokens</th><th>Water (central)</th></tr>{rows}</table>"
 
     if api:
-        chart_title, pts = "Water per day", daily_points(days, factors, k)
+        chart_title, pts = "Water per day", daily_points(days, factors)
     else:
         chart_title = "Water per export"
         pts = [(h["period"], h["water_l"]["low"], h["water_l"]["central"], h["water_l"]["high"]) for h in state["history"]]
@@ -286,6 +276,8 @@ def main(args):
               f"{vals['km_car']} km by car · {vals['pool_pct']}% of an Olympic pool · {tokens:,} tokens "
               f"({completion:,} of them output and thinking)</p>"
             + (f"<p class='sub'>{unknown:,} tokens from unrecognised models not estimated.</p>" if unknown else "")
+            + (f"<p class='sub'>Privacy floor: usage from any day, product and model used by fewer than {k} "
+               "people is left out of every number here, so these totals are a lower bound.</p>" if api else "")
             + f"<h2>{chart_title}</h2>" + report.bar_chart(pts, "L") + breakdowns)
     with open(os.path.join(out_dir, "team.html"), "w", encoding="utf-8") as f:
         source = "Enterprise Analytics API" if api else "spend export"
