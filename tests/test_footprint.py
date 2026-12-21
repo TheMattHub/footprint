@@ -1,0 +1,185 @@
+"""Run: python -m unittest discover tests   (from the repo root; standard library only)."""
+import csv
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from datetime import datetime, timezone
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PLUGIN = os.path.join(ROOT, "plugins", "footprint")
+sys.path.insert(0, PLUGIN)
+
+from footprint import core, ledger, messages, report  # noqa: E402
+
+
+def assistant_line(mid, out=500, inp=10, cw=1000, cr=20000, model="claude-opus-4-5-20251101", ts=None):
+    ts = ts or datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    return json.dumps({"type": "assistant", "timestamp": ts, "requestId": "req_" + mid,
+                       "message": {"id": mid, "model": model, "usage": {
+                           "input_tokens": inp, "output_tokens": out,
+                           "cache_creation_input_tokens": cw, "cache_read_input_tokens": cr}}}) + "\n"
+
+
+class Env(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)  # cleanups run LIFO, after any the test registers
+        os.environ["FOOTPRINT_HOME"] = os.path.join(self.tmp.name, "fp")
+        self.projects = os.path.join(self.tmp.name, "claude", "projects", "proj")
+        os.makedirs(self.projects)
+        self.transcript = os.path.join(self.projects, "session.jsonl")
+
+
+class TestLedger(Env):
+    def test_dedupe_and_incremental(self):
+        with open(self.transcript, "w") as f:
+            f.write(assistant_line("m1", out=100))
+            f.write(assistant_line("m1", out=500))  # streamed repeat, larger count wins
+            f.write('{"type":"user","message":{"content":"hi"}}\n')
+            f.write(assistant_line("m2")[:-20])  # half-written line: must wait
+        db = ledger.connect()
+        self.addCleanup(db.close)  # Windows cannot delete an open SQLite file
+        ledger.scan(db, self.projects)
+        t = ledger.totals(db, "0000-01-01")
+        self.assertEqual(t["claude-opus-4-5-20251101"]["output"], 500)
+        with open(self.transcript, "a") as f:
+            f.write(assistant_line("m2")[-20:])  # line completes
+            f.write(assistant_line("m3", out=7))
+        ledger.scan(db, self.projects)
+        ledger.scan(db, self.projects)  # rescans never double count
+        self.assertEqual(ledger.totals(db, "0000-01-01")["claude-opus-4-5-20251101"]["output"], 1007)
+
+
+class TestImpact(unittest.TestCase):
+    def test_arithmetic(self):
+        f = core.load_factors()
+        e = core.energy_wh({"output": 1_000_000}, "opus", f)
+        self.assertAlmostEqual(e["central"], 990)
+        imp = core.impact(e, f)
+        self.assertAlmostEqual(imp["co2_g"]["central"], 990 * 0.287)
+        self.assertAlmostEqual(imp["water_l"]["central"], 0.990 * 5.27)
+        self.assertLess(imp["water_l"]["low"], imp["water_l"]["central"])
+        self.assertLess(imp["water_l"]["central"], imp["water_l"]["high"])
+
+    def test_unknown_model_not_estimated(self):
+        f = core.load_factors()
+        s = report.summarize({"gpt-9": {"output": 1000}, "claude-haiku-4-5": {"output": 1000}}, f)
+        self.assertEqual(s["unknown_tokens"], 1000)
+        self.assertAlmostEqual(s["impact"]["wh"]["central"], 0.2 * 990 / 1000)
+
+    def test_worked_example_median_day(self):
+        # Couch's median Claude Code day, 1.3 kWh at the high band, from the design doc.
+        f = core.load_factors()
+        imp = core.impact({"low": 0, "central": 0, "high": 1300}, f)
+        self.assertAlmostEqual(imp["co2_g"]["high"], 1300 * 0.4)
+        v = core.values(core.impact({"low": 1300, "central": 1300, "high": 1300}, f), f)
+        self.assertEqual(v["tree_days"], "2.3")
+
+
+class TestPacks(unittest.TestCase):
+    SAMPLE = None
+
+    def setUp(self):
+        f = core.load_factors()
+        self.vals = core.values(core.impact({"low": 500, "central": 900, "high": 2000}, f), f, 3_400_000)
+        self.vals["period"] = "2026-12"
+
+    def test_every_line_renders_and_sizes(self):
+        targets = {"gentle/milestone": 100, "evil/milestone": 100, "gentle/quip": 40,
+                   "evil/quip": 40, "team/gentle": 60, "team/roast": 60}
+        for name, n in targets.items():
+            lines = messages.load(name)
+            self.assertGreaterEqual(len(lines), n, name)
+            for tier, text in lines:
+                text.format(**self.vals)  # raises on an unknown placeholder
+                self.assertIn(tier, (1, 2, 3))
+                self.assertNotRegex(text.lower(), r"\b(die|dead|suicide|kill yourself)\b", text)
+
+    def test_shuffle_bag_no_repeat(self):
+        state = {}
+        seen = [messages.pick("gentle/milestone", state, self.vals) for _ in range(100)]
+        self.assertEqual(len(set(seen)), 100)
+
+    def test_evil_tiers_exist(self):
+        tiers = {t for t, _ in messages.load("evil/milestone")}
+        self.assertEqual(tiers, {1, 2, 3})
+
+
+class TestHook(Env):
+    def run_fp(self, *args, stdin=""):
+        env = dict(os.environ, CLAUDE_CONFIG_DIR=os.path.join(self.tmp.name, "claude"))
+        # On Windows, CreateProcess searches System32 (WSL bash) before PATH; which() follows PATH.
+        return subprocess.run([shutil.which("bash") or "bash", os.path.join(PLUGIN, "bin", "fp"), *args], input=stdin,
+                              capture_output=True, text=True, env=env, timeout=60)
+
+    def test_hook_milestone_and_statusline(self):
+        with open(self.transcript, "w") as f:
+            for i in range(3):  # ~3 x 0.52 Wh... make it big enough to cross 200 Wh
+                f.write(assistant_line(f"m{i}", out=100_000, cr=500_000))
+        r = self.run_fp("hook", stdin=json.dumps({"transcript_path": self.transcript}))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        msg = json.loads(r.stdout)["systemMessage"]
+        self.assertTrue(msg.startswith("🌍 "))
+        status = [n for n in os.listdir(os.environ["FOOTPRINT_HOME"]) if n.startswith("statusline-")]
+        self.assertEqual(len(status), 1)
+        # same usage again: no new milestone, no output
+        r2 = self.run_fp("hook", stdin=json.dumps({"transcript_path": self.transcript}))
+        self.assertEqual(r2.stdout.strip(), "")
+
+    def test_hook_never_fails(self):
+        r = self.run_fp("hook", stdin="not json")
+        self.assertEqual(r.returncode, 0)
+
+    def test_mute_and_receipt(self):
+        self.assertEqual(self.run_fp("mute").returncode, 0)
+        with open(self.transcript, "w") as f:
+            f.write(assistant_line("m1", out=1_000_000))
+        r = self.run_fp("hook", stdin=json.dumps({"transcript_path": self.transcript}))
+        self.assertEqual(r.stdout.strip(), "")
+        rec = self.run_fp("receipt", "today")
+        self.assertIn("FOOTPRINT", rec.stdout)
+        self.assertIn("1,000,000", rec.stdout)
+
+
+class TestTeam(Env):
+    def write_csv(self, users):
+        path = os.path.join(self.tmp.name, "spend.csv")
+        with open(path, "w", newline="") as f:
+            w = csv.writer(f)
+            w.writerow(["user_email", "account_uuid", "product", "model", "model_family", "total_requests",
+                        "total_prompt_tokens", "total_completion_tokens", "total_net_spend_usd"])
+            for i in range(users):
+                w.writerow([f"person{i}@example.com", f"uuid-{i}", "Claude Code", "claude-opus-4-5", "opus",
+                            100, 5_000_000, 200_000, 12.5])
+                w.writerow([f"person{i}@example.com", f"uuid-{i}", "Chat", "claude-sonnet-4-5", "sonnet",
+                            20, 50_000, 20_000, 0.3])
+        return path
+
+    def test_team_page_has_no_identifiers(self):
+        path = self.write_csv(6)
+        out = os.path.join(self.tmp.name, "out")
+        sys.argv = ["fp"]
+        from footprint import team
+        team.main([path, "--out", out, "--period", "2026-11"])
+        for name in os.listdir(out):
+            with open(os.path.join(out, name), encoding="utf-8") as f:
+                text = f.read()
+            self.assertNotRegex(text, r"person\d|uuid-\d|example\.com", name)
+        with open(os.path.join(out, "team.html"), encoding="utf-8") as f:
+            self.assertIn("By product", f.read())
+
+    def test_privacy_floor(self):
+        path = self.write_csv(3)
+        from footprint import team
+        with self.assertRaises(SystemExit):
+            team.main([path, "--out", os.path.join(self.tmp.name, "out")])
+        self.assertFalse(os.path.exists(os.path.join(self.tmp.name, "out", "team.html")))
+
+
+if __name__ == "__main__":
+    unittest.main()

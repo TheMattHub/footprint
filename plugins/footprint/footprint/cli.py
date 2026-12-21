@@ -1,0 +1,253 @@
+"""Footprint command line. Every entry point the plugin uses goes through here.
+
+The Stop hook must never break Claude Code: any error is logged to ~/.footprint/error.log
+and the hook exits 0 with no output.
+"""
+import json
+import os
+import sys
+import traceback
+import webbrowser
+from datetime import date, timedelta
+
+from . import core, ledger, messages, report
+
+DEFAULT_CONFIG = {"mode": "gentle", "muted_until": None, "step_wh": 200}
+SPARK = "▁▂▃▄▅▆▇█"
+
+
+def config(db):
+    return {**DEFAULT_CONFIG, **ledger.kv_get(db, "config", {})}
+
+
+def muted(cfg):
+    return bool(cfg["muted_until"]) and cfg["muted_until"] >= date.today().isoformat()
+
+
+def today_summary(db, factors):
+    t = date.today().isoformat()
+    return report.summarize(ledger.totals(db, t, t), factors)
+
+
+def evil_tier(n):
+    return 1 if n <= 2 else 2 if n <= 5 else 3
+
+
+def status_text(db, factors, cfg, s):
+    if muted(cfg):
+        return "🌍 footprint: muted"
+    v = s["values"]
+    days = ledger.daily(db, 7)
+    week = []
+    for i in range(6, -1, -1):
+        d = (date.today() - timedelta(days=i)).isoformat()
+        week.append(report.summarize(days.get(d, {}), factors)["impact"]["wh"]["central"])
+    top = max(week) or 1
+    spark = "".join(SPARK[min(7, int(x / top * 7.999))] if x else " " for x in week)
+    st = ledger.kv_get(db, "quip", {})
+    if st.get("day") != date.today().isoformat() or st.get("mode") != cfg["mode"]:
+        bags = ledger.kv_get(db, "bags", {})
+        st = {"day": date.today().isoformat(), "mode": cfg["mode"],
+              "text": messages.pick(f"{cfg['mode']}/quip", bags) or ""}
+        ledger.kv_set(db, "bags", bags)
+        ledger.kv_set(db, "quip", st)
+    quip = f" · {st['text']}" if st["text"] else ""
+    return f"🌍 {v['water_l']} L 💧 {v['tree_days']} tree-days today {spark}{quip}"
+
+
+def write_status(text):
+    """Dated file, so the status line never shows yesterday's 'today'."""
+    h = ledger.home()
+    name = f"statusline-{date.today().isoformat()}.txt"
+    for old in os.listdir(h):
+        if old.startswith("statusline-") and old != name:
+            try:
+                os.remove(os.path.join(h, old))
+            except OSError:
+                pass
+    with open(os.path.join(h, name), "w", encoding="utf-8") as f:
+        f.write(text)
+
+
+def refresh(db, factors, transcript_path=None):
+    """Ingest new usage. First run backfills 7 days so the numbers are not zero on day one."""
+    if transcript_path:
+        project_dir = os.path.dirname(transcript_path)
+        projects_root = os.path.dirname(project_dir)
+    else:
+        cfg_dir = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
+        projects_root = project_dir = os.path.join(cfg_dir, "projects")
+    if not ledger.kv_get(db, "backfilled"):
+        ledger.scan(db, projects_root, max_age_days=7)
+        ledger.kv_set(db, "backfilled", date.today().isoformat())
+    elif os.path.isdir(project_dir):
+        ledger.scan(db, project_dir)  # includes subagent transcripts in subfolders
+
+
+def cmd_hook(_args):
+    try:
+        data = json.loads(sys.stdin.read() or "{}")
+    except ValueError:
+        data = {}
+    factors = core.load_factors()
+    db = ledger.connect()
+    with db:
+        refresh(db, factors, data.get("transcript_path"))
+        cfg = config(db)
+        s = today_summary(db, factors)
+        write_status(status_text(db, factors, cfg, s))
+        if muted(cfg):
+            return
+        n = int(s["impact"]["wh"]["central"] // max(1, cfg["step_wh"]))
+        ms = ledger.kv_get(db, "milestone", {})
+        last = ms.get("n", 0) if ms.get("day") == date.today().isoformat() else 0
+        if n <= last:
+            return
+        ledger.kv_set(db, "milestone", {"day": date.today().isoformat(), "n": n})
+        bags = ledger.kv_get(db, "bags", {})
+        tier = evil_tier(n) if cfg["mode"] == "evil" else None
+        msg = messages.pick(f"{cfg['mode']}/milestone", bags, s["values"], tier)
+        ledger.kv_set(db, "bags", bags)
+    if msg:
+        print(json.dumps({"systemMessage": f"🌍 {msg}"}))
+
+
+def cmd_receipt(args):
+    period = args[0] if args else "today"
+    days = {"today": 1, "week": 7, "month": 30}.get(period, 1)
+    factors = core.load_factors()
+    db = ledger.connect()
+    with db:
+        refresh(db, factors)
+    since = (date.today() - timedelta(days=days - 1)).isoformat()
+    s = report.summarize(ledger.totals(db, since), factors)
+    label = "today" if days == 1 else f"last {days} days"
+    print(report.receipt(f"{label} · {date.today().isoformat()}", s, factors))
+
+
+def cmd_report(args):
+    factors = core.load_factors()
+    db = ledger.connect()
+    with db:
+        refresh(db, factors)
+    days = ledger.daily(db, 30)
+    pts = []
+    for i in range(29, -1, -1):
+        d = (date.today() - timedelta(days=i)).isoformat()
+        w = report.summarize(days.get(d, {}), factors)["impact"]["water_l"]
+        pts.append((d, w["low"], w["central"], w["high"]))
+    s30 = report.summarize(ledger.totals(db, (date.today() - timedelta(days=29)).isoformat()), factors)
+    def energy_cell(e):
+        return "not estimated" if e is None else "{:,.2f} kWh".format(e["central"] / 1000)
+    rows = "".join(f"<tr><td>{report.html.escape(m)}</td><td>{n:,}</td><td>{energy_cell(e)}</td></tr>"
+                   for m, n, e in s30["per_model"])
+    body = (report.cards(s30)
+            + "<h2>Water per day, last 30 days</h2>" + report.bar_chart(pts, "L")
+            + "<h2>By model</h2><table><tr><th>Model</th><th>Tokens</th><th>Energy (central)</th></tr>" + rows + "</table>"
+            + "<h2>Receipt</h2><pre class='receipt'>" + report.html.escape(
+                report.receipt(f"last 30 days · {date.today().isoformat()}", s30, factors)) + "</pre>")
+    path = os.path.join(ledger.home(), "report.html")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(report.page("Your AI footprint", "Last 30 days of Claude Code, computed on this machine", body, factors))
+    print(path)
+    if "--open" in args:
+        webbrowser.open("file://" + path)
+
+
+def _set_config(**kw):
+    db = ledger.connect()
+    with db:
+        cfg = config(db)
+        cfg.update(kw)
+        ledger.kv_set(db, "config", {k: cfg[k] for k in DEFAULT_CONFIG})
+        ledger.kv_set(db, "quip", {})  # pick a quip matching the new mode
+    return cfg
+
+
+def cmd_mode(args):
+    mode = (args or ["gentle"])[0]
+    if mode not in ("gentle", "evil"):
+        sys.exit("mode must be 'gentle' or 'evil'")
+    _set_config(mode=mode)
+    print("Evil mode on. You asked for this." if mode == "evil" else "Gentle mode. The planet thanks you for your manners.")
+
+
+def cmd_mute(args):
+    days = 7 if "--week" in args else 3650 if "--forever" in args else 1
+    until = (date.today() + timedelta(days=days - 1)).isoformat()
+    _set_config(muted_until=until)
+    print(f"Muted until end of {until}. The trees will wait.")
+
+
+def cmd_unmute(_args):
+    _set_config(muted_until=None)
+    print("Unmuted. Accountability resumes.")
+
+
+STATUS_CMD = 'cat "$HOME/.footprint/statusline-$(date +%F).txt" 2>/dev/null'
+
+
+def cmd_setup_statusline(_args):
+    cfg_dir = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
+    path = os.path.join(cfg_dir, "settings.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            settings = json.load(f)
+    except FileNotFoundError:
+        settings = {}
+    except ValueError:
+        sys.exit(f"{path} is not valid JSON; not touching it.")
+    if settings.get("statusLine"):
+        print("You already have a status line, so I left it alone. To add Footprint, append this to its command:")
+        print(f"  ; {STATUS_CMD}")
+        return
+    settings["statusLine"] = {"type": "command", "command": STATUS_CMD}
+    os.makedirs(cfg_dir, exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(settings, f, indent=2)
+    print(f"Status line added to {path}. It appears after Claude's next reply.")
+
+
+def cmd_team(args):
+    from . import team
+    team.main(args)
+
+
+COMMANDS = {
+    "hook": cmd_hook, "receipt": cmd_receipt, "report": cmd_report, "mode": cmd_mode,
+    "mute": cmd_mute, "unmute": cmd_unmute, "setup-statusline": cmd_setup_statusline, "team": cmd_team,
+}
+ALIASES = {"evil": ["mode", "evil"], "gentle": ["mode", "gentle"], "statusline": ["setup-statusline"],
+           "today": ["receipt", "today"], "week": ["receipt", "week"], "month": ["receipt", "month"]}
+
+HELP = """footprint: the environmental receipt for your tokens
+  receipt [today|week|month]   print a receipt (also: today, week, month)
+  report [--open]              write ~/.footprint/report.html
+  mode gentle|evil             choose the tone (also: gentle, evil)
+  mute [--week|--forever]      silence messages; unmute to undo
+  setup-statusline             add the status line to ~/.claude/settings.json
+  team <spend.csv> [--roast] [--period LABEL] [--out DIR] [--k 5]
+                               team page from the Claude Team spend export"""
+
+
+def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if not argv:
+        argv = ["receipt"]
+    argv = ALIASES.get(argv[0], [argv[0]]) + argv[1:]
+    cmd = COMMANDS.get(argv[0])
+    if cmd is None:
+        print(HELP)
+        return
+    if argv[0] == "hook":
+        try:
+            cmd(argv[1:])
+        except Exception:  # never break the user's session
+            try:
+                os.makedirs(ledger.home(), exist_ok=True)
+                with open(os.path.join(ledger.home(), "error.log"), "a", encoding="utf-8") as f:
+                    f.write(traceback.format_exc())
+            except OSError:
+                pass
+        return
+    cmd(argv[1:])

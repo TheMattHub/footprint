@@ -1,0 +1,40 @@
+{
+  "revision": "2026-12-21.2",
+  "notes": "Estimates, not measurements. Anthropic publishes no energy data. Bands are wide on purpose. See README 'Method'.",
+  "energy_wh_per_mtok": {
+    "input":       {"low": 100, "central": 200, "high": 390},
+    "output":      {"low": 500, "central": 990, "high": 1950},
+    "cache_write": {"low": 125, "central": 250, "high": 490},
+    "cache_read":  {"low": 10,  "central": 20,  "high": 39}
+  },
+  "energy_notes": "High = Simon P. Couch's pessimistic Claude Code estimate (Epoch AI GPT-4o figure back-solved with Anthropic price ratios). Central = his non-pessimistic case, same ratios. Low = half of central, matching the lower quartile of Microsoft Research's per-query estimate (0.18 vs 0.34 Wh). Extended thinking counts as output.",
+  "family_multiplier": {"opus": 1.0, "sonnet": 0.6, "haiku": 0.2},
+  "family_notes": "Proxy: ratio of list prices per token, the same reasoning the energy figures use. Unknown model families are not estimated; they are counted and reported separately.",
+  "grid_kg_co2e_per_kwh": {"low": 0.125, "central": 0.287, "high": 0.4},
+  "grid_notes": "Low = implied by Google's Gemini disclosure (0.03 g / 0.24 Wh). Central = AWS grid factor used by centrail.org. High = approximate US grid average, to verify.",
+  "water_l_per_kwh": {"low": 1.8, "central": 5.27, "high": 12.0},
+  "water_scope": "data-centre cooling + power generation",
+  "water_notes": "Same scope for all three bands. Low and high = ends of the 1.8-12 L/kWh range for geography and power mix; central = AWS factor used by centrail.org. Google's cooling-only figure (~1.1 L/kWh) is a different scope and is not used.",
+  "csv_cache_read_share": {
+    "claude code": {"low": 0.95, "central": 0.9, "high": 0.8},
+    "default":     {"low": 0.7,  "central": 0.5, "high": 0.2}
+  },
+  "csv_notes": "The Team spend CSV reports prompt tokens without a cache split. We assume this share of them are cache reads (the rest fresh input). The 'low' energy estimate uses the higher share.",
+  "units": {
+    "bottle_l": 0.5,
+    "espresso_l": 0.03,
+    "shower_l": 40,
+    "pool_l": 2500000,
+    "tree_kg_co2_per_year": 60,
+    "car_kg_co2_per_km": 0.2423
+  },
+  "units_notes": "Tree and car from US EPA greenhouse gas equivalencies (0.060 t CO2 per urban tree per year; 3.90e-4 t CO2 per mile). Bottle, espresso, shower and pool are stated definitions.",
+  "sources": [
+    "https://www.simonpcouch.com/blog/2026-01-20-cc-impact/",
+    "https://www.microsoft.com/en-us/research/?p=1150769",
+    "https://cloud.google.com/blog/products/infrastructure/measuring-the-environmental-impact-of-ai-inference",
+    "https://techbytes.app/posts/how-to-estimate-claude-codes-carbon-footprint/",
+    "https://www.epa.gov/energy/greenhouse-gas-equivalencies-calculator-calculations-and-references",
+    "https://support.claude.com/en/articles/12883420-view-usage-analytics-for-team-and-enterprise-plans"
+  ]
+}

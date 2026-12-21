@@ -1,0 +1,12 @@
+{
+  "description": "Footprint: count tokens from local transcripts after each response; show milestone messages to the user only.",
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/bin/fp\" hook", "timeout": 30 }
+        ]
+      }
+    ]
+  }
+}

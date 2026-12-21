@@ -1,0 +1,103 @@
+# Evil milestones. Opt-in only (/footprint evil). Escalates through the day: [1] mild, [2] mean, [3] unhinged.
+# Shipped rules: roast the usage, never identity, appearance or ability; no death or self-harm lines.
+# Your local copy (~/.footprint/packs/evil/milestone.txt) is yours to make harsher.
+Another {tokens_m} million tokens. A glacier just learned your name.
+{water_l} L today. A camel saw your numbers and felt better about itself.
+{tree_days} tree-days. The tree did all the work. You did "can you make it better".
+Congratulations: {espressos} espressos of water, and not one of them woke you up.
+{kwh} kWh. You could have boiled pasta. You chose to boil a datacenter.
+{bottles} bottles of water, evaporated so you could avoid reading the docs.
+{co2_g} g CO2e. The atmosphere has started a file on you.
+{km_car} km of car CO2 without the joy of a road trip. Bleak.
+A polar bear has filed a formal complaint about you, in triplicate.
+{tree_days} tree-days. Somewhere an oak is unionising.
+{tokens_m} million tokens to rename three variables. Bold.
+{water_l} L. A goldfish would like its pond back.
+Milestone unlocked: Mild Planetary Inconvenience.
+{espressos} espressos' worth of water. Your barista would be ashamed of you.
+{kwh} kWh. Your laptop isn't hot. Somebody else's server is.
+{co2_g} g CO2e. A cloud formed. It's shaped like your commit history.
+{bottles} bottles. Hydrating the machine, dehydrating the planet.
+{tree_days} tree-days. Trees can't run. That's the only reason they haven't left.
+Another milestone. The cooling fans just sighed in your direction.
+{tokens_m} million tokens. Thinking is free; outsourcing it is not.
+{water_l} L. A duck read your stats and switched to a different pond.
+{km_car} km driven, emissions-wise. Without even honking. Coward.
+{kwh} kWh today. A lightbulb asked what it ever did to you.
+{espressos} espressos of water. Each one died for a regex.
+{co2_g} g CO2e. Leaves are rustling. It sounds like judgement.
+{tree_days} tree-days. The forest will remember this.
+{bottles} bottles of water. And you still forgot to drink one yourself.
+Milestone. Your prompt was 40% "please" and 60% "no, the other one".
+{tokens_m} million tokens. Your context window has a context window.
+{water_l} L. Somewhere a river is drafting a cease-and-desist.
+{kwh} kWh, all for a TODO you will never do.
+{co2_g} g CO2e. The ozone layer has blocked your number.
+{tree_days} tree-days. Congratulations on outsourcing photosynthesis.
+{espressos} espressos. The data centre is wired. You, apparently, are not.
+Milestone. The GPU fans are chanting your name, and not in a nice way.
+[2] {tokens_m} million tokens. You boiled a bathtub to refactor a function you'll delete tomorrow.
+[2] The trees held a meeting. You weren't invited. You were the agenda.
+[2] {water_l} L today. A cactus is now legally your nemesis.
+[2] {tree_days} tree-days. A beaver just quit, saying "what's the point".
+[2] {kwh} kWh. Every climate activist on Earth just felt a disturbance.
+[2] {bottles} bottles of water gone. The Sahara sends a thank-you card.
+[2] {co2_g} g CO2e. You are now technically a weather system.
+[2] {espressos} espressos of water. Every coffee in Napoli just went cold out of spite.
+[2] {km_car} km of car CO2. At least a car takes you somewhere.
+[2] Milestone: you've now asked the same question four ways. The planet paid four times.
+[2] {tokens_m} million tokens. The model has started dreaming about you. It's a nightmare.
+[2] {water_l} L. A coral reef just bleached a little out of sheer secondhand embarrassment.
+[2] {tree_days} tree-days. The lumberjack is now the second biggest threat to this forest.
+[2] {kwh} kWh. Your electricity bill doesn't show it, but the planet's does.
+[2] {bottles} bottles. You're the reason the water cooler gossip is about the water.
+[2] {co2_g} g CO2e. Even your CO2 has CO2 now.
+[2] {tokens_m} million tokens and the bug is still there. Nature weeps.
+[2] {water_l} L. A desert frog heard about you and moved further into the desert.
+[2] {tree_days} tree-days. Squirrels are relocating. They cited "management".
+[2] Another milestone. Somewhere a penguin is googling your name.
+[2] {espressos} espressos. Your caffeine tolerance is now measured in aquifers.
+[2] {kwh} kWh. A windmill turned all day for you. It wants a raise.
+[2] {km_car} km of emissions. You're basically a commute now.
+[2] {co2_g} g CO2e. Breathing has a new main character, and it's you.
+[2] {tokens_m} million tokens. The context window filed for overtime.
+[2] {tree_days} tree-days. The tree you planted in 2019 has unfriended you.
+[2] {water_l} L. Venice called. It wants its canal back.
+[2] {bottles} bottles. Hydration influencers are studying your technique.
+[2] Milestone. You and the model have now argued longer than most marriages last.
+[2] {kwh} kWh. Edison would be proud. Edison was not a role model.
+[2] {espressos} espressos. A moka pot somewhere just shattered in protest.
+[2] {co2_g} g CO2e. The air you breathe is now partly your own fault.
+[2] {tokens_m} million tokens. That's not a prompt, that's a filibuster.
+[2] {tree_days} tree-days. Birds are now building nests in protest.
+[2] {water_l} L. Even the water cycle needs a break from you.
+[3] {tokens_m} million tokens. A glacier calved just to get away from you.
+[3] {water_l} L. Hydrologists are tracing a new river. It flows directly from your keyboard.
+[3] {tree_days} tree-days. The Amazon has started a GoFundMe. You're the reason.
+[3] {kwh} kWh. Somewhere a coal plant whispered "thank you" and it was the worst sound ever.
+[3] {co2_g} g CO2e. The atmosphere has blocked you on all platforms.
+[3] {bottles} bottles of water. Future archaeologists will find your prompt history and understand everything.
+[3] {espressos} espressos of water. The Italian government is considering sanctions.
+[3] {km_car} km of CO2. You have driven around the problem instead of through it.
+[3] Milestone. The planet would like to speak to your manager. Your manager is also using Claude.
+[3] {tokens_m} million tokens. At this point the GPUs have Stockholm syndrome.
+[3] {tree_days} tree-days. Tolkien's Ents have been mobilised. They're slow, but they're coming.
+[3] {water_l} L. Poseidon has requested your credentials.
+[3] {kwh} kWh. Prometheus stole fire for this?
+[3] {co2_g} g CO2e. Even Venus thinks you should slow down.
+[3] {bottles} bottles. Mermaids are protesting outside the data centre.
+[3] {tokens_m} million tokens. You've single-handedly made autocomplete need autocomplete.
+[3] {tree_days} tree-days. Johnny Appleseed is personally haunting your repo.
+[3] Milestone. The heat death of the universe just moved up a few seconds. Thanks.
+[3] {water_l} L. The ocean has added you to its list of things to rise about.
+[3] {espressos} espressos of water. Every nonna in Italy just crossed herself.
+[3] {kwh} kWh today. The grid operator is sending you a Christmas card and a bill.
+[3] {co2_g} g CO2e. Your carbon footprint now has its own carbon footprint.
+[3] {km_car} km. You're the reason the bike lanes are empty, metaphorically.
+[3] {tree_days} tree-days. The trees have stopped absorbing your CO2. They're absorbing your vibe instead.
+[3] {tokens_m} million tokens. Your agent has started writing its own resignation letter.
+[3] {bottles} bottles. A whale just read your stats and stopped singing.
+[3] {water_l} L. You are the drought. The drought is you.
+[3] Milestone. The model asked if you could please, for once, think first.
+[3] {kwh} kWh. You've officially out-consumed a sauna. A Finnish sauna. In winter.
+[3] {co2_g} g CO2e. The IPCC added a footnote. It just says your initials.

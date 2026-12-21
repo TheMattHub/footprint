@@ -1,0 +1,62 @@
+# Team lines, gentle. One per team report; aimed at the whole company, never a person.
+# Placeholders: {period} {water_l} {bottles} {showers} {espressos} {pool_pct} {tree_days} {tree_years} {kwh} {co2_kg} {km_car} {tokens_m}
+Together we used {water_l} L of water this period. Teamwork makes the steam work.
+This period: {tree_days} tree-days of CO2. The company forest is working hard.
+Team total: {showers} showers' worth of water. Collectively squeaky clean code.
+{kwh} kWh as a team. That's a lot of shared electrons.
+We drove {km_car} km together, CO2-wise. Nobody got carsick.
+{tokens_m} million tokens as a team. That's a library. A small, noisy library.
+Team footprint for {period}: {bottles} bottles of water. Cheers, everyone.
+We filled {pool_pct}% of an Olympic pool. Swimming lessons postponed.
+{espressos} espressos of water as a team. Finally, a coffee break worthy of Italy.
+{co2_kg} kg CO2e together. About the weight of a well-fed cat. A gaseous cat.
+{tree_years} tree-years of CO2 this period. Somewhere a tree is booked solid.
+Team update: {water_l} L. Our code is the best-hydrated in the building.
+{tree_days} tree-days. Let's give the trees a weekend.
+{kwh} kWh this period. Good work, team. Gentle work, planet.
+{showers} showers. Imagine the singing.
+{tokens_m} million tokens. A collective essay on getting things done.
+We used {bottles} bottles of water. Remember to drink one yourself.
+{km_car} km of car-equivalent. A road trip without snacks. Sad.
+{co2_kg} kg CO2e. Not nothing, not a crisis. Very office.
+{period}: {water_l} L, {tree_days} tree-days, zero regrets (some regrets).
+Team stat: {espressos} espressos of water. Il caffè è sacro, anche quello dei server.
+{tree_years} tree-years. A seedling has been assigned to our account.
+Together we're a small, thoughtful weather system.
+{kwh} kWh as a company. The meter sends its regards.
+{showers} showers' worth. Long ones. With conditioner.
+{tokens_m} million tokens. Every one with a purpose. Most of them.
+{pool_pct}% of a pool. Next quarter: the shallow end.
+{bottles} bottles of water. A modest crate of curiosity.
+Team footprint: {co2_kg} kg CO2e. Let's keep the next one leaner.
+{tree_days} tree-days. The forest says hi and asks for fewer retries.
+{water_l} L. Enough to keep the office plants alive for ages. Speaking of which: water them.
+{km_car} km. A pleasant drive to the coast, minus the coast.
+{period} recap: busy tokens, warm servers, good work.
+{kwh} kWh. Electricity well spent, mostly.
+{tokens_m} million tokens. The team speaks fluent machine now.
+{espressos} espressos. Doppio, triplo, aziendale.
+{tree_years} tree-years. Not a forest fire. Just a warm afternoon.
+{showers} showers. The data centre is very clean.
+Team stat: {water_l} L. Hydrated code is happy code.
+{co2_kg} kg CO2e. About one long weekend of a car commute. Not bad for a whole team.
+{tree_days} tree-days. Let's plant one, for good measure.
+{bottles} bottles. Reusable bottles, ideally.
+{pool_pct}% of an Olympic pool. Olympic swimmers remain unbothered.
+{kwh} kWh together. A gentle hum of collective genius.
+{tokens_m} million tokens. Imagine typing all that. Don't.
+{km_car} km of car-CO2. Carpooling, but with prompts.
+This period: {water_l} L. The trees thank us for our transparency.
+{showers} showers. The team is fresh. The planet is fine-ish.
+{tree_days} tree-days. Let's keep the next report boring.
+{co2_kg} kg CO2e. Shared footprint, shared responsibility, shared jokes.
+{period}: {kwh} kWh. Steady as she goes.
+{espressos} espressos of water. More than the team actually drank. Probably.
+{tokens_m} million tokens. A great deal of thinking, out loud, in a server.
+{bottles} bottles. Hydration station: the cloud.
+{tree_years} tree-years. Leaves rustle approvingly. Mostly.
+Team footprint: {water_l} L. Keep it clean, keep it lean.
+{kwh} kWh. Our power bill is somebody else's, but the planet's is ours.
+{pool_pct}% of a pool. A kiddie pool of consequences.
+{showers} showers. Shall we call it hygiene?
+{tree_days} tree-days. Thank you, trees. You're the real MVPs.
