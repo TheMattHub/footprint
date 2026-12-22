@@ -486,6 +486,28 @@ def paper(w, h, u):
     return b"".join(rows)
 
 
+# ---------------------------------------------------------------- which window (Windows)
+def pick_window(windows, processes, pid, folder=None, in_claude_app=False):
+    """The window that process `pid` works in, or None. windows: (handle, pid, title), front to back;
+    processes: {pid: (parent pid, exe name)}. The nearest parent process with a window wins, and `folder`
+    (the project's name) in the title picks between the windows of one process.
+
+    Git Bash can cut that chain: a bash started from another bash hangs off a process that has already
+    ended. The Claude app says in the environment that it is the host, so its window is then found by
+    name. The Claude Code command is also called claude.exe, but it owns no window."""
+    chain = []
+    while pid in processes and pid not in chain:
+        chain.append(pid)
+        pid = processes[pid][0]
+    if in_claude_app:
+        windows = [w for w in windows if processes.get(w[1], (0, ""))[1].lower() == "claude.exe"]
+    else:
+        windows = [w for w in windows if w[1] in chain]
+    best = min(windows, default=None, key=lambda w: (chain.index(w[1]) if w[1] in chain else len(chain),
+                                                     not (folder and folder in w[2])))
+    return best and best[0]
+
+
 # ---------------------------------------------------------------- playing it
 def play(text, tier, mode, scene, hwnd, wait=WAIT_S, current=lambda: True, glass=False):
     """Play over window hwnd; raises if it cannot, and the caller falls back. `current` turns false

@@ -77,7 +77,7 @@ Standard library only; Python 3.8+. The hook prints at most one `systemMessage` 
 
 - **Why.** The first pop-ups were flat boxes on top of the screen. `stage` makes the IDE window the set: full width, see-through water and smoke, trees at different depths, the auditor climbing up from the status bar.
 - **How.** `stage.ops()` is a pure function of time that lists sprites to draw; `gdi.py` draws them through `ctypes` (AlphaBlend and UpdateLayeredWindow, the per-pixel transparency Tk lacks). Still standard library only. The window is click-through and sits just above the IDE in the window order, not on top of everything.
-- **Which window.** The hook walks up its parent processes to the one that owns a window; the project name in the title picks between several.
+- **Which window.** The hook walks up its parent processes to the one that owns a window; the project name in the title picks between several. In the Claude app (`CLAUDE_CODE_ENTRYPOINT=claude-desktop`) it looks for the app's window by name, because Git Bash can cut the chain of parents.
 - **Cost.** 30 frames a second; 1 to 4 s of CPU per play, water being the dearest.
 - **Commands.** `/footprint` used to cost a model turn that re-read the whole conversation to repeat a receipt. A `UserPromptExpansion` hook now answers and blocks the expansion; if it fails, the command expands as before. `disable-model-invocation` keeps the description out of every session (82 tokens, measured), so Claude cannot run the command on its own.
 - **One scene, once.** `last-milestone.json` says whether a pop-up is playing; the extension then leaves its panel alone.
