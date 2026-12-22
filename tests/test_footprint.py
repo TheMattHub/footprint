@@ -313,6 +313,7 @@ class TestPrices(Env):
         self.addCleanup(db.close)
         with db:
             ledger.scan(db, self.projects)
+        ledger.scan(db, self.projects, ingest=ledger.ingest_billing)
         return prices.bill(ledger.billed(db, "0000-01-01", prices.thresholds(self.P)), self.P)
 
     @staticmethod
@@ -359,7 +360,7 @@ class TestPrices(Env):
                 "gpt-5.4-mini": "gpt-5.4-mini"}
         for name, key in same.items():
             self.assertIs(prices.price_of(name, day, self.P), self.P["models"][key], name)
-        for name in ("claude-opus-4-9", "claude-opus-6", "gpt-5.5-pro", "gpt-6-sol", "gpt-oss-120b", "llama3.1:8b", "", None):
+        for name in ("claude-opus-4-9", "claude-opus-6", "gpt-5.5-max", "gpt-6-terra", "gpt-oss-120b", "llama3.1:8b", "", None):
             self.assertIsNone(prices.price_of(name, day, self.P), name)
 
     def test_announced_price_change(self):
@@ -369,24 +370,45 @@ class TestPrices(Env):
     def test_price_list_is_complete(self):
         for model, entry in self.P["models"].items():
             for p in entry if isinstance(entry, list) else [entry]:
-                self.assertTrue({"input", "output", "cache_read"} <= set(p), model)
-                self.assertLess(p["cache_read"], p["input"], model)
+                self.assertTrue({"input", "output"} <= set(p), model)
+                self.assertLess(p.get("cache_read", 0), p["input"], model)
                 self.assertLess(p["input"], p["output"], model)
 
-    def test_logs_read_by_an_older_version_get_their_hour_split(self):
-        self.bill(self.line("a", model="claude-opus-5-6", inp=0, out=0, cw=1_000_000, cr=0, hour=1_000_000))
+    def test_logs_an_older_version_counted(self):
+        """The hour split arrives, and no token count moves: before 0.5.0 Codex cache writes were in input."""
+        with open(self.transcript, "w") as f:
+            f.write(self.line("a", model="claude-opus-5-6", inp=0, out=0, cw=1_000_000, cr=0, hour=1_000_000))
+        rollout = os.path.join(self.tmp.name, "codex", "sessions", "rollout-a.jsonl")
+        os.makedirs(os.path.dirname(rollout))
+        lines = [json.loads(x) for x in codex_lines("s", [(100_000, 0, 10)], model="gpt-5.6-sol")]
+        for x in lines[2:]:
+            x["payload"]["info"]["last_token_usage"]["cache_write_input_tokens"] = 90_000
+        with open(rollout, "w") as f:
+            f.writelines(json.dumps(x) + "\n" for x in lines)
         db = ledger.connect()
         self.addCleanup(db.close)
         with db:
-            db.execute("DROP TABLE billing")  # as 0.8 left it
-        db = ledger.connect()
-        self.addCleanup(db.close)
+            cli.refresh(db)
+            db.execute("UPDATE msgs SET input=100000, cache_write=0 WHERE model='gpt-5.6-sol'")  # as 0.4.1 wrote it
+            db.execute("DROP TABLE billing")
+            db.execute("DROP TABLE billing_files")
+        text = cli.captured({}, ["today"])
+        self.assertRegex(text, r"claude-opus-5-6 +\$8\.00")
+        self.assertRegex(text, r"input +100,000\n")
+        self.assertRegex(text, r"cache write +1,000,000\n")
+        with open(self.transcript, "a") as f:
+            f.write(self.line("b", model="claude-opus-5-6", inp=0, out=0, cw=1_000_000, cr=0, hour=1_000_000))
         with db:
-            ledger.reread_for_billing(db)
-            ledger.scan(db, self.projects)
-            self.assertAlmostEqual(prices.bill(ledger.billed(db, "0000-01-01", []), self.P)["total"], 8)
-            ledger.reread_for_billing(db)  # once only
-            self.assertEqual(ledger.scan(db, self.projects), 0)
+            cli.refresh(db)  # a hook, of any version, reads the new line first
+        self.assertRegex(cli.captured({}, ["today"]), r"claude-opus-5-6 +\$16\.00")
+
+    def test_nothing_priced(self):
+        with open(self.transcript, "w") as f:
+            f.write(assistant_line("a", model="mystery"))
+        self.assertRegex(cli.captured({}, ["today"]), r"API price +no price")
+        cli.captured({}, ["report"])
+        with open(os.path.join(ledger.home(), "report.html"), encoding="utf-8") as f:
+            self.assertIn("<b>no price</b>", f.read())
 
     def test_receipt_and_report_show_total_and_models(self):
         with open(self.transcript, "w") as f:
@@ -407,7 +429,7 @@ class TestPrices(Env):
         bill = {"total": 0.001, "models": [("m" * 60, 0.001)]}
         self.assertEqual([len(r) for r in report.price_rows(bill, 46)], [46, 46])
         self.assertTrue(report.price_rows(bill, 46)[0].endswith(" <$0.01"))
-        self.assertTrue(report.price_rows({"total": 0, "models": [("x", None)]}, 46)[0].endswith("no price"))
+        self.assertTrue(report.price_rows({"total": None, "models": [("x", None)]}, 46)[0].endswith("no price"))
 
 
 class TestPacks(unittest.TestCase):

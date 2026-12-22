@@ -45,7 +45,7 @@ def dollars(tokens, price, over=0, fast=False):
     over: the highest threshold the requests' prompts went past."""
     write = price.get("cache_write", price["input"])
     hour = min(tokens.get("cache_write_1h", 0), tokens["cache_write"])
-    inp = (tokens["input"] * price["input"] + tokens["cache_read"] * price["cache_read"]
+    inp = (tokens["input"] * price["input"] + tokens["cache_read"] * price.get("cache_read", price["input"])
            + (tokens["cache_write"] - hour) * write + hour * price.get("cache_write_1h", write))
     out = tokens["output"] * price["output"]
     long = price.get("long")
@@ -55,7 +55,7 @@ def dollars(tokens, price, over=0, fast=False):
 
 
 def bill(usage, prices):
-    """ledger.billed() rows -> {"total": $, "models": [(model, $ or None)], dearest first, "revision"}.
+    """ledger.billed() rows -> {"total": $ or None, "models": [(model, $ or None)], dearest first, "revision"}.
     A model priced on some days only (an unlisted day) counts as unpriced: half a price would mislead."""
     per = {}
     for model, day, over, fast, tokens in usage:
@@ -66,7 +66,8 @@ def bill(usage, prices):
         before = per.get(model, 0.0)
         per[model] = None if cost is None or before is None else before + cost
     models = sorted(per.items(), key=lambda x: (x[1] is None, -(x[1] or 0), x[0]))
-    return {"total": sum(c for _, c in models if c is not None), "models": models, "revision": prices["revision"]}
+    known = [c for _, c in models if c is not None]
+    return {"total": sum(known) if known or not models else None, "models": models, "revision": prices["revision"]}
 
 
 def fmt(cost):

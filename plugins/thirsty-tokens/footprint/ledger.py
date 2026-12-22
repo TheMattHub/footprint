@@ -31,6 +31,7 @@ def connect():
             input INT, output INT, cache_write INT, cache_read INT);
         CREATE INDEX IF NOT EXISTS msgs_day ON msgs(day);
         CREATE TABLE IF NOT EXISTS billing (id TEXT PRIMARY KEY, cache_write_1h INT, fast INT);
+        CREATE TABLE IF NOT EXISTS billing_files (path TEXT PRIMARY KEY, offset INT);
         CREATE TABLE IF NOT EXISTS files (path TEXT PRIMARY KEY, offset INT, mtime REAL);
         CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT);
         """
@@ -195,12 +196,13 @@ ON CONFLICT(id) DO UPDATE SET cache_write_1h=MAX(cache_write_1h, excluded.cache_
 """
 
 
-def reread_for_billing(db):
-    """Once, before the first receipt with prices: logs read by older versions left no billing rows, so
-    have them read again. The upserts make that safe. Not in the hook, which must stay quick."""
-    if not kv_get(db, "billing_reread"):
-        db.execute("UPDATE files SET offset=0")
-        kv_set(db, "billing_reread", True)
+def _new_lines(path, offset):
+    """(complete lines after offset, the offset after them). A half-written last line waits for next time."""
+    with open(path, "rb") as f:
+        f.seek(offset)
+        chunk = f.read()
+    end = chunk.rfind(b"\n") + 1
+    return chunk[:end].splitlines(), offset + end
 
 
 def ingest_file(db, path):
@@ -220,11 +222,8 @@ def ingest_file(db, path):
     state = (kv_get(db, key, {}) if offset else {}) or {}
     state.setdefault("file", os.path.splitext(os.path.basename(path))[0])
     n = 0
-    with open(path, "rb") as f:
-        f.seek(offset)
-        chunk = f.read()
-    end = chunk.rfind(b"\n") + 1  # leave a half-written last line for next time
-    for raw in chunk[:end].splitlines():
+    lines, offset = _new_lines(path, offset)
+    for raw in lines:
         try:
             obj = json.loads(raw.decode("utf-8", "replace"))
             rec = parse(obj, state) if isinstance(obj, dict) else None
@@ -232,20 +231,40 @@ def ingest_file(db, path):
             rec = None
         if rec:
             db.execute(UPSERT, rec)
+            n += 1
+    if len(state) > 1:  # only Codex files carry state beyond their name
+        kv_set(db, key, state)
+    db.execute("INSERT OR REPLACE INTO files VALUES (?,?,?)", (pk, offset, st.st_mtime))
+    return n
+
+
+def ingest_billing(db, path):
+    """Like ingest_file, but only what the prices need, from Claude Code logs, with read offsets of its own.
+    So it catches up on logs that an older version, or a session still running one, has already counted,
+    and it can never change a token count."""
+    size, pk = os.path.getsize(path), path_key(path)
+    row = db.execute("SELECT offset FROM billing_files WHERE path=?", (pk,)).fetchone()
+    offset = row[0] if row and row[0] <= size else 0
+    if row and offset == size:
+        return 0
+    lines, offset = _new_lines(path, offset)
+    n = 0
+    with db:  # file by file: the first run reads a month of logs, and a hook may be waiting to write
+        for raw in lines:
             try:
-                extra = _billing(obj) if obj.get("type") == "assistant" else None
+                obj = json.loads(raw.decode("utf-8", "replace"))
+                rec = _claude(obj, None)
+                extra = rec and _billing(obj)
             except (ValueError, TypeError, AttributeError, KeyError):
                 extra = None  # the tokens still count, at the usual price
             if extra:
                 db.execute(UPSERT_BILLING, (rec[0],) + extra)
-            n += 1
-    if len(state) > 1:  # only Codex files carry state beyond their name
-        kv_set(db, key, state)
-    db.execute("INSERT OR REPLACE INTO files VALUES (?,?,?)", (pk, offset + end, st.st_mtime))
+                n += 1
+        db.execute("INSERT OR REPLACE INTO billing_files VALUES (?,?)", (pk, offset))
     return n
 
 
-def scan(db, root, max_age_days=None):
+def scan(db, root, max_age_days=None, ingest=ingest_file):
     """Ingest every .jsonl under root (recursively), optionally only recently modified ones."""
     cutoff = time.time() - max_age_days * 86400 if max_age_days else 0
     n = 0
@@ -255,7 +274,7 @@ def scan(db, root, max_age_days=None):
                 p = os.path.join(d, name)
                 try:
                     if os.path.getmtime(p) >= cutoff:
-                        n += ingest_file(db, p)
+                        n += ingest(db, p)
                 except OSError:
                     pass
     return n

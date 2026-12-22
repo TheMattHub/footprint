@@ -278,6 +278,8 @@ def cmd_prompt(args):
 
 def usage_since(db, since, factors):
     """(summary, bill) of the days from `since` on."""
+    # Outside the hook, which must stay quick; and with the period's own reach, as refresh() has.
+    ledger.scan(db, ledger.roots()["claude"], (date.today() - date.fromisoformat(since)).days + 1, ledger.ingest_billing)
     listed = prices.load_prices()
     return (report.summarize(ledger.totals(db, since), factors),
             prices.bill(ledger.billed(db, since, prices.thresholds(listed)), listed))
@@ -289,7 +291,6 @@ def cmd_receipt(args):
     factors = core.load_factors()
     db = ledger.connect()
     with db:
-        ledger.reread_for_billing(db)
         refresh(db, days=max(7, days))
     since = (date.today() - timedelta(days=days - 1)).isoformat()
     s, bill = usage_since(db, since, factors)
@@ -316,7 +317,6 @@ def cmd_report(args):
     factors = core.load_factors()
     db = ledger.connect()
     with db:
-        ledger.reread_for_billing(db)
         refresh(db, days=30)
     days = ledger.daily(db, 30)
     pts = []

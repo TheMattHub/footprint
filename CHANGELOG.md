@@ -8,8 +8,8 @@ The plugin and the VS Code extension have their own version numbers. The extensi
 - The receipt and the 30-day report show what the tokens would cost at the official API list prices, in
   dollars: in total and for each model. It is a comparison, not a bill, if you have a subscription. The prices
   ship with the plugin, so nothing is looked up online, and a model without an official price says "no price".
-- The first receipt after the update reads your recent logs again, once, because older versions did not keep
-  what the prices need (one-hour cache writes and fast mode).
+- The first receipt after the update takes a little longer: it reads your recent Claude Code logs again for what
+  older versions did not keep (one-hour cache writes and fast mode). Token counts do not change.
 
 ## Plugin 0.8.0 (unreleased)
 

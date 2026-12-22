@@ -33,8 +33,7 @@ def price_rows(bill, width):
         cost = prices.fmt(cost)
         room = width - len(cost) - 1
         return (name if len(name) <= room else name[:room - 1] + "…").ljust(room) + " " + cost
-    known = any(c is not None for _, c in bill["models"])
-    return [row("API price", bill["total"] if known or not bill["models"] else None),
+    return [row("API price", bill["total"]),
             *(row("  " + m, c) for m, c in bill["models"])]
 
 
@@ -60,7 +59,7 @@ def receipt(title, s, factors, width=46, bill=None):
     if bill:
         rows.append(f"  API list prices of {bill['revision']} · not your bill if you have a subscription")
         if any(c is None for _, c in bill["models"]):
-            rows.append("  'no price': we have no official price, so it is not in the total")
+            rows.append("  'no price': not in our price list, so not in the total")
     rows += [f"  factors {factors['revision']} · water scope: {factors['water_scope']}",
              "  estimates, not measurements · central (low–high)", "THANK YOU, COME AGAIN".center(width)]
     return "\n".join(rows)
