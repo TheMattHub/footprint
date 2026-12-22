@@ -1,7 +1,7 @@
 {
   "name": "thirsty-tokens",
   "displayName": "Thirsty Tokens",
-  "description": "Water and CO2 of your AI coding tokens in the status bar, with the auditor's pixel-art scenes at each milestone. Shows what the Footprint plugin records; spends no tokens.",
+  "description": "Water and CO2 of your AI coding tokens in the status bar, with the auditor's pixel-art scenes at each milestone. Shows what the Thirsty Tokens plugin records; spends no tokens.",
   "version": "0.1.3",
   "publisher": "thematthub",
   "license": "MIT",
@@ -31,7 +31,7 @@
           "type": "string",
           "default": "",
           "scope": "machine",
-          "description": "Folder the Footprint plugin writes to. Empty: $FOOTPRINT_HOME, else ~/.footprint."
+          "description": "Folder the Thirsty Tokens plugin writes to. Empty: $FOOTPRINT_HOME, else ~/.footprint."
         },
         "footprint.statusBar": {
           "type": "boolean",

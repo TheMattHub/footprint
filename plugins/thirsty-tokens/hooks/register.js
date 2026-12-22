@@ -1,4 +1,4 @@
-// Footprint in the Claude app: today's numbers above the prompt, and the milestone scene.
+// Thirsty Tokens in the Claude app: today's numbers above the prompt, and the milestone scene.
 // It only reads what the Stop hook writes to ~/.footprint, so it adds no tokens and no network calls.
 // The Claude desktop app alone: the terminal has the status line, VS Code has the extension.
 
@@ -35,7 +35,7 @@ async function refresh($, afterTurn) {
   const d = new Date(await $.clock.now())
   const day = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
   const text = await readText($, `${home}/statusline-${day}.txt`)
-  const now = text && text.startsWith('Today:') ? text : '' // the other text says that Footprint is muted
+  const now = text && text.startsWith('Today:') ? text : '' // the other text says that Thirsty Tokens is muted
   // An empty file is one the hook is writing right now: keep the line until the next look.
   if (text !== '' && now !== line) {
     line = now

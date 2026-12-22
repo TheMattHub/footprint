@@ -1,3 +1,0 @@
-description = "Footprint: receipt (today|week|month), report --open, gentle|evil, mute|unmute, fancy on|off, tips on|off, roast on|off"
-# The extension's BeforeAgent hook sees this text first and answers it, so the model is never called.
-prompt = "/footprint {{args}}"

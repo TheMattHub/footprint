@@ -1,4 +1,4 @@
-"""Installs Footprint in the real Codex CLI and Gemini CLI and talks to them, with a fake model server
+"""Installs Thirsty Tokens in the real Codex CLI and Gemini CLI and talks to them, with a fake model server
 on localhost: no account, no network, no real tokens. Not part of the unit tests, because it needs both
 tools: `npm install -g @openai/codex @google/gemini-cli`, then `python3 tests/real_clis.py`.
 """
@@ -64,7 +64,7 @@ def main():
     threading.Thread(target=server.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{server.server_address[1]}"
     # In the home folder, because Codex refuses to work from the system's temporary one; with a space, like many Windows homes.
-    base = tempfile.mkdtemp(prefix="footprint test ", dir=os.path.expanduser("~"))
+    base = tempfile.mkdtemp(prefix="thirsty tokens test ", dir=os.path.expanduser("~"))
     try:
         check(url, base)
     finally:
@@ -109,12 +109,12 @@ def check(url, base):
         f.write('model = "gpt-6.2-sol"\nmodel_provider = "fake"\n[model_providers.fake]\nname = "fake"\n'
                 f'base_url = "{url}/v1"\nwire_api = "responses"\nenv_key = "FAKE_KEY"\n')
     run("codex", "plugin", "marketplace", "add", REPO)
-    run("codex", "plugin", "add", "footprint@footprint")
+    run("codex", "plugin", "add", "thirsty-tokens@thirsty-tokens")
     talk = ("exec", "--skip-git-repo-check", "--dangerously-bypass-hook-trust")
     run("codex", *talk, "hello")
     expect("Codex: the hook ran and counted the reply", os.path.exists(fp) and ledger("codex") == [(350000, 300000, 50000, 100000)])
     calls = len(asked)
-    out = run("codex", *talk, "footprint week")  # `exec` hides the receipt itself; the interactive tool shows it
+    out = run("codex", *talk, "thirsty week")  # `exec` hides the receipt itself; the interactive tool shows it
     expect("Codex: a typed command costs no model call", len(asked) == calls and "UserPromptSubmit Blocked" in out)
 
     with open(os.path.join(gemini_dir, "settings.json"), "w", encoding="utf-8") as f:
@@ -124,7 +124,7 @@ def check(url, base):
     run("gemini", *talk, "hello")
     expect("Gemini: the hook ran and counted the reply", ledger("gemini") == [(400000, 301000, 0, 100000)])
     calls = len(asked)
-    out = run("gemini", *talk, "/footprint week")
+    out = run("gemini", *talk, "/thirsty week")
     expect("Gemini: a typed command costs no model call", len(asked) == calls)
     expect("Gemini: the receipt is shown", "last 7 days" in out)
 

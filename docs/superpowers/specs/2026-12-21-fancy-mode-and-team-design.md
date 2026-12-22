@@ -97,3 +97,11 @@ Standard library only; Python 3.8+. The hook prints at most one `systemMessage` 
 - **When it looks.** At the end of each turn and once a minute. It does not hook `classic.Stop`, because Claude Code's built-in guard skips that hook for user-installed mods on Team and Enterprise.
 - **Scenes.** The app draws a PNG as a still, so `tools/scenes.py` also writes SVGs whose layers switch on over time. They play only in the `editor` style; other styles have their own pop-up.
 - **Not checked.** The line has been seen in the real app on Windows; the scene has not, and nothing has been tried in the Mac app.
+
+## 8. By the clock: the Windows companion (built 2026-12-22)
+
+- **Why.** The second half of the choice in section 7: numbers and scenes that need no IDE, no chat and no particular app.
+- **How.** `watch.py` counts from the same logs as the hook, every 15 seconds; `tray.py` is the icon and its menu, in ctypes. One per data folder, held by a named mutex, which Windows releases if the process dies.
+- **No double scenes.** The companion keeps its own milestone count, so the hook still writes its message in the chat. While the mutex exists, the hook leaves the milestone scene to the companion; advice stays with the hook, which alone sees the chat.
+- **Left out on purpose.** Starting with Windows, an installer, macOS. Decide after living with it.
+- **Not checked.** The tests open the real icon on GitHub's Windows runner; nobody has looked at it yet.

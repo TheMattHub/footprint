@@ -77,7 +77,7 @@ def fetch_usage(key, start, end):
               ("time_bucket_width", "1d"), ("group_by[]", "actor"), ("group_by[]", "product"),
               ("group_by[]", "model"), ("actor_types[]", "user_actor"), ("limit", "1000")]
     headers = {"x-api-key": key, "anthropic-version": "2026-10-21",
-               "anthropic-beta": "analytics-usage-cost-2026-08-24", "user-agent": "footprint"}
+               "anthropic-beta": "analytics-usage-cost-2026-08-24", "user-agent": "thirsty-tokens"}
     page = None
     while True:
         query = urllib.parse.urlencode(params + ([("page", page)] if page else []))
@@ -173,8 +173,8 @@ def split(groups, users, dim, k):
     return agg
 
 
-USAGE = """usage: footprint team <spend.csv> [--roast] [--period LABEL] [--out DIR] [--k 5]
-       footprint team --api [--days 30] [--roast] [--out DIR] [--k 5]
+USAGE = """usage: thirsty team <spend.csv> [--roast] [--period LABEL] [--out DIR] [--k 5]
+       thirsty team --api [--days 30] [--roast] [--out DIR] [--k 5]
          (--api reads the Enterprise Analytics API; key in the FOOTPRINT_ANALYTICS_KEY env var)"""
 
 

@@ -1,4 +1,4 @@
-"""Footprint command line. Every entry point the plugin uses goes through here.
+"""Thirsty Tokens command line. Every entry point the plugin uses goes through here.
 
 The hook must never break the user's session (Claude Code, Codex or Gemini CLI): any error is logged to ~/.footprint/error.log
 and the hook exits 0 with no output.
@@ -66,7 +66,7 @@ def face(mode, n):
 
 def status_text(db, factors, cfg, s):
     if muted(cfg):
-        return "🌍 footprint: muted"
+        return "🌍 thirsty tokens: muted"
     v = s["values"]
     days = ledger.daily(db, 7)
     week = []
@@ -126,11 +126,11 @@ def refresh(db, transcript_path=None, days=7):
 
 
 # Shown once, on the hook's first run: the extras are all off, and live roasts must be found to be chosen.
-INTRO = ("Footprint is on: it counts your tokens on this machine and costs zero model tokens. Extras, all off: "
+INTRO = ("Thirsty Tokens is on: it counts your tokens on this machine and costs zero model tokens. Extras, all off: "
          "{cmd} roast on (Claude writes fresh roasts, about 1,300 tokens each), "
          "fancy on (pixel-art scenes, free), evil (a meaner auditor).")
-# How the user calls Footprint in each tool. Each tool's hook names itself; Claude Code's does not.
-TYPED = {"claude": "/footprint:footprint", "codex": "footprint", "gemini": "/footprint"}
+# How the user calls Thirsty Tokens in each tool. Each tool's hook names itself; Claude Code's does not.
+TYPED = {"claude": "/thirsty-tokens:thirsty", "codex": "thirsty", "gemini": "/thirsty"}
 
 
 def cmd_hook(args):
@@ -212,33 +212,33 @@ def captured(data, argv):
 
 
 def cmd_answer(_args):
-    """Answer a typed /footprint command from the UserPromptExpansion hook. Blocking the expansion
+    """Answer a typed /thirsty command from the UserPromptExpansion hook. Blocking the expansion
     shows our output to the user and never calls the model, which would otherwise re-read the whole
     conversation just to repeat it. On any error we print nothing and the command expands as usual."""
     data = json.loads(sys.stdin.read())
-    if data.get("command_name") != "footprint:footprint":
+    if data.get("command_name") != "thirsty-tokens:thirsty":
         return
     print(json.dumps({"decision": "block", "reason": captured(data, split_args(data.get("command_args") or "")),
                       "hookSpecificOutput": {"hookEventName": "UserPromptExpansion", "suppressOriginalPrompt": True}}))
 
 
-# A prompt that is a Footprint command and nothing else: "footprint report the bug" is for the model.
+# A prompt that is a Thirsty Tokens command and nothing else: "thirsty report the bug" is for the model.
 TYPED_COMMAND = re.compile(
-    r"footprint(\s+(today|week|month|help|report(\s+--open)?|(mode\s+)?(gentle|evil)|mute(\s+--(week|forever))?|unmute"
+    r"thirsty(\s+(today|week|month|help|report(\s+--open)?|(mode\s+)?(gentle|evil)|mute(\s+--(week|forever))?|unmute"
     r"|fancy(\s+(on|off|editor|stage|glass|float|scene))?"
     r"|popup(\s+(tree|lake|glacier|squirrel|bear|papers))?(\s+--(stage|glass|float|scene))?"
     r"|(tips|roast)(\s+(on|off))?|statusline|team\s+(--api|\S+\.csv|\"[^\"]+\.csv\")(\s+--.*)?))?", re.I)
 
 
 def cmd_prompt(args):
-    """Answer a Footprint command typed in Codex ("footprint week") or Gemini CLI ("/footprint week")
+    """Answer a Thirsty Tokens command typed in Codex ("thirsty week") or Gemini CLI ("/thirsty week")
     from the hook that sees each prompt first. Blocking the prompt shows our output to the user and never
     calls the model. For any other prompt, and on any error, we print nothing and the prompt goes through."""
     data = json.loads(sys.stdin.read())
     text = (data.get("prompt") or "").strip()
     tool = (args or ["codex"])[0]
-    # In Gemini CLI a leading slash is our own /footprint command, so whatever follows is meant for us.
-    if not ((tool == "gemini" and re.match(r"/footprint(\s|$)", text)) or TYPED_COMMAND.fullmatch(text)):
+    # In Gemini CLI a leading slash is our own /thirsty command, so whatever follows is meant for us.
+    if not ((tool == "gemini" and re.match(r"/thirsty(\s|$)", text)) or TYPED_COMMAND.fullmatch(text)):
         return
     try:
         argv = split_args(text)[1:]
@@ -247,7 +247,7 @@ def cmd_prompt(args):
     argv = [a.lower() for a in argv[:1]] + (argv[1:] if argv[:1] and argv[0].lower() == "team" else [a.lower() for a in argv[1:]])
     if argv[:1] in (["statusline"], ["setup-statusline"]):
         name = {"codex": "Codex", "gemini": "Gemini CLI"}.get(tool, "This tool")
-        reason = f"{name} has no status line a plugin can write to. Type {TYPED.get(tool, 'footprint')} for today's receipt."
+        reason = f"{name} has no status line a plugin can write to. Type {TYPED.get(tool, 'thirsty')} for today's receipt."
     else:
         try:
             reason = captured(data, argv)
@@ -398,7 +398,7 @@ def cmd_setup_statusline(_args):
     except ValueError:
         sys.exit(f"{path} is not valid JSON; not touching it.")
     if settings.get("statusLine"):
-        print("You already have a status line, so I left it alone. To add Footprint, append this to its command:")
+        print("You already have a status line, so I left it alone. To add Thirsty Tokens, append this to its command:")
         print(f"  ; {STATUS_CMD}")
         return
     settings["statusLine"] = {"type": "command", "command": STATUS_CMD}
@@ -422,7 +422,7 @@ COMMANDS = {
 ALIASES = {"evil": ["mode", "evil"], "gentle": ["mode", "gentle"], "statusline": ["setup-statusline"],
            "today": ["receipt", "today"], "week": ["receipt", "week"], "month": ["receipt", "month"]}
 
-HELP = """footprint: the environmental receipt for your tokens
+HELP = """Thirsty Tokens: the environmental receipt for your tokens
   receipt [today|week|month]   print a receipt (also: today, week, month)
   report [--open]              write ~/.footprint/report.html
   mode gentle|evil             choose the tone (also: gentle, evil)

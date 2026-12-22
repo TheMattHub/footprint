@@ -1,5 +1,5 @@
 {
-  "description": "Footprint in Codex: count tokens after each response, and answer a typed `footprint` command before the model is called.",
+  "description": "Thirsty Tokens in Codex: count tokens after each response, and answer a typed `thirsty` command before the model is called.",
   "hooks": {
     "Stop": [
       {

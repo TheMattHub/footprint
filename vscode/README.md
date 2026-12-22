@@ -3,7 +3,7 @@
 The water and CO2 of your AI coding tokens, in the status bar, and the auditor's pixel-art scenes in a
 panel when you pass a milestone.
 
-This extension is a display. The [Footprint plugin](https://github.com/TheMattHub/footprint) does the
+This extension is a display. The [Thirsty Tokens plugin](https://github.com/TheMattHub/footprint) does the
 counting: it reads the logs of Claude Code, Codex CLI and Gemini CLI on your machine and writes two
 small files to `~/.footprint`. The extension reads those files. It spends no tokens, runs no model and
 makes no network calls.
@@ -22,13 +22,13 @@ makes no network calls.
 
 ## Setup
 
-1. Install the Footprint plugin and let it run once (see the
+1. Install the Thirsty Tokens plugin and let it run once (see the
    [main README](https://github.com/TheMattHub/footprint#install-personal)).
 2. Install this extension.
 
 The extension needs the plugin; the plugin works without it. If the plugin's own pop-ups are on
-(`/footprint fancy on`), they play the scene and the panel stays where it is. To have the scene in the
-panel instead, run `/footprint fancy editor` or `fancy off`.
+(`/thirsty-tokens:thirsty fancy on`), they play the scene and the panel stays where it is. To have the scene in the
+panel instead, run `/thirsty-tokens:thirsty fancy editor` or `fancy off`.
 
 ## Settings
 
