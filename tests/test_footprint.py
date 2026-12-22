@@ -18,7 +18,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PLUGIN = os.path.join(ROOT, "plugins", "thirsty-tokens")
 sys.path.insert(0, PLUGIN)
 
-from footprint import cli, core, ledger, messages, prices, report  # noqa: E402
+from footprint import advice, cli, core, ledger, messages, prices, report  # noqa: E402
 
 
 def assistant_line(mid, out=500, inp=10, cw=1000, cr=20000, model="claude-opus-4-5-20251101", ts=None):
@@ -60,6 +60,7 @@ class Env(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)  # cleanups run LIFO, after any the test registers
         # Every tool folder points into the temp dir, so no test ever reads the real ~/.claude etc.
         env = mock.patch.dict(os.environ, {
+            "CLAUDE_CODE_PROJECTS_SESSION": "",  # set when the tests run in a Claude Code project's thread
             "FOOTPRINT_HOME": os.path.join(self.tmp.name, "fp"),
             "CLAUDE_CONFIG_DIR": os.path.join(self.tmp.name, "claude"),
             "CODEX_HOME": os.path.join(self.tmp.name, "codex"),
@@ -1095,6 +1096,26 @@ class TestAdvice(Env):
         self.assertEqual(self.hook(100_000, 200_000), "")
         cli._set_config(tips=False)
         self.assertEqual(self.hook(50_000, 400_000), "")
+
+    def test_no_remark_in_a_project_chat(self):
+        self.hook(50_000)
+        with open(self.transcript, "w") as f:
+            for i, c in enumerate((50_000, 160_000)):
+                f.write(json.dumps(dict(json.loads(assistant_line(f"a{i}", out=1, inp=0, cw=0, cr=c)),
+                                        projectsSession=True)) + "\n")
+        self.assertTrue(advice.in_project(self.transcript))
+        stdin = mock.patch("sys.stdin", io.StringIO(json.dumps({"transcript_path": self.transcript})))
+        with stdin, mock.patch("sys.stdout", io.StringIO()) as out:
+            cli.main(["hook"])
+        self.assertEqual(out.getvalue(), "")
+        self.assertFalse(os.path.exists(os.path.join(os.environ["FOOTPRINT_HOME"], "last-milestone.json")))  # no scene
+        with mock.patch.dict(os.environ, CLAUDE_CODE_PROJECTS_SESSION="1"):
+            self.assertEqual(self.hook(50_000, 160_000), "")
+        # Only the log's own marker counts, not a chat that talks about it.
+        self.assertIn("/clear", self.hook(50_000, 160_000))
+        with open(self.transcript, "a") as f:
+            f.write(json.dumps({"type": "user", "message": {"content": '"projectsSession": true'}}) + "\n")
+        self.assertFalse(advice.in_project(self.transcript))
 
     def test_every_line_says_what_to_do(self):
         from footprint import messages
