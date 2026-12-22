@@ -683,6 +683,21 @@ class TestFancy(Env):
             self.assertEqual(last["style"], fancy or None)
             self.assertIn(last["text"], json.loads(out.getvalue())["systemMessage"])
 
+    @unittest.skipUnless(sys.platform.startswith("win"), "Windows screens")
+    def test_companion_scene_goes_to_the_screen_in_use(self):
+        from footprint import popup
+        left, top, right, bottom = popup.active_screen()
+        self.assertGreater(right - left, 400)
+        self.assertGreater(bottom - top, 300)
+
+    def test_companion_asks_for_the_screen_in_use(self):
+        from footprint import popup
+        with mock.patch.object(popup.subprocess, "Popen") as started, mock.patch.object(popup, "can_show", return_value=True):
+            self.assertTrue(popup.launch("A line.", 1, "gentle", "bear", "float", on_screen=True))
+        self.assertEqual(json.loads(started.call_args[0][0][-1])["anchor"], "screen")
+        with mock.patch.object(popup, "active_screen", return_value=[1920, 0, 3840, 1040]):
+            self.assertEqual(popup.placement("screen", 364, 254, 1920, 1080), (3840, 3452, 762))
+
     def test_popup_follows_the_ide_window(self):
         from footprint import popup
         # IDE on a second screen to the left of the main one: bottom-right corner of the IDE.
@@ -822,19 +837,25 @@ class TestWatch(Env):
         with mock.patch.object(cli, "write_status", side_effect=cli.write_status) as wrote:
             return w.look(), wrote.call_count
 
-    def test_plays_only_what_happens_while_it_watches(self):
+    def test_plays_each_milestone_once_even_across_a_restart(self):
         from footprint import watch
-        self.write("a", 3)
         w = watch.Watch()
-        self.assertEqual(self.look(w), (None, 1))  # passed before it started
+        self.assertEqual(self.look(w), (None, 1))  # nothing used yet today
         self.assertEqual(self.look(w), (None, 0))  # nothing new, nothing written
-        self.write("b", 40)
+        self.write("a", 3)
         line, wrote = self.look(w)
         self.assertTrue(line)
         self.assertEqual(wrote, 1)
-        self.assertEqual(self.look(w), (None, 0))
-        w.day, w.n = "2000-01-01", 99  # a new day counts from zero
+        self.assertIsNone(self.look(w)[0])
+        self.assertIsNone(self.look(watch.Watch())[0])  # restarted: not again
+        self.write("b", 40)  # passed while no companion ran
+        w = watch.Watch()
         self.assertTrue(self.look(w)[0])
+        self.assertIsNone(self.look(w)[0])
+        with ledger.connect() as db:
+            ledger.kv_set(db, "watch_milestone", {"day": "2000-01-01", "n": 99})
+        db.close()
+        self.assertTrue(self.look(w)[0])  # a new day counts from zero
 
     def test_quiet_when_muted_and_never_takes_the_hooks_milestone(self):
         from footprint import watch
@@ -848,6 +869,42 @@ class TestWatch(Env):
         db = ledger.connect()
         self.addCleanup(db.close)
         self.assertIsNone(ledger.kv_get(db, "milestone"))
+
+    def test_a_count_from_older_rules_does_not_silence_the_hook(self):
+        def hook():
+            stdin = mock.patch("sys.stdin", io.StringIO(json.dumps({"transcript_path": self.transcript})))
+            with stdin, mock.patch("sys.stdout", io.StringIO()) as out:
+                cli.main(["hook"])
+            return out.getvalue()
+
+        self.write("a", 3)
+        with ledger.connect() as db:
+            ledger.kv_set(db, "intro_shown", "2000-01-01")
+            ledger.kv_set(db, "milestone", {"day": cli.date.today().isoformat(), "n": 99})
+        db.close()
+        self.assertEqual(hook(), "")
+        self.write("b", 40)
+        self.assertIn("systemMessage", hook())
+
+    def test_companion_does_not_repeat_the_hooks_own_scene(self):
+        from footprint import popup, watch
+        self.write("a", 3)
+        with ledger.connect() as db:
+            ledger.kv_set(db, "config", dict(cli.DEFAULT_CONFIG, fancy="float"))
+        db.close()
+        stdin = mock.patch("sys.stdin", io.StringIO(json.dumps({"transcript_path": self.transcript})))
+        with stdin, mock.patch.object(watch, "running", return_value=False), \
+                mock.patch.object(popup, "launch", return_value=True) as launch, mock.patch("sys.stdout", io.StringIO()):
+            cli.main(["hook"])
+        launch.assert_called_once()
+        self.assertIsNone(watch.Watch().look())
+
+    def test_a_popup_that_fails_says_why_in_the_log(self):
+        from footprint import popup
+        with mock.patch.object(popup, "show", side_effect=OSError("no window")):
+            popup.main(["{}"])
+        with open(os.path.join(os.environ["FOOTPRINT_HOME"], "error.log"), encoding="utf-8") as f:
+            self.assertIn("no window", f.read())
 
     def test_hook_leaves_the_scene_to_a_running_companion(self):
         from footprint import popup, watch

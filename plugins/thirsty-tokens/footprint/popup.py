@@ -320,9 +320,35 @@ def active_window():
         return None
 
 
+def active_screen():
+    """(left, top, right, bottom), without the taskbar, of the screen the window in front is on. Read by the
+    pop-up itself, as another process may count pixels differently on a scaled screen. Windows only."""
+    if not sys.platform.startswith("win"):
+        return None
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        class Info(ctypes.Structure):
+            _fields_ = [("size", wintypes.DWORD), ("screen", wintypes.RECT), ("work", wintypes.RECT), ("flags", wintypes.DWORD)]
+
+        user32 = ctypes.WinDLL("user32")
+        user32.GetForegroundWindow.restype = wintypes.HWND
+        user32.MonitorFromWindow.restype, user32.MonitorFromWindow.argtypes = wintypes.HANDLE, (wintypes.HWND, wintypes.DWORD)
+        user32.GetMonitorInfoW.argtypes = (wintypes.HANDLE, ctypes.POINTER(Info))
+        info = Info(size=ctypes.sizeof(Info))
+        if not user32.GetMonitorInfoW(user32.MonitorFromWindow(user32.GetForegroundWindow(), 1), ctypes.byref(info)):
+            return None
+        return [info.work.left, info.work.top, info.work.right, info.work.bottom]
+    except Exception:
+        return None
+
+
 def placement(anchor, ww, wh, screen_w, screen_h):
     """(x_start, x_end, y): slide in from the anchor window's right edge to its bottom-right corner,
     or the main screen's when there is no usable anchor (unreadable, minimised or too small)."""
+    if anchor == "screen":
+        anchor = active_screen()
     if anchor:
         left, top, right, bottom = anchor
         if right - left >= ww + 48 and bottom - top >= wh + 48:
@@ -382,13 +408,13 @@ def claim():
 
 def launch(text, tier, mode, scene=None, style="scene", on_screen=False):
     """Start the pop-up as a detached process and return at once. Never raises. on_screen: in the corner
-    of the main screen, not of the window in front."""
+    of the screen in use, not of the window in front."""
     try:
         if not can_show() or presenting():
             return False
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         spec = {"text": text, "tier": tier, "mode": mode, "scene": scene, "style": style,
-                "anchor": None if on_screen else active_window(), "hwnd": ide_window() if style in ("stage", "glass") else None}
+                "anchor": "screen" if on_screen else active_window(), "hwnd": ide_window() if style in ("stage", "glass") else None}
         args = [sys.executable, root, "popup", json.dumps(spec)]
         kw = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL,
               "close_fds": True}
@@ -416,7 +442,7 @@ def show(text, tier=1, mode="gentle", scene=None, style="scene", anchor=None, hw
             from . import stage
             return stage.play(text, tier, mode, scene, hwnd, current=claim(), glass=style == "glass")
         except Exception:
-            pass  # the simpler style below still works
+            log_error()  # the simpler style below still works
     import tkinter as tk
     from tkinter import font as tkfont
 
@@ -498,13 +524,18 @@ def show(text, tier=1, mode="gentle", scene=None, style="scene", anchor=None, hw
     root.mainloop()
 
 
+def log_error():
+    from .cli import log_error  # cli loads this module, so not at the top
+    log_error()
+
+
 def main(args):
     """`popup '<json>'` from the hook, or `popup [scene]` to preview one by hand."""
     if args and args[0].startswith("{"):
         try:
             show(**json.loads(args[0]))
         except Exception:
-            pass  # a pop-up that cannot open just does not appear
+            log_error()  # a pop-up that cannot open just does not appear
         return
     scene = next((a for a in args if a in DRAW), None) or random.choice(SCENES)
     style = next((a[2:] for a in args if a in ("--stage", "--glass", "--float", "--scene")), None) or best_style()

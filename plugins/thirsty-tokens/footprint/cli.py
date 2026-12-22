@@ -17,6 +17,7 @@ from datetime import date, datetime, timedelta
 from . import core, ledger, messages, prices, report
 
 DEFAULT_CONFIG = {"mode": "gentle", "muted_until": None, "step_wh": 200, "fancy": False, "roast": False, "tips": True}
+POPUPS = ("stage", "glass", "scene", "float")  # the fancy styles that open a window of their own
 SPARK = "▁▂▃▄▅▆▇█"
 
 
@@ -134,7 +135,7 @@ TYPED = {"claude": "/thirsty-tokens:", "codex": "thirsty ", "gemini": "/thirsty:
 
 
 def cmd_hook(args):
-    from . import advice, roast
+    from . import advice, roast, watch
     if os.environ.get(roast.INNER):
         return  # the live roast's own claude call: no ingest, no message, no recursion
     try:
@@ -164,9 +165,14 @@ def cmd_hook(args):
                 tip = advice.advise(db, data.get("transcript_path"), cfg["mode"], bags, factors)
             except Exception:  # advice must not cost the user the milestone
                 log_error()
+        if n < last:  # an update changed the factors or the steps: don't stay silent until n catches up
+            ledger.kv_set(db, "milestone", {"day": date.today().isoformat(), "n": n})
         if n > last:
             ledger.kv_set(db, "milestone", {"day": date.today().isoformat(), "n": n})
             tier = day_tier(n) if cfg["mode"] == "evil" else None
+            if not tip and cfg["fancy"] in POPUPS and not watch.running():
+                # Its scene plays below; a companion started later today need not play it again.
+                ledger.kv_set(db, "watch_milestone", {"day": date.today().isoformat(), "n": n})
             msg = (cfg["roast"] and roast.take(db, cfg["mode"])) or messages.pick(
                 f"{cfg['mode']}/milestone", bags, s["values"], tier)
         if msg or tip:
@@ -178,12 +184,12 @@ def cmd_hook(args):
     print(json.dumps({"systemMessage": "\n".join(lines)}))
     sys.stdout.flush()  # the text first; the pop-up is extra and must never delay or replace it
     if msg or tip:
-        from . import popup, watch
+        from . import popup
         # Both at once is rare, and only one can be played: the advice is the one worth acting on.
         text, scene = (tip, popup.ADVICE) if tip else (msg, popup.pick_scene(day_tier(n)))
         # "editor" and off start none, and the VS Code extension, if installed, plays the scene instead.
         # The companion sees milestones by itself, but not advice.
-        started = (not tip and watch.running()) or cfg["fancy"] in ("stage", "glass", "scene", "float") and popup.launch(
+        started = (not tip and watch.running()) or cfg["fancy"] in POPUPS and popup.launch(
             text, day_tier(n), cfg["mode"], scene, style=cfg["fancy"])
         write_milestone(text, day_tier(n), cfg["mode"], scene, bool(started), cfg["fancy"])
     if msg and cfg["roast"]:
