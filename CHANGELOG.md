@@ -11,6 +11,11 @@ The plugin and the VS Code extension have their own version numbers. The extensi
 - `mute` silences the jokes and the scenes, and today's numbers stay in the status line and the Claude app.
 - Without tkinter, the VS Code extension now plays the scene that a pop-up cannot.
 
+## Plugin 0.10.1 (unreleased)
+
+- The auditor no longer suggests a new chat, or plays the paperwork scene, in the chats of a Claude Code project
+  (main chat and threads), which Claude manages itself. Other sessions keep the advice.
+
 ## Plugin 0.10.0 (unreleased)
 
 - The receipt starts with the water, CO2 and energy, fits 46 columns, and ends with a different last line each

@@ -26,6 +26,28 @@ def context(line):
     return (rec[3] + rec[5] + rec[6]) or None if rec else None
 
 
+def in_project(path):
+    """Whether the session belongs to a Claude Code project (its main chat or a thread). Those chats are
+    long-lived by design and Claude manages them, so "start a new chat" is no use there. Claude Code writes the
+    marker into the log; it is undocumented, so without it a session counts as an ordinary one. The environment
+    says so only in the cloud, not on the user's own computer."""
+    if os.environ.get("CLAUDE_CODE_PROJECTS_SESSION") == "1":
+        return True
+    with open(path, "rb") as f:
+        f.seek(0, os.SEEK_END)
+        f.seek(max(0, f.tell() - TAIL))
+        for line in f:
+            if b"projectsSession" not in line:
+                continue
+            try:
+                obj = json.loads(line)
+            except ValueError:  # the first line can be cut
+                continue
+            if isinstance(obj, dict) and obj.get("projectsSession") is True:
+                return True
+    return False
+
+
 def sizes(path):
     """(first, latest) context size of a session, reading only the ends of its log."""
     first = latest = None
@@ -57,7 +79,7 @@ def advise(db, path, mode, bags, factors):
     level = sum(latest >= x for x in LEVELS)
     told = ledger.kv_get(db, "advice", {})
     session = os.path.basename(path)
-    if level <= told.get(session, 0):
+    if level <= told.get(session, 0) or in_project(path):
         return None
     told.pop(session, None)
     told[session] = level

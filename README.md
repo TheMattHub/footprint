@@ -107,7 +107,7 @@ In Codex, type `thirsty auditor evil` and so on, without the slash; in Gemini CL
 
 Milestone messages appear after a response when your day crosses 200 Wh, 500 Wh, 1 kWh and then every doubling (central estimate), so even a very heavy day brings about seven. They are shown to you and never enter the model's context. Each one comes from the auditor, whose face sours as the day gets heavier: 🧐 🤨 😤, or in evil mode 😠 😡 😈.
 
-**When to start a new chat.** An agent re-reads the whole conversation at every step, so a long chat makes everything in it dearer. When a Claude Code chat passes 150,000 tokens per step (then 300,000 and 600,000) and has grown to at least 2.5 times its starting size, the auditor says so, with both numbers, and suggests `/clear` if the task is done. At most three remarks per chat, computed on your machine for zero tokens. `/thirsty-tokens:auditor tips off` stops them.
+**When to start a new chat.** An agent re-reads the whole conversation at every step, so a long chat makes everything in it dearer. When a Claude Code chat passes 150,000 tokens per step (then 300,000 and 600,000) and has grown to at least 2.5 times its starting size, the auditor says so, with both numbers, and suggests `/clear` if the task is done. It stays quiet in the chats of a Claude Code project, which Claude manages itself. At most three remarks per chat, computed on your machine for zero tokens. `/thirsty-tokens:auditor tips off` stops them.
 
 ## Scenes and live roasts
 
