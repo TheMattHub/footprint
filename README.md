@@ -98,7 +98,7 @@ This project so far: 💧 36.9 L (range 6.3–164.2) of water · 🌳 2.0 kg (ra
 🧐 12.2 tree-days of CO2. The tree asks to be added to the project.
 ```
 
-Claude looks up the totals that Claude Code keeps for each chat, and the plugin's script does the arithmetic. This costs about 1,000 tokens a chat, plus what Claude re-reads of the conversation you ask in. You can ask Claude to schedule it, once a day for example. The result is not added to the numbers on your computer.
+Claude looks up the totals that Claude Code keeps for each chat, and the plugin's script does the arithmetic. This costs about 1,000 tokens a chat, plus what Claude re-reads of the conversation you ask in. You can ask Claude to schedule it, once a day for example. The result is not added to the numbers on your computer. Two limits: a chat that switched models is counted as its latest one, and a main chat that was restarted and has started no thread since can be missed when you ask from a thread.
 
 ### Chat apps and local models
 

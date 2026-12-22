@@ -532,12 +532,19 @@ class TestHook(Env):
         chats = "claude-opus-5-6 20 5000 100000 800000\n\nclaude-opus-5-6[1m] 10 5000 100000 800000\n"
         r = self.run_fp("project", stdin=chats)
         first, second, line = r.stdout.splitlines()
-        self.assertRegex(first, r"^This project so far: 💧 [\d.,]+ L \(range .*\) of water · 🌳 [\d.,]+ kg \(range .*\) CO2$")
+        self.assertRegex(first, r"^This project so far: 💧 [\d.,]+ mL \(range .*\) of water · 🌳 [\d.,]+ g \(range .*\) CO2$")
         self.assertEqual(second, "2 chats, 1.8 million tokens. Estimates, not measurements.")
         self.assertEqual(line[0], "🧐")
         # The same tokens cost the same, however they are split over chats.
         self.assertEqual(self.run_fp("project", stdin="claude-opus-5-6 30 10000 200000 1600000").stdout.splitlines()[0], first)
         self.assertFalse(os.path.exists(os.environ["FOOTPRINT_HOME"]))  # nothing is stored
+
+    def test_small_project_does_not_round_to_nothing(self):
+        for _ in range(5):
+            out = self.run_fp("project", stdin="claude-haiku-5-5 10 500 2000 9000").stdout
+            self.assertNotRegex(out, r"\b0(\.0+)? (mL|L|g|kg|bottles|espressos)\b")
+            self.assertRegex(out.splitlines()[0], "mL .* g ")
+            self.assertNotRegex(out.splitlines()[2], r"\d")
 
     def test_project_total_with_unknown_models_and_bad_lines(self):
         self.assertEqual(self.run_fp("project", stdin="mystery-1 1 2 3 4").stdout,

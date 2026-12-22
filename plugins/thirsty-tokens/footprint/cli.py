@@ -393,6 +393,14 @@ def in_cloud():
     return os.environ.get("CLAUDE_CODE_REMOTE") == "true"
 
 
+def small_or_large(band, small, large):
+    """A band in the large unit, or in the small one (a thousandth) while it is below 1, so that nothing rounds to 0."""
+    if band["central"] >= 1:
+        return core.fmt_band(band, large)
+    band = {k: x * 1000 for k, x in band.items()}
+    return core.fmt_band(band, small, 0 if band["central"] >= 10 else 2)
+
+
 def cmd_project(_args):
     """A Claude Code project's total, from the counters Claude read for each chat (claude-skills/project).
     One line per chat on stdin: model, input, output, cache write, cache read. Nothing is stored."""
@@ -419,12 +427,15 @@ def cmd_project(_args):
     imp, v = s["impact"], s["values"]
     known = s["tokens"] > s["unknown_tokens"]
     if known:
-        print(f"This project so far: 💧 {core.fmt_band(imp['water_l'], 'L')} of water · "
-              f"🌳 {core.fmt_band({k: x / 1000 for k, x in imp['co2_g'].items()}, 'kg')} CO2")
+        co2_kg = {k: x / 1000 for k, x in imp["co2_g"].items()}
+        print(f"This project so far: 💧 {small_or_large(imp['water_l'], 'mL', 'L')} of water · "
+              f"🌳 {small_or_large(co2_kg, 'g', 'kg')} CO2")
     unknown = f", {s['unknown_tokens']:,} of them from models we cannot estimate" if s["unknown_tokens"] else ""
     print(f"{chats} chat{'s' if chats != 1 else ''}, {v['tokens_m']} million tokens{unknown}. Estimates, not measurements.")
     if known:
-        print(f"{FACES['gentle'][0]} {messages.pick('gentle/project', {}, v)}")
+        # Below 10 L the comparisons round to 0 or 1, so only the lines without a number.
+        line = messages.pick("gentle/project", {}, v, None if imp["water_l"]["central"] >= 10 else 1)
+        print(f"{FACES['gentle'][0]} {line}")
 
 
 def open_page(url):
