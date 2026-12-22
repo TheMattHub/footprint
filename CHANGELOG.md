@@ -3,6 +3,11 @@
 The plugin and the VS Code extension have their own version numbers. The extension's changes are in
 [vscode/CHANGELOG.md](vscode/CHANGELOG.md).
 
+## Plugin 0.8.1 (unreleased)
+
+- OpenAI's open-weight `gpt-oss` models no longer get GPT-5.5's water and CO2. Like other open models, their
+  tokens are counted but not estimated. Past days are corrected too.
+
 ## Plugin 0.8.0 (unreleased)
 
 - The one long command is now six short ones: `thirsty` (receipt), `report`, `auditor` (tone, mute, tips,
