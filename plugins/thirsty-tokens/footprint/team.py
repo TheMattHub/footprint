@@ -173,7 +173,8 @@ def split(groups, users, dim, k):
     return agg
 
 
-USAGE = """usage: thirsty team <spend.csv> [--roast] [--period LABEL] [--out DIR] [--k 5]
+USAGE = """One anonymous page for the whole team. It needs the spend export or an API key, from an owner.
+usage: thirsty team <spend.csv> [--roast] [--period LABEL] [--out DIR] [--k 5]
        thirsty team --api [--days 30] [--roast] [--out DIR] [--k 5]
          (--api reads the Enterprise Analytics API; key in the FOOTPRINT_ANALYTICS_KEY env var)"""
 

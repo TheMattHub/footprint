@@ -6,12 +6,14 @@
  "by_tier": {
   "1": [
    "squirrel",
-   "lake"
+   "lake",
+   "duck"
   ],
   "2": [
    "lake",
    "glacier",
-   "bear"
+   "bear",
+   "duck"
   ],
   "3": [
    "tree",
@@ -21,6 +23,7 @@
  },
  "pixels": {
   "bear.png": "dd8646773f3d3433",
+  "duck.png": "803af7f1d378a5a9",
   "face-evil-1.png": "7e7296e41993542a",
   "face-evil-2.png": "822c7028622a4627",
   "face-evil-3.png": "200e93d69c1fee07",
@@ -31,7 +34,7 @@
   "icon-plugin.png": "5e91795872a4d6b1",
   "icon.png": "7b88015b8bebfaf5",
   "lake.png": "df18b41d5d4454ec",
-  "papers.png": "fa642cdd50b7ea8a",
+  "papers.png": "db4c55717e26899a",
   "squirrel.png": "2386682a0c004acc",
   "tree.png": "5d1a7dfd1b458036"
  }

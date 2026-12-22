@@ -3,6 +3,17 @@
 The plugin and the VS Code extension have their own version numbers. The extension's changes are in
 [vscode/CHANGELOG.md](vscode/CHANGELOG.md).
 
+## Plugin 0.10.0 (unreleased)
+
+- The receipt starts with the water, CO2 and energy, fits 46 columns, and ends with a different last line each
+  time, in the auditor's current tone. An empty day says so instead of printing zeros.
+- The 30-day report opens with the auditor's verdict and your thirstiest day, lists the heaviest model first,
+  has a calmer chart, and follows your system's dark mode.
+- New scene, `duck`: a rubber duck whose bathwater goes to a server. The paperwork scene leaves one clean sheet.
+- `scenes preview` uses the style and the tone you have set, and no longer shows made-up numbers.
+- The first message is shorter and suggests what to try. An unknown command says so, and the help is half as long.
+- About ten lines that were wrong at some amounts, or teased the person instead of the usage, are rewritten.
+
 ## Plugin 0.9.2 (unreleased)
 
 - On Windows, a scene that comes while you are away from the computer, or its screen is locked, waits until you are back (up to three

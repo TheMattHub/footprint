@@ -1,5 +1,6 @@
 """Summaries, text receipts and HTML pages. No JavaScript, no external assets."""
 import html
+import textwrap
 from datetime import date
 
 from . import core, prices
@@ -37,45 +38,59 @@ def price_rows(bill, width):
             *(row("  " + m, c) for m, c in bill["models"])]
 
 
-def receipt(title, s, factors, width=46, bill=None):
+SIGNOFF = "THANK YOU, COME AGAIN"
+
+
+def receipt(title, s, factors, width=46, bill=None, signoff=None):
+    """What it cost the planet first, then the tokens behind it; nothing wider than `width`."""
     imp, v = s["impact"], s["values"]
     line = "-" * width
+    head = ["THIRSTY TOKENS".center(width), title.center(width), line]
+    foot = [r.center(width) for r in textwrap.wrap(signoff or SIGNOFF, width)]
+    if not s["tokens"]:
+        return "\n".join(r.rstrip() for r in head + [
+            "Nothing on the tab.".center(width), "The auditor finds this suspicious.".center(width), line,
+            "  Use Claude Code, Codex or Gemini CLI, then", "  ask again: this reads the logs they keep."])
     rows = [
-        "THIRSTY TOKENS".center(width), title.center(width), line,
-        *(f"{t.replace('_', ' '):<22}{s['by_type'][t]:>24,}" for t in core.TOKEN_TYPES),
-        line,
-        *(price_rows(bill, width) + [line] if bill else []),
-        f"{'energy':<10}{core.fmt_band({k: x / 1000 for k, x in imp['wh'].items()}, 'kWh', 2):>36}",
-        f"{'CO2e':<10}{core.fmt_band({k: x / 1000 for k, x in imp['co2_g'].items()}, 'kg', 2):>36}",
+        *head,
         f"{'water':<10}{core.fmt_band(imp['water_l'], 'L'):>36}",
+        f"{'CO2e':<10}{core.fmt_band({k: x / 1000 for k, x in imp['co2_g'].items()}, 'kg', 2):>36}",
+        f"{'energy':<10}{core.fmt_band({k: x / 1000 for k, x in imp['wh'].items()}, 'kWh', 2):>36}",
         line,
         f"  = {v['bottles']} bottles of water ({v['espressos']} espressos)",
         f"  = {v['tree_days']} days of one urban tree's CO2 work",
         f"  = {v['km_car']} km in an average petrol car",
         line,
+        *(f"{t.replace('_', ' '):<22}{s['by_type'][t]:>24,}" for t in core.TOKEN_TYPES),
+        line,
+        *(price_rows(bill, width) + [line] if bill else []),
     ]
     if s["unknown_tokens"]:
-        rows.append(f"  {s['unknown_tokens']:,} tokens from unknown models not estimated")
+        rows += [f" {s['unknown_tokens']:,} tokens from unknown models", " not estimated"]
     if bill:
-        rows.append(f"  API list prices of {bill['revision']} · not your bill if you have a subscription")
+        rows += [f" API list prices of {bill['revision']}:", " not your bill if you have a subscription"]
         if any(c is None for _, c in bill["models"]):
-            rows.append("  'no price': not in our price list, so not in the total")
-    rows += [f"  factors {factors['revision']} · water scope: {factors['water_scope']}",
-             "  estimates, not measurements · central (low–high)", "THANK YOU, COME AGAIN".center(width)]
-    return "\n".join(rows)
+            rows.append(" 'no price': not in our list or the total")
+    rows += textwrap.wrap(f"water: {factors['water_scope']}", width, initial_indent=" ", subsequent_indent=" ")
+    rows += [f" factors {factors['revision']}", " estimates (low–high), not measurements", line, *foot]
+    return "\n".join(r.rstrip() for r in rows)
 
 
 CSS = """
-body{font:15px/1.5 system-ui,sans-serif;max-width:860px;margin:2rem auto;padding:0 1rem;color:#1d2a24;background:#f6f8f4}
-h1{font-size:1.6rem;margin:.2rem 0}.sub{color:#5b6b62}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.8rem;margin:1.2rem 0}
-.card{background:#fff;border-radius:10px;padding:.9rem 1rem;box-shadow:0 1px 3px #0001}
-.card b{display:block;font-size:1.5rem}.card small{color:#5b6b62}
-.line{background:#1d2a24;color:#e9f5ec;border-radius:10px;padding:1rem 1.2rem;font-size:1.1rem;margin:1rem 0}
-pre.receipt{background:#fff;padding:1rem;border-radius:4px;box-shadow:0 1px 3px #0002;width:max-content;max-width:100%;overflow:auto;font-size:12.5px}
-table{border-collapse:collapse;width:100%;background:#fff;border-radius:10px;overflow:hidden}
-td,th{padding:.4rem .7rem;text-align:left;border-bottom:1px solid #e6ece8}th{background:#eef3ef}
-.note{color:#5b6b62;font-size:.85rem;margin-top:2rem}
+:root{color-scheme:light dark;--ink:#1d2a24;--soft:#5b6b62;--page:#f6f8f4;--card:#fff;--rule:#e6ece8;--head:#eef3ef;--bar:#3f8f6b;--say:#1d2a24;--said:#e9f5ec}
+@media (prefers-color-scheme:dark){:root{--ink:#e4ece7;--soft:#9fb0a6;--page:#141a17;--card:#1e2622;--rule:#2d3832;--head:#26302b;--bar:#58b389;--say:#2a3831;--said:#e9f5ec}}
+body{font:15px/1.5 system-ui,sans-serif;max-width:860px;margin:2rem auto;padding:0 1rem;color:var(--ink);background:var(--page)}
+h1{font-size:1.6rem;margin:.2rem 0}.sub{color:var(--soft)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.8rem;margin:1.2rem 0}
+.card{background:var(--card);border-radius:10px;padding:.9rem 1rem;box-shadow:0 1px 3px #0001}
+.card b{display:block;font-size:1.5rem}.card small{color:var(--soft)}
+.line{background:var(--say);color:var(--said);border-radius:10px;padding:1rem 1.2rem;font-size:1.1rem;margin:1rem 0}
+.auditor{display:flex;align-items:center;gap:1rem}.auditor svg{width:60px;height:65px;flex:none}
+pre.receipt{background:var(--card);padding:1rem;border-radius:4px;box-shadow:0 1px 3px #0002;width:max-content;max-width:100%;box-sizing:border-box;overflow:auto;font-size:12.5px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;background:var(--card);border-radius:10px;overflow:hidden}
+td,th{padding:.4rem .7rem;text-align:left;border-bottom:1px solid var(--rule)}th{background:var(--head)}
+.bar{fill:var(--bar)}.range{stroke:var(--ink);stroke-opacity:.35;fill:none}.tick{fill:var(--soft)}.peak{fill:var(--ink);font-weight:600;stroke:var(--page);stroke-width:4px;paint-order:stroke}
+.note{color:var(--soft);font-size:.85rem;margin-top:2rem}
 """
 
 
@@ -100,7 +115,7 @@ def bar_chart(points, unit, height=160, width=820):
     if not points:
         return "<p class='sub'>No data yet.</p>"
     # Scale to the central values: the bands are so wide that scaling to 'high' flattens every bar.
-    # Whiskers that go off the top are clipped and marked with a cap.
+    # Whiskers that go off the top are cut there, and the caption says so.
     top = (max(p[2] for p in points) or 1) * 1.4
     n = len(points)
     bw = width / n
@@ -109,16 +124,24 @@ def bar_chart(points, unit, height=160, width=820):
         x = i * bw + bw * 0.15
         w = bw * 0.7
         y = height - mid / top * height
-        out.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{height - y:.1f}" rx="2" fill="#3f8f6b"><title>{html.escape(label)}: {mid:,.2f} {unit} ({lo:,.2f}–{hi:,.2f})</title></rect>')
+        out.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{height - y:.1f}" rx="2" class="bar"><title>{html.escape(label)}: {mid:,.2f} {unit} ({lo:,.2f}–{hi:,.2f})</title></rect>')
         cx = x + w / 2
         y_hi = max(0.0, height - hi / top * height)
-        out.append(f'<line x1="{cx:.1f}" x2="{cx:.1f}" y1="{y_hi:.1f}" y2="{height - lo / top * height:.1f}" stroke="#1d2a24" stroke-width="1"/>')
-        if hi > top:
-            out.append(f'<path d="M{cx - 4:.1f},6 L{cx:.1f},0 L{cx + 4:.1f},6" fill="none" stroke="#1d2a24"/>')
+        out.append(f'<line x1="{cx:.1f}" x2="{cx:.1f}" y1="{y_hi:.1f}" y2="{height - lo / top * height:.1f}" class="range"/>')
         if n <= 12 or i % max(1, n // 10) == 0:
-            out.append(f'<text x="{cx:.1f}" y="{height + 16}" font-size="11" text-anchor="middle" fill="#5b6b62">{html.escape(label[-5:])}</text>')
-    out.append("</svg>")
+            out.append(f'<text x="{cx:.1f}" y="{height + 16}" font-size="11" text-anchor="middle" class="tick">{html.escape(label[-5:])}</text>')
+    peak = max(range(n), key=lambda i: points[i][2])
+    if points[peak][2]:  # one number to read the others by
+        x = min(max(peak * bw + bw / 2, 24), width - 24)
+        out.append(f'<text x="{x:.1f}" y="{height - points[peak][2] / top * height - 6:.1f}" font-size="12" text-anchor="middle" '
+                   f'class="peak">{points[peak][2]:,.1f} {html.escape(unit)}</text>')
+    out.append("</svg><p class='sub'>Bars are the central estimate. The thin lines are its range, cut off at the top.</p>")
     return "".join(out)
+
+
+def says(text, face_svg=""):
+    """The auditor's box at the top of a page; face_svg is one of our own files in media/."""
+    return f'<div class="line auditor">{face_svg}<span>{html.escape(text)}</span></div>'
 
 
 def page(title, subtitle, body, factors, refresh_s=None):

@@ -8,6 +8,8 @@ const path = require("path");
 const VIEW = "footprint.auditor";
 const MILESTONE = "last-milestone.json";
 
+const SETUP = "https://github.com/TheMattHub/footprint#install-personal";
+const PREVIEWS = ["tree", "lake", "glacier", "squirrel", "bear", "duck"];
 const FRESH_MS = 5 * 60 * 1000; // a milestone older than this is not played any more
 
 function home() {
@@ -43,6 +45,12 @@ function readMilestone() {
   }
 }
 
+// What the panel says about today, and whether the plugin has ever run on this machine.
+function status() {
+  const line = readText(path.join(home(), `statusline-${today()}.txt`));
+  return { line, setup: !line && !fs.existsSync(path.join(home(), "ledger.sqlite")) };
+}
+
 class AuditorView {
   constructor(extensionUri) {
     this.extensionUri = extensionUri;
@@ -57,12 +65,28 @@ class AuditorView {
     view.webview.html = html(view.webview, media);
     view.webview.onDidReceiveMessage((m) => {
       if (m && m.ready) {
-        const first = this.pending || readMilestone();
+        this.info();
+        const last = readMilestone();
+        // Yesterday's line says "today" too, so an old one is not shown as if it were news.
+        const first = this.pending || (last && String(last.time).startsWith(today()) ? last : null);
         this.pending = null;
         if (first) this.post(first, !!first.play);
-      }
+      } else if (m && m.preview) this.preview();
+      else if (m && m.setup) vscode.env.openExternal(vscode.Uri.parse(SETUP));
     });
     view.onDidDispose(() => (this.view = null));
+  }
+
+  // Today's numbers under the scene, or how to start when the plugin has not run yet.
+  info() {
+    if (this.view) this.view.webview.postMessage({ info: status() });
+  }
+
+  // A scene on request, so nobody has to burn tokens to see one.
+  preview() {
+    this.last = PREVIEWS[(PREVIEWS.indexOf(this.last) + 1 + Math.floor(Math.random() * (PREVIEWS.length - 1))) % PREVIEWS.length];
+    this.post({ scene: this.last, tier: 2, mode: (readMilestone() || {}).mode,
+      text: "Just a preview. No lake was harmed. This time." }, true);
   }
 
   // Shows the milestone; `play` loads the scene under a new URL, so the animation starts again.
@@ -107,30 +131,51 @@ function html(webview, media) {
   body { margin: 0; padding: 8px 12px; color: var(--vscode-foreground); font: var(--vscode-font-size) var(--vscode-font-family); }
   .wrap { display: flex; align-items: flex-end; gap: 12px; }
   /* As wide as leaves room for the line beside it, and no taller than the panel. */
-  #scene { flex: none; width: min(360px, 100vw - 260px, 200vh - 32px); aspect-ratio: 2 / 1; image-rendering: pixelated; }
+  #scene { flex: none; width: min(360px, 100vw - 260px, 200vh - 104px); aspect-ratio: 2 / 1; image-rendering: pixelated; }
   .say { display: flex; align-items: flex-start; gap: 8px; flex: 1 1 220px; min-width: 220px; max-width: 520px; }
-  @media (max-width: 420px) { .wrap { flex-direction: column; align-items: flex-start; } #scene { width: min(360px, 100%, max(80px, 200vh - 180px)); } .say { flex: none; min-width: 0; } }
+  @media (max-width: 420px) { .wrap { flex-direction: column; align-items: flex-start; } #scene { width: min(360px, 100%, max(80px, 200vh - 270px)); } .say { flex: none; min-width: 0; } }
   #face { width: 48px; height: 52px; image-rendering: pixelated; flex: none; }
   #text { background: var(--vscode-editorWidget-background); border: 1px solid var(--vscode-widget-border, transparent);
           border-radius: 6px; padding: 6px 10px; line-height: 1.4; }
-  .idle #scene { visibility: hidden; height: 0; }
+  .idle #scene { display: none; }
+  #more { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 8px; }
+  #today { color: var(--vscode-descriptionForeground); }
+  button { font: inherit; padding: 3px 10px; border: 1px solid var(--vscode-button-border, transparent); border-radius: 3px; cursor: pointer;
+           color: var(--vscode-button-secondaryForeground); background: var(--vscode-button-secondaryBackground); }
+  button:hover { background: var(--vscode-button-secondaryHoverBackground); }
+  button:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 2px; }
+  #setup { color: var(--vscode-button-foreground); background: var(--vscode-button-background); }
+  #setup:hover { background: var(--vscode-button-hoverBackground); }
   [hidden] { display: none !important; }
 </style></head>
 <body class="idle"><div class="wrap">
   <img id="scene" alt="">
-  <div class="say"><img id="face" alt="The auditor" hidden><div id="text">No milestone yet today. The auditor is watching the meter.</div></div>
+  <div class="say"><img id="face" alt="The auditor" src="${base}/face-gentle-1.png"><div id="text" role="status">No milestone yet today. The auditor is watching the meter.</div></div>
 </div>
+<div id="more"><button id="setup" hidden>Set up the plugin</button><button id="preview">Play a scene</button><span id="today"></span></div>
 <script nonce="${nonce}">
   const base = ${JSON.stringify(base)};
-  const SCENES = ["papers", "tree", "lake", "glacier", "squirrel", "bear"];
+  const SCENES = ["papers", "tree", "lake", "glacier", "squirrel", "bear", "duck"];
   const scene = document.getElementById("scene"), face = document.getElementById("face"), text = document.getElementById("text");
-  let n = 0;
+  const vs = acquireVsCodeApi(), setup = document.getElementById("setup"), today = document.getElementById("today");
+  document.getElementById("preview").addEventListener("click", () => vs.postMessage({ preview: true }));
+  setup.addEventListener("click", () => vs.postMessage({ setup: true }));
+  let n = 0, spoke = false;
+  function info(i) {
+    today.textContent = i.line;
+    setup.hidden = !i.setup;
+    if (!spoke) text.textContent = i.setup
+      ? "The auditor has a desk but no meter. This extension shows what the free Thirsty Tokens plugin counts, so install that first."
+      : i.line ? "No milestone yet today. The auditor is watching the meter."
+      : "Nothing counted yet today. The numbers come after your first AI reply.";
+  }
   window.addEventListener("message", (e) => {
     const m = e.data || {};
+    if (m.info) return info(m.info);
+    spoke = true;
     const tier = [1, 2, 3].includes(m.tier) ? m.tier : 1;
     const mode = m.mode === "evil" ? "evil" : "gentle";
     face.src = base + "/face-" + mode + "-" + tier + ".png";
-    face.hidden = false;
     text.textContent = String(m.text || "");
     if (SCENES.includes(m.scene)) {
       // A new query string makes the webview load the image again, which restarts the animation.
@@ -138,7 +183,7 @@ function html(webview, media) {
       document.body.classList.remove("idle");
     }
   });
-  acquireVsCodeApi().postMessage({ ready: true });
+  vs.postMessage({ ready: true });
 </script></body></html>`;
 }
 
@@ -149,6 +194,7 @@ function activate(context) {
   }));
 
   const bar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
+  bar.name = "Thirsty Tokens";
   bar.command = VIEW + ".focus";
   context.subscriptions.push(bar);
   let flash = null; // the milestone line shown in the bar for a few seconds
@@ -156,12 +202,13 @@ function activate(context) {
   function refreshBar() {
     const cfg = vscode.workspace.getConfiguration("footprint");
     if (!cfg.get("statusBar")) return bar.hide();
-    const line = readText(path.join(home(), `statusline-${today()}.txt`));
-    if (!line && !flash) return bar.hide();
+    const { line, setup } = status();
+    auditor.info();
     // "Today: 💧 4 L of water · 🌳 2 kg CO2 ▂▆ · quip": the numbers in the bar, everything in the tooltip.
     const parts = line.replace(/^Today:\s*/, "").split(" · ");
-    bar.text = flash ? `$(megaphone) ${flash}` : parts.slice(0, 2).join(" · ");
-    bar.tooltip = flash || line;
+    bar.text = flash ? `$(megaphone) ${flash}` : line ? parts.slice(0, 2).join(" · ") : setup ? "💧 set up" : "💧 dry so far";
+    bar.tooltip = `Thirsty Tokens\n${flash || line || (setup ? "The plugin that does the counting has not run yet."
+      : "Nothing counted yet today.")}\nClick for the auditor.`;
     bar.show();
   }
 
@@ -216,6 +263,10 @@ function activate(context) {
     vscode.window.onDidChangeWindowState((st) => { if (st.focused) playWaiting(); }),
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration("footprint")) { watch(); refreshBar(); }
+    }),
+    vscode.commands.registerCommand("footprint.preview", async () => {
+      await vscode.commands.executeCommand(VIEW + ".focus");
+      auditor.preview();
     }),
     vscode.commands.registerCommand("footprint.replay", async () => {
       const m = readMilestone();

@@ -15,7 +15,7 @@ import random
 import sys
 import time
 
-from .art import BATT_PAL, BEAR, BEAR_PAL, BURNT_PAL, FLAME_A, FLAME_B, FLAME_PAL, PAPER, PAPER_PAL, PINE, PINE_PAL, SQ, SQ_PAL, VBATT
+from .art import BATT_PAL, BEAR, BEAR_PAL, BURNT_PAL, DUCK, DUCK_CROSS, DUCK_PAL, FLAME_A, FLAME_B, FLAME_PAL, PAPER, PAPER_PAL, PINE, PINE_PAL, SQ, SQ_PAL, VBATT
 from .popup import ADVICE, ease, face_pal, face_rows, mix, phase
 
 PLAY_S = 8.0            # the scene; the auditor stays as long as the line takes to read
@@ -116,6 +116,8 @@ def sprite(name):
         "battery": lambda: solid(VBATT, BATT_PAL),
         "bear": lambda: solid(BEAR, BEAR_PAL),
         "building": lambda: solid(BUILDING, {"k": "#262b36", "b": "#3a4152", "d": "#1c2130"}, 3),
+        "duck": lambda: solid(DUCK, DUCK_PAL),
+        "crossduck": lambda: solid(DUCK_CROSS, DUCK_PAL),
         "paper": lambda: solid(PAPER, PAPER_PAL, 2),
         "fish": lambda: solid(FISH, {"o": "#ff9a3c", "k": "#1a1a22"}),
         "bones": lambda: solid(BONES, {"k": "#e8e2cf", "o": "#1a1a22"}, 0),
@@ -407,6 +409,34 @@ def bear(c):
     c.water("water", level * 0.86, 5, 1.0)  # in front of the bear, so it is in the sea and not on it
 
 
+def duck(c):
+    """The window is a bath with rubber ducks in it, until someone pulls the plug."""
+    u, t = c.u, c.t
+    drain = phase(t, 0.32, 0.8)
+    drain = drain * drain * (3 - 2 * drain)
+    level = 110 * u * ease(phase(t, 0, 0.18)) * (1 - drain)
+    hole = c.w * 0.42
+    c.water("deep", level * 1.06, 6, 0.7, 2.0)
+    for i, (px, k, off) in enumerate([(0.12, 4, 1.0), (0.62, 3.4, 2.6), (0.74, 4.6, 4.1), (0.3, 8, 0.0)]):
+        drop = spring(phase(t, 0.08 + 0.03 * i, 0.24 + 0.03 * i))
+        x = px * c.w + (hole - px * c.w) * 0.35 * drain + 10 * sin(c.s * 1.1 + off) * u * (1 - drain)
+        wet = min(1.0, level / (24 * u))
+        sink = 2.2 * k * u * wet  # it floats with its belly under water, and sits on the floor without
+        foot = c.h - c.surface(x, level, 5) * wet + sink - 3 * u - (1 - drop) * 300 * u
+        dry = drain > 0.97
+        c.blob("shadow", x, c.h - 3 * u, 12 * k * u, 3 * k * u, 0.8 * (1 - wet) * drop)
+        c.stand("crossduck" if dry else "duck", x, foot, k * u, drop, sy=1 + 0.05 * sin(c.s * 3 + off) * wet)
+        if dry and i == 3:  # it has something to say. It is a rubber duck, so it does not
+            for d in range(min(3, int(phase(t, 0.84, 0.97) * 4))):
+                c.put("foam", x + (62 + 16 * d) * u, foot - 64 * u, 8 * u, 8 * u)
+    c.water("water", level * 0.9, 5, 1.0)
+    if 0.02 < drain < 0.98:  # the whirl over the plughole
+        for i in range(30):
+            q = (c.s * 0.8 + i / 30) % 1
+            r, a = (1 - q) * 120 * u, i * 0.9 + c.s * 5
+            c.put("foam", hole + r * sin(a), c.h - level * 0.55 + r * 0.22 * sin(a + 1.57), 12 * u * (1 - q) + 3 * u, 2 * u, 0.8 * q)
+
+
 def papers(c):
     """The chat as paperwork: sheets rain onto a swaying pile next to the auditor, then get swept away."""
     u, t = c.u, c.t
@@ -417,12 +447,13 @@ def papers(c):
         land = phase(t, 0.02 + i * 0.022, 0.09 + i * 0.022)
         if land > 0:
             lean = sin(c.s * 2.3) * (i / count) ** 1.6 * 34 * u * phase(t, 0.2, 0.55)
-            fly = ease(phase(gone, 0.4 * (1 - i / count), 0.6 + 0.4 * (1 - i / count)))  # the top goes first
+            # The top goes first, and one clean sheet stays: the new chat.
+            fly = ease(phase(gone, 0.4 * (1 - i / count), 0.6 + 0.4 * (1 - i / count))) if i else 0
             c.stand("paper", x + ((i * 7) % 5 - 2) * 3 * u + lean + (1 - land) * 40 * sin(i) * u - fly * (c.w * 0.5 + i * 20 * u),
                     c.h - i * 2.4 * k - (1 - land * land) * 320 * u - fly * (60 + 9 * i) * u, k, min(1.0, land * 3) * (1 - fly))
 
 
-DRAW = {ADVICE: papers, "tree": forest, "lake": lake, "glacier": glacier, "squirrel": squirrel, "bear": bear}
+DRAW = {ADVICE: papers, "tree": forest, "lake": lake, "glacier": glacier, "squirrel": squirrel, "bear": bear, "duck": duck}
 
 
 def duration(text):

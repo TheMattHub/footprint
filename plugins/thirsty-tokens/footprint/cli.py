@@ -75,7 +75,7 @@ def status_text(db, factors, cfg, s):
         d = (date.today() - timedelta(days=i)).isoformat()
         week.append(report.summarize(days.get(d, {}), factors)["impact"]["wh"]["central"])
     top = max(week) or 1
-    spark = "".join(SPARK[min(7, int(x / top * 7.999))] if x else " " for x in week)
+    spark = (" " + "".join(SPARK[min(7, int(x / top * 7.999))] if x else " " for x in week).lstrip()) if any(week) else ""
     st = ledger.kv_get(db, "quip", {})
     if st.get("day") != date.today().isoformat() or st.get("mode") != cfg["mode"]:
         bags = ledger.kv_get(db, "bags", {})
@@ -87,7 +87,7 @@ def status_text(db, factors, cfg, s):
     # Grams below 1 kg, so a light day doesn't read "0.0 kg".
     co2_g = s["impact"]["co2_g"]["central"]
     co2 = f"{co2_g / 1000:,.1f} kg" if co2_g >= 1000 else f"{co2_g:,.0f} g"
-    return f"Today: 💧 {v['water_l']} L of water · 🌳 {co2} CO2 {spark}{quip}"
+    return f"Today: 💧 {v['water_l']} L of water · 🌳 {co2} CO2{spark}{quip}"
 
 
 def write_status(text):
@@ -127,9 +127,10 @@ def refresh(db, transcript_path=None, days=7):
 
 
 # Shown once, on the hook's first run: the extras are all off, and live roasts must be found to be chosen.
-INTRO = ("Thirsty Tokens is on: it counts your tokens on this machine and costs zero model tokens. Extras, all off: "
-         "{cmd}auditor roast on (Claude writes fresh roasts, about 1,300 tokens each), "
-         "{cmd}scenes on (pixel-art scenes, free), {cmd}auditor evil (a meaner auditor).")
+INTRO = """The auditor has moved in. They count your tokens on this machine, spend none, and speak up a few times a day. Extras are off until you ask:
+  {cmd}scenes preview    see a pixel-art scene, free (scenes on: one at each milestone)
+  {cmd}auditor evil    a meaner auditor (gentle: back to manners, mute: silence)
+  {cmd}auditor roast on    Claude writes fresh roasts, about 1,300 tokens each"""
 # What the user types before a command's name in each tool. Each tool's hook names itself; Claude Code's does not.
 TYPED = {"claude": "/thirsty-tokens:", "codex": "thirsty ", "gemini": "/thirsty:"}
 
@@ -247,11 +248,11 @@ def cmd_answer(_args):
 TYPED_COMMAND = re.compile(
     r"thirsty(\s+(today|week|month|help|report(\s+--open)?|(mode\s+)?(gentle|evil)|mute(\s+--(week|forever))?|unmute"
     r"|fancy(\s+(on|off|editor|stage|glass|float|scene))?"
-    r"|popup(\s+(tree|lake|glacier|squirrel|bear|papers))?(\s+--(stage|glass|float|scene))?"
+    r"|popup(\s+(tree|lake|glacier|squirrel|bear|duck|papers))?(\s+--(stage|glass|float|scene))?"
     r"|(tips|roast)(\s+(on|off))?|statusline|watch(\s+stop)?"
     r"|auditor(\s+(gentle|evil|mute(\s+--(week|forever))?|unmute|(tips|roast)(\s+(on|off))?))?"
     r"|scenes(\s+(on|off|editor|stage|glass|float|scene"
-    r"|preview(\s+(tree|lake|glacier|squirrel|bear|papers))?(\s+(--)?(stage|glass|float|scene))?))?"
+    r"|preview(\s+(tree|lake|glacier|squirrel|bear|duck|papers))?(\s+(--)?(stage|glass|float|scene))?))?"
     r"|display(\s+(watch(\s+stop)?|statusline))?|team|team\s+(--api|\S+\.csv|\"[^\"]+\.csv\")(\s+--.*)?))?", re.I)
 
 
@@ -291,6 +292,40 @@ def usage_since(db, since, factors):
             prices.bill(ledger.billed(db, since, prices.thresholds(listed)), listed))
 
 
+def sign_off(db):
+    """The receipt's last line, in the auditor's current tone."""
+    try:
+        with db:
+            bags = ledger.kv_get(db, "bags", {})
+            line = messages.pick(f"{config(db)['mode']}/signoff", bags)
+            ledger.kv_set(db, "bags", bags)
+        return line
+    except Exception:  # a broken pack of the user's own must not cost them the receipt
+        log_error()
+        return None
+
+
+def verdict(s, pts, mode):
+    """The auditor's summary at the top of the report."""
+    if not s["tokens"]:
+        return "Thirty days and nothing on the tab. Either you are a saint or the logs are elsewhere."
+    v, top = s["values"], max(pts, key=lambda p: p[2])
+    end = ("You drank none of them." if mode == "evil" else "The servers say thank you.")
+    text = f"{v['water_l']} L of water in 30 days, or {v['bottles']} bottles. {end}"
+    if top[2]:
+        day = date.fromisoformat(top[0])
+        text += f" Your thirstiest day was {day.day} {day:%B}, with {top[2]:,.1f} L."
+    return text
+
+
+def face_svg(tier, mode):
+    try:
+        with open(os.path.join(core.PKG_DIR, "media", f"face-{mode}-{tier}.svg"), encoding="utf-8") as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
 def cmd_receipt(args):
     period = args[0] if args else "today"
     days = {"today": 1, "week": 7, "month": 30}.get(period, 1)
@@ -300,9 +335,10 @@ def cmd_receipt(args):
         refresh(db, days=max(7, days))
     since = (date.today() - timedelta(days=days - 1)).isoformat()
     s, bill = usage_since(db, since, factors)
+    signoff = sign_off(db)
     db.close()
     label = "today" if days == 1 else f"last {days} days"
-    print(report.receipt(f"{label} · {date.today().isoformat()}", s, factors, bill=bill))
+    print(report.receipt(f"{label} · {date.today().isoformat()}", s, factors, bill=bill, signoff=signoff))
 
 
 def open_page(url):
@@ -331,21 +367,23 @@ def cmd_report(args):
         w = report.summarize(days.get(d, {}), factors)["impact"]["water_l"]
         pts.append((d, w["low"], w["central"], w["high"]))
     s30, bill = usage_since(db, (date.today() - timedelta(days=29)).isoformat(), factors)
-    cost = dict(bill["models"])
+    cost, cfg, signoff = dict(bill["models"]), config(db), sign_off(db)
+    tier = day_tier(milestone_count(today_summary(db, factors)["impact"]["wh"]["central"] / max(1, cfg["step_wh"])))
     db.close()
+
     def energy_cell(e):
         return "not estimated" if e is None else "{:,.2f} kWh".format(e["central"] / 1000)
     rows = "".join(f"<tr><td>{report.html.escape(m)}</td><td>{n:,}</td><td>{energy_cell(e)}</td>"
                    f"<td>{report.html.escape(prices.fmt(cost[m]))}</td></tr>"
-                   for m, n, e in s30["per_model"] if m in cost)
-    body = (report.cards(s30, bill)
+                   for m, n, e in sorted(s30["per_model"], key=lambda r: -r[2]["central"] if r[2] else 1) if m in cost)
+    body = (report.says(verdict(s30, pts, cfg["mode"]), face_svg(tier, cfg["mode"])) + report.cards(s30, bill)
             + "<h2>Water per day, last 30 days</h2>" + report.bar_chart(pts, "L")
-            + "<h2>By model</h2><table><tr><th>Model</th><th>Tokens</th><th>Energy (central)</th><th>API price</th></tr>" + rows + "</table>"
+            + "<h2>By model</h2><div class='scroll'><table><tr><th>Model</th><th>Tokens</th><th>Energy (central)</th><th>API price</th></tr>" + rows + "</table></div>"
             + "<h2>Receipt</h2><pre class='receipt'>" + report.html.escape(
-                report.receipt(f"last 30 days · {date.today().isoformat()}", s30, factors, bill=bill)) + "</pre>")
+                report.receipt(f"last 30 days · {date.today().isoformat()}", s30, factors, bill=bill, signoff=signoff)) + "</pre>")
     path = os.path.join(ledger.home(), "report.html")
     with open(path, "w", encoding="utf-8") as f:
-        f.write(report.page("Your AI footprint", "Last 30 days of your coding agents, computed on this machine", body, factors))
+        f.write(report.page("The auditor's report", "Last 30 days of your coding agents, computed on this machine", body, factors))
     print(path)
     if "--open" in args:
         open_page("file://" + path)
@@ -374,27 +412,29 @@ def cmd_mute(args):
     days = 7 if "--week" in args else 3650 if "--forever" in args else 1
     until = (date.today() + timedelta(days=days - 1)).isoformat()
     _set_config(muted_until=until)
-    print(f"Muted until end of {until}. The trees will wait.")
+    print("Muted for good. The auditor packs a small box and leaves. `unmute` brings them back." if days > 365
+          else f"Muted until end of {until}. The trees will wait.")
 
 
 def cmd_fancy(args):
     from . import popup
     choice = (args or ["on"])[0]
     if choice not in ("on", "off", "stage", "glass", "float", "scene", "editor"):
-        sys.exit("fancy must be on, off, stage, glass, float, scene or editor")
+        sys.exit("scenes must be on, off, stage, glass, float, scene or editor")
     style = {"on": popup.best_style(), "stage": "stage", "glass": "glass", "scene": "scene", "float": "float", "editor": "editor"}.get(choice)
     _set_config(fancy=style or False)
-    print({"stage": "Fancy mode on: scenes now play along the bottom of your IDE window. Still zero tokens."
+    print({"stage": "Scenes on: they play along the bottom of your IDE window. Still zero tokens."
                     + (" New on macOS: if nothing appears, go back with scenes float and tell us."
                        if sys.platform == "darwin" else "" if popup.best_style() == "stage"
                        else " (Windows and macOS only; here it plays in a frame.)"),
            "glass": "Glass on: like stage, and the water bends the text under it (Windows). It copies that part of the "
                     "screen in memory while it plays, never to disk. Still zero tokens.",
-           "scene": "Fancy mode on: milestones now arrive with a framed scene. Still zero tokens.",
-           "float": "Fancy mode on: scenes now float over your screen, no frame. Still zero tokens.",
-           "editor": "Fancy mode on: scenes play inside the Claude app's Code tab, or in VS Code with the Thirsty "
+           "scene": "Scenes on: each milestone arrives with one, in a small frame. Still zero tokens.",
+           "float": "Scenes on: they float over your screen, no frame. Still zero tokens.",
+           "editor": "Scenes on: they play inside the Claude app's Code tab, or in VS Code with the Thirsty "
                      "Tokens extension. Still zero tokens."}.get(
-        style, "Fancy mode off. Text only, like a civilised auditor."))
+        style, "Scenes off. Text only, like a civilised auditor.")
+          + (" Can't wait for one? Add preview instead of on." if style in POPUPS else ""))
 
 
 def switched_on(name, args):
@@ -489,12 +529,20 @@ def on_off(value):
     return "on" if value else "off"
 
 
+def muted_note(cfg):
+    if not muted(cfg):
+        return ""
+    if cfg["muted_until"] > (date.today() + timedelta(days=365)).isoformat():
+        return " and muted for good"
+    return f" and muted until end of {cfg['muted_until']}"
+
+
 def cmd_auditor(args):
     args = [a.lower() for a in args]
     if args in (["tips"], ["roast"]):
         args = []  # no guess: roasts cost tokens
     cfg = read_config()
-    state = (f"The auditor is {cfg['mode']}" + (f" and muted until end of {cfg['muted_until']}" if muted(cfg) else "")
+    state = (f"The auditor is {cfg['mode']}" + (muted_note(cfg))
              + f". Tips: {on_off(cfg['tips'])}. Live roasts: {on_off(cfg['roast'])}.")
     menu(args, state, {k: [k] for k in ("gentle", "evil", "mute", "unmute", "tips", "roast")},
          """  gentle, evil      the tone
@@ -521,7 +569,7 @@ def cmd_scenes(args):
   float             in the corner, no background
   scene             in a small frame
   editor            inside the Claude app or VS Code, no pop-up
-  preview bear      play one now: tree, lake, glacier, squirrel, bear or papers""")
+  preview bear      play one now: tree, lake, glacier, squirrel, bear, duck, papers""")
 
 
 def cmd_display(args):
@@ -544,18 +592,13 @@ ALIASES = {"evil": ["mode", "evil"], "gentle": ["mode", "gentle"], "statusline":
            "today": ["receipt", "today"], "week": ["receipt", "week"], "month": ["receipt", "month"]}
 
 HELP = """Thirsty Tokens: the environmental receipt for your tokens
-  receipt [today|week|month]   print a receipt (also: today, week, month)
-  report [--open]              30 days as a page, ~/.footprint/report.html
-  auditor                      tone, mute, tips and live roasts
-  scenes                       pixel-art scenes at milestones: styles and preview
-  display                      the companion by the clock, and the status line
-  team <spend.csv> [--roast] [--period LABEL] [--out DIR] [--k 5]
-                               team page from the claude.ai spend export
-  team --api [--days 30] [--roast] [--out DIR]
-                               team page live from the Enterprise Analytics API
-                               (key in FOOTPRINT_ANALYTICS_KEY)
-auditor, scenes and display show their options when typed alone. The older short forms still
-work: gentle, evil, mute, unmute, tips, roast, fancy, popup, watch, statusline."""
+  today, week, month   the receipt
+  report --open        30 days as a page in your browser
+  auditor              tone, mute, tips and live roasts
+  scenes               pixel art at milestones: styles and preview
+  display              the companion by the clock, and the status line
+  team                 an anonymous page for a whole team
+auditor, scenes, display and team explain themselves when typed alone."""
 
 
 def main(argv=None):
@@ -570,7 +613,7 @@ def main(argv=None):
     argv = ALIASES.get(argv[0], [argv[0]]) + argv[1:]
     cmd = COMMANDS.get(argv[0])
     if cmd is None:
-        print(HELP)
+        print(HELP if argv[0] in ("help", "--help", "-h") else f"There is no '{argv[0]}' command.\n\n{HELP}")
         return
     if argv[0] in ("hook", "answer", "prompt"):
         try:

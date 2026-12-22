@@ -9,6 +9,8 @@ const Module = require("module");
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "footprint-vscode-"));
 process.env.FOOTPRINT_HOME = dir;
 const posted = [];
+const infos = [];
+const opened = [];
 const shown = [];
 const notes = [];
 const config = { home: "", statusBar: true, scenes: true };
@@ -17,7 +19,8 @@ const store = {};
 
 const fake = {
   StatusBarAlignment: { Right: 2 },
-  Uri: { joinPath: (u, ...p) => ({ fsPath: path.join(u.fsPath, ...p) }) },
+  Uri: { joinPath: (u, ...p) => ({ fsPath: path.join(u.fsPath, ...p) }), parse: (u) => u },
+  env: { openExternal: (u) => { opened.push(u); return Promise.resolve(true); } },
   window: {
     state: { focused: true },
     createStatusBarItem: () => ({ text: "", visible: false, show() { this.visible = true; }, hide() { this.visible = false; }, dispose() {} }),
@@ -51,6 +54,15 @@ function milestone(m) {
   fs.writeFileSync(path.join(dir, "last-milestone.json"), JSON.stringify(m));
 }
 
+// Before the plugin has run, the bar and the panel say so instead of hiding.
+{
+  const fresh = ext.activate({ extensionUri: { fsPath: dir }, subscriptions: [], globalState: { get: () => undefined, update: async () => {} } });
+  assert.strictEqual(fresh.bar.text, "💧 set up");
+  fs.writeFileSync(path.join(dir, "ledger.sqlite"), "");
+  fresh.refreshBar();
+  assert.strictEqual(fresh.bar.text, "💧 dry so far");
+}
+
 // An old milestone on disk at start-up is not played again.
 milestone({ time: now(-3600), text: "old news", tier: 1, mode: "gentle", scene: "lake" });
 fs.writeFileSync(path.join(dir, `statusline-${today()}.txt`), "Today: 💧 4.2 L of water · 🌳 310 g CO2 ▂▆ · A quip.");
@@ -74,7 +86,7 @@ const view = {
     cspSource: "vscode-resource:",
     asWebviewUri: (u) => ({ toString: () => "vscode-resource:" + u.fsPath.replace(/\\/g, "/") }),
     onDidReceiveMessage: (f) => { onMessage = f; },
-    postMessage: (m) => { posted.push(m); return Promise.resolve(true); },
+    postMessage: (m) => { (m.info ? infos : posted).push(m.info || m); return Promise.resolve(true); },
   },
   show: (keep) => shown.push(keep),
   onDidDispose: () => {},
@@ -84,6 +96,14 @@ assert.match(view.webview.html, /default-src 'none'/);
 assert.doesNotMatch(view.webview.html, /unsafe-(inline|eval)/);
 onMessage({ ready: true });
 assert.deepStrictEqual(posted.pop(), { scene: "squirrel", tier: 1, mode: "gentle", text: "First one.", play: true });
+
+// The panel shows today's numbers, plays a scene on request, and links to the set-up steps.
+assert.deepStrictEqual(infos.pop(), { line: "Today: 💧 4.2 L of water · 🌳 310 g CO2 ▂▆ · A quip.", setup: false });
+onMessage({ preview: true });
+const shownScene = posted.pop();
+assert.ok(shownScene.play && fs.existsSync(path.join(__dirname, "..", "media", shownScene.scene + ".png")));
+onMessage({ setup: true });
+assert.match(opened.pop(), /^https:\/\/github\.com\/TheMattHub\/footprint/);
 
 // A milestone while no window has focus waits, then plays when this window gets focus.
 fake.window.state.focused = false;
