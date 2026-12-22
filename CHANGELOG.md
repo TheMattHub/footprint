@@ -3,6 +3,14 @@
 The plugin and the VS Code extension have their own version numbers. The extension's changes are in
 [vscode/CHANGELOG.md](vscode/CHANGELOG.md).
 
+## Plugin 0.9.1 (unreleased)
+
+- The companion no longer skips the scene of a milestone passed while it was closed or restarting.
+- After an update that counts fewer milestones than before, the chat messages no longer stay silent until the
+  count catches up.
+- The companion's scenes play on the screen you are working on, not always on the main one.
+- A pop-up that fails says why in `~/.footprint/error.log`.
+
 ## Plugin 0.9.0 (unreleased)
 
 - The receipt and the 30-day report show what the tokens would cost at the official API list prices, in

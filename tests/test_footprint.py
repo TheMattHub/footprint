@@ -683,6 +683,13 @@ class TestFancy(Env):
             self.assertEqual(last["style"], fancy or None)
             self.assertIn(last["text"], json.loads(out.getvalue())["systemMessage"])
 
+    @unittest.skipUnless(sys.platform.startswith("win"), "Windows screens")
+    def test_companion_scene_goes_to_the_screen_in_use(self):
+        from footprint import popup
+        left, top, right, bottom = popup.active_screen()
+        self.assertGreater(right - left, 400)
+        self.assertGreater(bottom - top, 300)
+
     def test_popup_follows_the_ide_window(self):
         from footprint import popup
         # IDE on a second screen to the left of the main one: bottom-right corner of the IDE.
