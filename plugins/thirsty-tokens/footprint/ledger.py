@@ -30,6 +30,8 @@ def connect():
         CREATE TABLE IF NOT EXISTS msgs (id TEXT PRIMARY KEY, day TEXT, model TEXT,
             input INT, output INT, cache_write INT, cache_read INT);
         CREATE INDEX IF NOT EXISTS msgs_day ON msgs(day);
+        CREATE TABLE IF NOT EXISTS billing (id TEXT PRIMARY KEY, cache_write_1h INT, fast INT);
+        CREATE TABLE IF NOT EXISTS billing_files (path TEXT PRIMARY KEY, offset INT);
         CREATE TABLE IF NOT EXISTS files (path TEXT PRIMARY KEY, offset INT, mtime REAL);
         CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT);
         """
@@ -158,6 +160,16 @@ def _gemini(obj, _state):
             int(t.get("output") or 0) + int(t.get("thoughts") or 0), 0, cached)
 
 
+def _billing(obj):
+    """What changes a Claude message's price but not its token counts: how much of the cache write is
+    kept for an hour (dearer than five minutes), and fast mode. None for the usual case."""
+    u = obj["message"]["usage"]
+    split = u.get("cache_creation")
+    hour = int(split.get("ephemeral_1h_input_tokens") or 0) if isinstance(split, dict) else 0
+    fast = int(u.get("speed") == "fast")
+    return (hour, fast) if hour or fast else None
+
+
 def parse(obj, state):
     """Any tool's log line -> record or None. The line's own shape says which tool wrote it, so
     files need no classifying (Gemini subagent logs, for one, have no telltale name)."""
@@ -174,6 +186,23 @@ ON CONFLICT(id) DO UPDATE SET
   input=MAX(input, excluded.input), output=MAX(output, excluded.output),
   cache_write=MAX(cache_write, excluded.cache_write), cache_read=MAX(cache_read, excluded.cache_read)
 """
+
+
+# A table of its own, not columns of msgs: a session still running an older version keeps writing its
+# seven columns there.
+UPSERT_BILLING = """
+INSERT INTO billing VALUES (?,?,?)
+ON CONFLICT(id) DO UPDATE SET cache_write_1h=MAX(cache_write_1h, excluded.cache_write_1h), fast=MAX(fast, excluded.fast)
+"""
+
+
+def _new_lines(path, offset):
+    """(complete lines after offset, the offset after them). A half-written last line waits for next time."""
+    with open(path, "rb") as f:
+        f.seek(offset)
+        chunk = f.read()
+    end = chunk.rfind(b"\n") + 1
+    return chunk[:end].splitlines(), offset + end
 
 
 def ingest_file(db, path):
@@ -193,11 +222,8 @@ def ingest_file(db, path):
     state = (kv_get(db, key, {}) if offset else {}) or {}
     state.setdefault("file", os.path.splitext(os.path.basename(path))[0])
     n = 0
-    with open(path, "rb") as f:
-        f.seek(offset)
-        chunk = f.read()
-    end = chunk.rfind(b"\n") + 1  # leave a half-written last line for next time
-    for raw in chunk[:end].splitlines():
+    lines, offset = _new_lines(path, offset)
+    for raw in lines:
         try:
             obj = json.loads(raw.decode("utf-8", "replace"))
             rec = parse(obj, state) if isinstance(obj, dict) else None
@@ -208,11 +234,37 @@ def ingest_file(db, path):
             n += 1
     if len(state) > 1:  # only Codex files carry state beyond their name
         kv_set(db, key, state)
-    db.execute("INSERT OR REPLACE INTO files VALUES (?,?,?)", (pk, offset + end, st.st_mtime))
+    db.execute("INSERT OR REPLACE INTO files VALUES (?,?,?)", (pk, offset, st.st_mtime))
     return n
 
 
-def scan(db, root, max_age_days=None):
+def ingest_billing(db, path):
+    """Like ingest_file, but only what the prices need, from Claude Code logs, with read offsets of its own.
+    So it catches up on logs that an older version, or a session still running one, has already counted,
+    and it can never change a token count."""
+    size, pk = os.path.getsize(path), path_key(path)
+    row = db.execute("SELECT offset FROM billing_files WHERE path=?", (pk,)).fetchone()
+    offset = row[0] if row and row[0] <= size else 0
+    if row and offset == size:
+        return 0
+    lines, offset = _new_lines(path, offset)
+    n = 0
+    with db:  # file by file: the first run reads a month of logs, and a hook may be waiting to write
+        for raw in lines:
+            try:
+                obj = json.loads(raw.decode("utf-8", "replace"))
+                rec = _claude(obj, None)
+                extra = rec and _billing(obj)
+            except (ValueError, TypeError, AttributeError, KeyError):
+                extra = None  # the tokens still count, at the usual price
+            if extra:
+                db.execute(UPSERT_BILLING, (rec[0],) + extra)
+                n += 1
+        db.execute("INSERT OR REPLACE INTO billing_files VALUES (?,?)", (pk, offset))
+    return n
+
+
+def scan(db, root, max_age_days=None, ingest=ingest_file):
     """Ingest every .jsonl under root (recursively), optionally only recently modified ones."""
     cutoff = time.time() - max_age_days * 86400 if max_age_days else 0
     n = 0
@@ -222,7 +274,7 @@ def scan(db, root, max_age_days=None):
                 p = os.path.join(d, name)
                 try:
                     if os.path.getmtime(p) >= cutoff:
-                        n += ingest_file(db, p)
+                        n += ingest(db, p)
                 except OSError:
                     pass
     return n
@@ -238,6 +290,21 @@ def totals(db, since_day, until_day=None):
     ).fetchall()
     return {m: {"input": a or 0, "output": b or 0, "cache_write": c or 0, "cache_read": d or 0}
             for m, a, b, c, d in rows}
+
+
+def billed(db, since_day, thresholds):
+    """Rows (model, day, over, fast, tokens) for pricing. Some prices depend on the size of each request's
+    prompt; over is the highest of the thresholds it went past, or 0."""
+    size = "(input + cache_write + cache_read)"
+    over = "CASE " + "".join(f"WHEN {size} > {int(t)} THEN {int(t)} " for t in sorted(thresholds, reverse=True)) + "ELSE 0 END"
+    rows = db.execute(
+        f"SELECT model, day, {over if thresholds else 0} AS over_size, COALESCE(fast, 0) AS is_fast, SUM(input), SUM(output), "
+        "SUM(cache_write), SUM(cache_read), SUM(COALESCE(cache_write_1h, 0)) "
+        "FROM msgs LEFT JOIN billing USING (id) WHERE day >= ? GROUP BY model, day, over_size, is_fast",
+        (since_day,),
+    ).fetchall()
+    return [(m, day, o, bool(f), {"input": a, "output": b, "cache_write": c, "cache_read": d, "cache_write_1h": h})
+            for m, day, o, f, a, b, c, d, h in rows]
 
 
 def daily(db, days):

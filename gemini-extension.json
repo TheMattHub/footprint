@@ -1,5 +1,5 @@
 {
   "name": "thirsty-tokens",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "description": "An environmental receipt for your tokens: estimated energy, water and CO2e, with gentle or evil commentary. Local only, zero model tokens by default."
 }

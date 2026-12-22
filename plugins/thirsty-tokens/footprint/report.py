@@ -2,7 +2,7 @@
 import html
 from datetime import date
 
-from . import core
+from . import core, prices
 
 
 def summarize(tokens_by_model, factors):
@@ -27,13 +27,24 @@ def summarize(tokens_by_model, factors):
             "per_model": per_model, "values": core.values(imp, factors, total)}
 
 
-def receipt(title, s, factors, width=46):
+def price_rows(bill, width):
+    """The receipt's dollar lines: total first, then each model."""
+    def row(name, cost):
+        cost = prices.fmt(cost)
+        room = width - len(cost) - 1
+        return (name if len(name) <= room else name[:room - 1] + "…").ljust(room) + " " + cost
+    return [row("API price", bill["total"]),
+            *(row("  " + m, c) for m, c in bill["models"])]
+
+
+def receipt(title, s, factors, width=46, bill=None):
     imp, v = s["impact"], s["values"]
     line = "-" * width
     rows = [
         "THIRSTY TOKENS".center(width), title.center(width), line,
         *(f"{t.replace('_', ' '):<22}{s['by_type'][t]:>24,}" for t in core.TOKEN_TYPES),
         line,
+        *(price_rows(bill, width) + [line] if bill else []),
         f"{'energy':<10}{core.fmt_band({k: x / 1000 for k, x in imp['wh'].items()}, 'kWh', 2):>36}",
         f"{'CO2e':<10}{core.fmt_band({k: x / 1000 for k, x in imp['co2_g'].items()}, 'kg', 2):>36}",
         f"{'water':<10}{core.fmt_band(imp['water_l'], 'L'):>36}",
@@ -45,6 +56,10 @@ def receipt(title, s, factors, width=46):
     ]
     if s["unknown_tokens"]:
         rows.append(f"  {s['unknown_tokens']:,} tokens from unknown models not estimated")
+    if bill:
+        rows.append(f"  API list prices of {bill['revision']} · not your bill if you have a subscription")
+        if any(c is None for _, c in bill["models"]):
+            rows.append("  'no price': not in our price list, so not in the total")
     rows += [f"  factors {factors['revision']} · water scope: {factors['water_scope']}",
              "  estimates, not measurements · central (low–high)", "THANK YOU, COME AGAIN".center(width)]
     return "\n".join(rows)
@@ -64,7 +79,7 @@ td,th{padding:.4rem .7rem;text-align:left;border-bottom:1px solid #e6ece8}th{bac
 """
 
 
-def cards(s):
+def cards(s, bill=None):
     v, imp = s["values"], s["impact"]
     w = imp["water_l"]
     c = imp["co2_g"]
@@ -74,6 +89,8 @@ def cards(s):
         (f"{v['kwh']} kWh", f"energy · range {imp['wh']['low']/1000:,.2f}–{imp['wh']['high']/1000:,.2f}"),
         (f"{v['co2_kg']} kg", f"CO2e · range {c['low']/1000:,.1f}–{c['high']/1000:,.1f}"),
     ]
+    if bill:
+        items.append((prices.fmt(bill["total"]), "at API list prices · not a subscription's bill"))
     return '<div class="cards">' + "".join(
         f'<div class="card"><b>{html.escape(a)}</b><small>{html.escape(b)}</small></div>' for a, b in items) + "</div>"
 

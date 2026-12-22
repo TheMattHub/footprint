@@ -6,7 +6,7 @@ Thanks for helping. Thirsty Tokens is small on purpose; this page says what fits
 
 Likely to be merged:
 - **New tone-pack lines** (gentle, evil, team). Plain text, one line per message. Roast the usage, never the person: no jokes about identity, looks, intelligence or ability, and nothing about death, self-harm or harm to people or animals.
-- **Better factors**, with a source: a published energy, water or grid figure, or an official model price. Put the URL in `plugins/thirsty-tokens/data/factors.json` and bump its `revision`.
+- **Better factors**, with a source: a published energy, water or grid figure, or an official model price. Put the URL in `plugins/thirsty-tokens/data/factors.json` and bump its `revision`. A new or changed API price goes in `data/prices.json` the same way.
 - **A reader for another tool's local usage log**, if that tool writes exact token counts to disk by default. One parser function in `ledger.py`, synthetic fixtures with real field shapes, a test.
 - **Fixes**, especially on macOS and Linux (the pop-ups are tested on Windows only).
 

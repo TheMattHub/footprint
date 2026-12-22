@@ -179,6 +179,8 @@ High is Simon P. Couch's deliberately pessimistic Claude Code estimate; central 
 
 These are estimates, not measurements. Factor sources: [Couch](https://www.simonpcouch.com/blog/2026-01-20-cc-impact/), [Microsoft Research](https://www.microsoft.com/en-us/research/?p=1150769), [Google](https://cloud.google.com/blog/products/infrastructure/measuring-the-environmental-impact-of-ai-inference), [centrail via TechBytes](https://techbytes.app/posts/how-to-estimate-claude-codes-carbon-footprint/), [US EPA](https://www.epa.gov/energy/greenhouse-gas-equivalencies-calculator-calculations-and-references).
 
+**Dollars.** The receipt also shows what the tokens would cost at each vendor's official API list price, in total and per model. With a subscription that is a comparison, not your bill. Input, output, cache writes (five minutes and one hour) and cache reads each have their own price, and long prompts and Claude's fast mode are priced as the vendors do. The prices are in [`prices.json`](plugins/thirsty-tokens/data/prices.json), with their date, sources and what they leave out, and change only when the plugin is updated. A model that is not in the list says "no price" and stays out of the total.
+
 ## Privacy
 
 - Personal data never leaves your machine; `~/.footprint/` holds token counters per message id, session ids, your settings and a one-way hash of each log file's path: never prompts, code or project names. (An `error.log` there, written only when something fails, can name a file.)

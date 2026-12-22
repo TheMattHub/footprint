@@ -22,7 +22,8 @@ In Gemini CLI: `gemini extensions install https://github.com/TheMattHub/footprin
 
 In Claude Code (in Codex type `thirsty`, in Gemini CLI `/thirsty`):
 
-- `/thirsty-tokens:thirsty` prints today's receipt; add `week` or `month` for longer periods.
+- `/thirsty-tokens:thirsty` prints today's receipt; add `week` or `month` for longer periods. It includes what
+  the tokens would cost at official API prices, in total and per model.
 - `/thirsty-tokens:display statusline` adds today's water and CO2 to your status line.
 - `/thirsty-tokens:report` opens a 30-day report, made on your machine.
 - `/thirsty-tokens:scenes` lists the pixel-art scenes and their previews.
