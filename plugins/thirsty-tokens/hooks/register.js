@@ -39,7 +39,7 @@ async function refresh($, afterTurn) {
   const d = new Date(await $.clock.now())
   const day = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
   const text = await readText($, `${home}/statusline-${day}.txt`)
-  const now = text && text.startsWith('Today:') ? text : '' // the other text says that Thirsty Tokens is muted
+  const now = text && text.startsWith('Today:') ? text : '' // an older version wrote "muted" here
   // An empty file is one the hook is writing right now: keep the line until the next look.
   if (text !== '' && now !== line) {
     line = now

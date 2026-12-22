@@ -8,6 +8,7 @@ nothing happens and the text message stays the only one.
 Frames are pure functions (`frame(scene, t, tier, mode)` -> rows of colours), so tests and
 previews need no display.
 """
+import importlib.util
 import json
 import math
 import os
@@ -353,6 +354,20 @@ def can_show():
     return bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
 
 
+def has_tk():
+    try:
+        return importlib.util.find_spec("_tkinter") is not None
+    except (ImportError, ValueError):
+        return False
+
+
+def can_play():
+    """Whether scenes may be on for a new user: there is a display here, not at the other end of an
+    SSH connection, something to draw with, and nobody (a company, a test) has set FOOTPRINT_SCENES=off."""
+    return (os.environ.get("FOOTPRINT_SCENES", "").lower() != "off" and can_show() and not os.environ.get("SSH_CONNECTION")
+            and (sys.platform.startswith("win") or has_tk()))
+
+
 def active_window():
     """(left, top, right, bottom) of the window in front, read when the hook fires: that is the
     IDE or terminal that just showed the reply. Windows only (ctypes); None elsewhere or on error."""
@@ -505,7 +520,8 @@ def launch(text, tier, mode, scene=None, style="scene", on_screen=False):
     """Start the pop-up as a detached process and return at once. Never raises. on_screen: in the corner
     of the screen in use, not of the window in front."""
     try:
-        if not can_show() or presenting():
+        # Only Windows and the Mac's stage draw without tkinter.
+        if not can_show() or presenting() or not (sys.platform.startswith("win") or style == "stage" or has_tk()):
             return False
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         spec = {"text": text, "tier": tier, "mode": mode, "scene": scene, "style": style,
@@ -635,9 +651,10 @@ def main(args):
             log_error()  # a pop-up that cannot open just does not appear
         return
     scene = next((a for a in args if a in DRAW), None) or random.choice(SCENES)
-    from .cli import read_config
+    from .cli import read_config, scene_style
     cfg = read_config()
-    mine = cfg["fancy"] if cfg["fancy"] in ("stage", "glass", "float", "scene") else best_style()
+    chosen = scene_style(cfg)
+    mine = chosen if chosen in ("stage", "glass", "float", "scene") else best_style()
     style = next((a[2:] for a in args if a in ("--stage", "--glass", "--float", "--scene")), None) or mine
     text = ("Preview only. The real ones come with numbers. And opinions." if cfg["mode"] == "evil"
             else "Preview: this is how a milestone looks. No water was billed for it.")
@@ -645,4 +662,4 @@ def main(args):
         where = "along the bottom" if style in ("stage", "glass") else "in the corner"
         print(f"Playing '{scene}' ({style}) {where} of this window.")
     else:
-        print("No display here (SSH or a headless machine), so no pop-up; the text messages still work.")
+        print("No pop-up here: no display (SSH, or a headless machine), Python has no tkinter, or something is full-screen; the text messages still work.")

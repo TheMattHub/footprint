@@ -77,7 +77,7 @@ assert.deepEqual((await h.draw("terminal")).texts, []);
 assert.deepEqual((await h.draw("vscode")).texts, []);
 assert.deepEqual((await h.draw("desktop", { hasSurvey: true })).texts, []);
 
-// Yesterday's line is not today's; a muted Thirsty Tokens shows nothing; nothing redraws while nothing changes.
+// Yesterday's line is not today's; a text that is not today's numbers shows nothing; nothing redraws while nothing changes.
 let files = { "statusline-2026-12-21.txt": LINE };
 h = await host(files);
 assert.deepEqual((await h.draw()).texts, []);

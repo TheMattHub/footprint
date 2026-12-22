@@ -27,7 +27,7 @@ In Claude Code (in Codex type `thirsty`, in Gemini CLI `/thirsty`):
 - `/thirsty-tokens:display statusline` adds today's water and CO2 to your status line.
 - `/thirsty-tokens:report` opens a 30-day report, made on your machine.
 - `/thirsty-tokens:scenes` lists the pixel-art scenes and their previews.
-- `/thirsty-tokens:auditor mute` silences the messages; `evil`, `gentle` and `tips off` after the same command change them.
+- `/thirsty-tokens:auditor mute` silences the messages and scenes, and keeps the numbers; `evil`, `gentle` and `tips off` after the same command change them.
 
 ## What it runs, reads and sends
 
@@ -50,7 +50,8 @@ In Claude Code (in Codex type `thirsty`, in Gemini CLI `/thirsty`):
   - `auditor roast on` runs `claude -p` with today's numbers to write a fresh line, about 1,300 tokens each.
   - `team --api` reads the Claude Enterprise Analytics API with a key the organization's owner provides. The
     key is never stored.
-- **`scenes on`** opens a small pixel-art window at milestones. Only the `glass` style copies a strip of the
+- **Scenes** open a small pixel-art window: one after your first reply, then at most five a day. `scenes off` stops
+  them, `scenes on` plays one at every milestone. Only the `glass` style copies a strip of the
   screen, in memory, to bend the picture; it is never saved or sent.
 - **`display statusline`** edits `~/.claude/settings.json`, and only when you have no status line yet.
 

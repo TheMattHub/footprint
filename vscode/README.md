@@ -29,7 +29,7 @@ makes no network calls.
 2. Install this extension.
 
 The extension needs the plugin; the plugin works without it. If the plugin's own pop-ups are on
-(`/thirsty-tokens:scenes on`), they play the scene and the panel stays where it is. To have the scene in the
+(they are for new users; see `/thirsty-tokens:scenes`), they play the scene and the panel stays where it is. To have the scene in the
 panel instead, run `/thirsty-tokens:scenes editor` or `scenes off`.
 
 ## Settings

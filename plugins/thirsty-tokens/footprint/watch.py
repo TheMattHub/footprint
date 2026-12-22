@@ -62,6 +62,8 @@ class Watch:
                     line = messages.pick(f"{self.mode}/milestone", bags, s["values"],
                                          self.tier if self.mode == "evil" else None)
                     ledger.kv_set(db, "bags", bags)
+                    if cfg["fancy"] == "auto" and not cli.auto_dose(db):
+                        line = None
         finally:
             db.close()
         if (today, text) != (self.day, self.text):
