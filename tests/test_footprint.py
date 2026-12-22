@@ -374,7 +374,8 @@ class TestHook(Env):
     def test_typed_grammar(self):
         for text in ("thirsty", "Thirsty today", "thirsty report --open", "thirsty mute --week", "thirsty mode evil",
                      "thirsty fancy glass", "thirsty fancy off", "thirsty popup bear --stage", "thirsty tips off",
-                     "thirsty team --api --days 30", "thirsty team spend.csv --roast", 'thirsty team "my spend.csv"'):
+                     "thirsty team --api --days 30", "thirsty team spend.csv --roast", 'thirsty team "my spend.csv"',
+                     "thirsty watch", "thirsty watch stop"):
             self.assertTrue(cli.TYPED_COMMAND.fullmatch(text), text)
 
     @unittest.skipUnless(shutil.which("node"), "needs Node")
@@ -713,6 +714,7 @@ class TestWatch(Env):
             tray.Tray(watch.Watch(), watch.name())
         self.assertTrue(watch.running())  # the second one did not take the first one's lock
         t.tick()
+        self.assertTrue(t.added)  # Windows took the icon
         self.assertTrue(t.state.text.startswith("Today:"))
         self.assertTrue(t.data().tip.startswith("Thirsty Tokens\nToday:"))
         with mock.patch("sys.stdout", io.StringIO()):
@@ -725,7 +727,13 @@ class TestWatch(Env):
 
     @unittest.skipUnless(sys.platform.startswith("win"), "Windows tray")
     def test_companion_starts_and_stops_as_its_own_process(self):
-        from footprint import watch
+        from footprint import tray, watch
+
+        def window():
+            end = time.time() + 20
+            while not tray.user32.FindWindowW(watch.name(), None) and time.time() < end:
+                time.sleep(0.2)
+            return tray.user32.FindWindowW(watch.name(), None)
 
         def wait(want):
             end = time.time() + 20
@@ -736,13 +744,24 @@ class TestWatch(Env):
         with mock.patch("sys.stdout", io.StringIO()) as out:
             cli.main(["watch"])
             self.assertTrue(wait(True))
+            first = window()
+            cli.main(["watch"])
+            self.assertIn("restarted", out.getvalue())
+            self.assertNotEqual(window(), first)
             end = time.time() + 20  # the window comes just after the lock
             while "closed" not in out.getvalue() and time.time() < end:
                 cli.main(["watch", "stop"])
                 time.sleep(0.2)
         self.assertIn("closed", out.getvalue())
         self.assertTrue(wait(False))
-        time.sleep(1)  # Windows keeps the data folder busy until the process is really gone
+        home, end = os.environ["FOOTPRINT_HOME"], time.time() + 20
+        while time.time() < end:  # its working folder stays busy until the process is really gone
+            try:
+                os.rename(home, home + "-moved")
+                os.rename(home + "-moved", home)
+                break
+            except OSError:
+                time.sleep(0.2)
         log = os.path.join(os.environ["FOOTPRINT_HOME"], "error.log")
         if os.path.exists(log):
             with open(log, encoding="utf-8") as f:

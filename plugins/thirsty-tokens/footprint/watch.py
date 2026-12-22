@@ -6,6 +6,7 @@ the hook, so it also counts tools that have no hook installed.
 import os
 import subprocess
 import sys
+import time
 from datetime import date
 
 from . import cli, core, ledger, messages, popup
@@ -80,13 +81,27 @@ def main(args):
             cli.log_error()
     elif args[:1] == ["stop"]:
         print("Companion closed." if tray.stop(name()) else "The companion is not running.")
-    elif running():
-        print("The companion is already running: look for the auditor's face near the clock.")
     else:
+        # Started again, it is replaced: after a plugin update the old one still runs the old code.
+        again = running()
+        end = time.time() + 10
+        while running() and time.time() < end:
+            tray.stop(name())
+            time.sleep(0.2)
+        if running():
+            sys.exit("The running companion does not answer. Quit it from its menu near the clock, then try again.")
         os.makedirs(ledger.home(), exist_ok=True)
         # Its folder is the data folder: the project it was started from can still be moved or deleted.
-        subprocess.Popen([sys.executable, ROOT, "watch", "--run"], cwd=ledger.home(), close_fds=True,
-                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                         creationflags=0x08000000 | 0x00000200)  # no console window, own process group
-        print("Companion started: the auditor's face sits near the clock (maybe behind the ^ arrow). Click it for "
-              "today's numbers; `watch stop` closes it. It does not start with Windows.")
+        flags = 0x08000000 | 0x00000200  # no console window, own process group
+        # Out of the app's job as well, or closing the app could close the companion. Not every job lets go.
+        for extra in (0x01000000, 0):
+            try:
+                subprocess.Popen([sys.executable, ROOT, "watch", "--run"], cwd=ledger.home(), close_fds=True,
+                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                 creationflags=flags | extra)
+                break
+            except OSError:
+                if not extra:
+                    raise
+        print(f"Companion {'restarted' if again else 'started'}: the auditor's face sits near the clock (maybe behind "
+              "the ^ arrow). Click it for today's numbers; `watch stop` closes it. It does not start with Windows.")

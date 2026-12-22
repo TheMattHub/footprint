@@ -145,7 +145,7 @@ class Tray:
             user32.DestroyIcon(old)
 
     def tick(self):
-        if not os.path.isdir(watch.ROOT):  # the plugin was updated or removed under us
+        if not os.path.isdir(watch.ROOT):  # the plugin was removed under us
             user32.DestroyWindow(self.hwnd)
             return
         line = self.state.look()

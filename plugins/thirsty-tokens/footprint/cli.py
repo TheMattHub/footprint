@@ -227,7 +227,7 @@ TYPED_COMMAND = re.compile(
     r"thirsty(\s+(today|week|month|help|report(\s+--open)?|(mode\s+)?(gentle|evil)|mute(\s+--(week|forever))?|unmute"
     r"|fancy(\s+(on|off|editor|stage|glass|float|scene))?"
     r"|popup(\s+(tree|lake|glacier|squirrel|bear|papers))?(\s+--(stage|glass|float|scene))?"
-    r"|(tips|roast)(\s+(on|off))?|statusline|team\s+(--api|\S+\.csv|\"[^\"]+\.csv\")(\s+--.*)?))?", re.I)
+    r"|(tips|roast)(\s+(on|off))?|statusline|watch(\s+stop)?|team\s+(--api|\S+\.csv|\"[^\"]+\.csv\")(\s+--.*)?))?", re.I)
 
 
 def cmd_prompt(args):
@@ -434,7 +434,7 @@ HELP = """Thirsty Tokens: the environmental receipt for your tokens
                                scene in a frame; editor plays it in the Claude app or VS Code
   popup [tree|lake|glacier|squirrel|bear|papers] [--stage|--glass|--float|--scene]   preview one
   watch [stop]                 the companion: today's numbers and scenes by the clock, with no
-                               IDE or chat open (Windows)
+                               IDE or chat open (Windows); again to restart it
   tips on|off                  the auditor says when a long chat is worth a /clear (on)
   roast on|off                 live roasts: Claude writes each line (opt-in, ~1,300 tokens each)
   setup-statusline             add the status line to ~/.claude/settings.json
