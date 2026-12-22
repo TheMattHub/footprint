@@ -1,0 +1,8 @@
+# Advice when a chat has grown long (evil mode). Every line must say what to do: /clear when the task is done.
+# Placeholders: {now_k} tokens re-read per step now, {fresh_k} when the chat began, {times} the ratio, {step_ml} mL of water per step.
+{now_k} tokens re-read at every step, to remember a chat you have forgotten yourself. Type /clear.
+This chat is {times} times its starting size. It isn't context any more, it's hoarding. /clear.
+You are paying {now_k} tokens a step in nostalgia. New task, new chat: /clear.
+{step_ml} mL of water per step, just to re-read your old typos. If the task is done, /clear. If not, /compact.
+A fresh chat costs {fresh_k} a step. You chose {now_k}. The /clear command is free, unlike everything else you do.
+I had to bring a trolley for this conversation: {now_k} tokens, every single step. Finished? /clear.

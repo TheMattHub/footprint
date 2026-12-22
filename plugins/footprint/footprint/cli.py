@@ -15,8 +15,17 @@ from datetime import date, datetime, timedelta
 
 from . import core, ledger, messages, report
 
-DEFAULT_CONFIG = {"mode": "gentle", "muted_until": None, "step_wh": 200, "fancy": False, "roast": False}
+DEFAULT_CONFIG = {"mode": "gentle", "muted_until": None, "step_wh": 200, "fancy": False, "roast": False, "tips": True}
 SPARK = "▁▂▃▄▅▆▇█"
+
+
+def log_error():
+    try:
+        os.makedirs(ledger.home(), exist_ok=True)
+        with open(os.path.join(ledger.home(), "error.log"), "a", encoding="utf-8") as f:
+            f.write(traceback.format_exc())
+    except OSError:
+        pass
 
 
 def config(db):
@@ -33,8 +42,17 @@ def today_summary(db, factors):
 
 
 def day_tier(n):
-    """How heavy the day is, from today's milestone count: 1 (1-2), 2 (3-5), 3 (6+)."""
-    return 1 if n <= 2 else 2 if n <= 5 else 3
+    """How heavy the day is, from today's milestone count: 1 (1-2), 2 (3-4), 3 (5+)."""
+    return 1 if n <= 2 else 2 if n <= 4 else 3
+
+
+def milestone_count(steps):
+    """Milestones passed after `steps` times step_wh: at 1, 2.5, 5, then every doubling. Even steps
+    meant over a hundred messages on a heavy day; doubling keeps the heaviest near seven."""
+    n, at = 0, [1, 2.5, 5]
+    while steps >= (at[n] if n < 3 else 5 * 2 ** (n - 2)):
+        n += 1
+    return n
 
 
 # The auditor's face on milestone messages: it sours as the day gets heavier, meaner in evil mode.
@@ -112,7 +130,7 @@ INTRO = ("Footprint is on: it counts your tokens on this machine and costs zero 
 
 
 def cmd_hook(_args):
-    from . import roast
+    from . import advice, roast
     if os.environ.get(roast.INNER):
         return  # the live roast's own claude call: no ingest, no message, no recursion
     try:
@@ -131,30 +149,37 @@ def cmd_hook(_args):
         intro = None if ledger.kv_get(db, "intro_shown") else INTRO
         if intro:
             ledger.kv_set(db, "intro_shown", date.today().isoformat())
-        n = int(s["impact"]["wh"]["central"] // max(1, cfg["step_wh"]))
+        n = milestone_count(s["impact"]["wh"]["central"] / max(1, cfg["step_wh"]))
         ms = ledger.kv_get(db, "milestone", {})
         last = ms.get("n", 0) if ms.get("day") == date.today().isoformat() else 0
-        msg = None
+        msg = tip = None
+        bags = ledger.kv_get(db, "bags", {})
+        if cfg["tips"]:
+            try:
+                tip = advice.advise(db, data.get("transcript_path"), cfg["mode"], bags, factors)
+            except Exception:  # advice must not cost the user the milestone
+                log_error()
         if n > last:
             ledger.kv_set(db, "milestone", {"day": date.today().isoformat(), "n": n})
-            bags = ledger.kv_get(db, "bags", {})
             tier = day_tier(n) if cfg["mode"] == "evil" else None
             msg = (cfg["roast"] and roast.take(db, cfg["mode"])) or messages.pick(
                 f"{cfg['mode']}/milestone", bags, s["values"], tier)
+        if msg or tip:
             ledger.kv_set(db, "bags", bags)
     db.close()
-    lines = ([f"{face(cfg['mode'], n)} {msg}"] if msg else []) + ([intro] if intro else [])
+    lines = ([f"{face(cfg['mode'], n)} {msg}"] if msg else []) + ([f"{face(cfg['mode'], n)} {tip}"] if tip else []) + ([intro] if intro else [])
     if not lines:
         return
     print(json.dumps({"systemMessage": "\n".join(lines)}))
     sys.stdout.flush()  # the text first; the pop-up is extra and must never delay or replace it
-    if msg:
+    if msg or tip:
         from . import popup
-        scene = popup.pick_scene(day_tier(n))
+        # Both at once is rare, and only one can be played: the advice is the one worth acting on.
+        text, scene = (tip, popup.ADVICE) if tip else (msg, popup.pick_scene(day_tier(n)))
         # "editor" and off start none, and the VS Code extension, if installed, plays the scene instead.
-        started = cfg["fancy"] in ("stage", "scene", "float") and popup.launch(
-            msg, day_tier(n), cfg["mode"], scene, style=cfg["fancy"])
-        write_milestone(msg, day_tier(n), cfg["mode"], scene, bool(started))
+        started = cfg["fancy"] in ("stage", "glass", "scene", "float") and popup.launch(
+            text, day_tier(n), cfg["mode"], scene, style=cfg["fancy"])
+        write_milestone(text, day_tier(n), cfg["mode"], scene, bool(started))
     if msg and cfg["roast"]:
         roast.launch(cfg["mode"], day_tier(n))  # written now, shown at the next milestone
 
@@ -236,6 +261,7 @@ def _set_config(**kw):
         cfg.update(kw)
         ledger.kv_set(db, "config", {k: cfg[k] for k in DEFAULT_CONFIG})
         ledger.kv_set(db, "quip", {})  # pick a quip matching the new mode
+    db.close()
     return cfg
 
 
@@ -257,14 +283,23 @@ def cmd_mute(args):
 def cmd_fancy(args):
     from . import popup
     choice = (args or ["on"])[0]
-    style = {"on": popup.best_style(), "stage": "stage", "scene": "scene", "float": "float", "editor": "editor"}.get(choice)
+    style = {"on": popup.best_style(), "stage": "stage", "glass": "glass", "scene": "scene", "float": "float", "editor": "editor"}.get(choice)
     _set_config(fancy=style or False)
     print({"stage": "Fancy mode on: scenes now play along the bottom of your IDE window. Still zero tokens."
                     + ("" if popup.best_style() == "stage" else " (Windows only so far; here it floats in the corner.)"),
+           "glass": "Glass on: like stage, and the water bends the text under it (Windows). It copies that part of the "
+                    "screen in memory while it plays, never to disk. Still zero tokens.",
            "scene": "Fancy mode on: milestones now arrive with a framed scene. Still zero tokens.",
            "float": "Fancy mode on: scenes now float over your screen, no frame. Still zero tokens.",
            "editor": "Fancy mode on: scenes play inside VS Code (needs the Footprint extension). Still zero tokens."}.get(
         style, "Fancy mode off. Text only, like a civilised auditor."))
+
+
+def cmd_tips(args):
+    on = (args or ["on"])[0] != "off"
+    _set_config(tips=on)
+    print("Tips on: the auditor says when a chat has grown long enough to /clear." if on
+          else "Tips off. The auditor will watch in silence.")
 
 
 def cmd_roast(args):
@@ -325,7 +360,7 @@ def cmd_team(args):
 COMMANDS = {
     "hook": cmd_hook, "answer": cmd_answer, "receipt": cmd_receipt, "report": cmd_report, "mode": cmd_mode,
     "mute": cmd_mute, "unmute": cmd_unmute, "setup-statusline": cmd_setup_statusline, "team": cmd_team,
-    "fancy": cmd_fancy, "popup": cmd_popup, "roast": cmd_roast, "roast-prepare": cmd_roast_prepare,
+    "fancy": cmd_fancy, "popup": cmd_popup, "tips": cmd_tips, "roast": cmd_roast, "roast-prepare": cmd_roast_prepare,
 }
 ALIASES = {"evil": ["mode", "evil"], "gentle": ["mode", "gentle"], "statusline": ["setup-statusline"],
            "today": ["receipt", "today"], "week": ["receipt", "week"], "month": ["receipt", "month"]}
@@ -335,11 +370,13 @@ HELP = """footprint: the environmental receipt for your tokens
   report [--open]              write ~/.footprint/report.html
   mode gentle|evil             choose the tone (also: gentle, evil)
   mute [--week|--forever]      silence messages; unmute to undo
-  fancy on|stage|float|scene|editor|off
+  fancy on|stage|glass|float|scene|editor|off
                                milestones also play a pixel-art scene (zero tokens): stage plays
-                               along the bottom of the IDE window (Windows), float in the corner,
+                               along the bottom of the IDE window (Windows), glass also bends the
+                               text under water, float plays in the corner,
                                scene in a frame; editor leaves it to the VS Code extension
-  popup [tree|lake|glacier|squirrel|bear] [--stage|--float|--scene]   preview one
+  popup [tree|lake|glacier|squirrel|bear] [--stage|--glass|--float|--scene]   preview one
+  tips on|off                  the auditor says when a long chat is worth a /clear (on)
   roast on|off                 live roasts: Claude writes each line (opt-in, ~1,300 tokens each)
   setup-statusline             add the status line to ~/.claude/settings.json
   team <spend.csv> [--roast] [--period LABEL] [--out DIR] [--k 5]
@@ -367,11 +404,6 @@ def main(argv=None):
         try:
             cmd(argv[1:])
         except Exception:  # never break the user's session
-            try:
-                os.makedirs(ledger.home(), exist_ok=True)
-                with open(os.path.join(ledger.home(), "error.log"), "a", encoding="utf-8") as f:
-                    f.write(traceback.format_exc())
-            except OSError:
-                pass
+            log_error()
         return
     cmd(argv[1:])

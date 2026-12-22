@@ -5,16 +5,17 @@ the bottom edge to speak. The overlay sits just above the IDE in the window orde
 it), follows it when it moves, and lets every click through.
 
 Two halves: `ops(...)` is a pure function of time that returns what to draw (tests need no display);
-`play(...)` draws it with GDI, whose AlphaBlend does the per-pixel transparency Tk cannot. Windows only;
-popup.py falls back to the "float" style elsewhere.
+`play(...)` draws it with what the system offers for per-pixel transparency, which Tk cannot do: gdi.py on
+Windows, quartz.py on macOS. popup.py falls back to the "float" style elsewhere.
 """
 import functools
 import math
 import random
+import sys
 import time
 
-from .art import BATT_PAL, BEAR, BEAR_PAL, BURNT_PAL, FLAME_A, FLAME_B, FLAME_PAL, PINE, PINE_PAL, SQ, SQ_PAL, VBATT
-from .popup import ease, face_pal, face_rows, mix, phase
+from .art import BATT_PAL, BEAR, BEAR_PAL, BURNT_PAL, FLAME_A, FLAME_B, FLAME_PAL, PAPER, PAPER_PAL, PINE, PINE_PAL, SQ, SQ_PAL, VBATT
+from .popup import ADVICE, ease, face_pal, face_rows, mix, phase
 
 PLAY_S = 8.0            # the scene; the auditor stays as long as the line takes to read
 FPS = 30
@@ -114,6 +115,7 @@ def sprite(name):
         "battery": lambda: solid(VBATT, BATT_PAL),
         "bear": lambda: solid(BEAR, BEAR_PAL),
         "building": lambda: solid(BUILDING, {"k": "#262b36", "b": "#3a4152", "d": "#1c2130"}, 3),
+        "paper": lambda: solid(PAPER, PAPER_PAL, 2),
         "fish": lambda: solid(FISH, {"o": "#ff9a3c", "k": "#1a1a22"}),
         "bones": lambda: solid(BONES, {"k": "#e8e2cf", "o": "#1a1a22"}, 0),
         "flower0": lambda: solid([".p.", "pyp", ".p.", ".g.", "gg."], LEAF, 0),
@@ -154,14 +156,14 @@ def pixels(name):
 class Scene:
     """Collects (sprite, x, y, w, h, alpha). u is screen pixels per design pixel (the dpi scale)."""
 
-    def __init__(self, t, w, h, u):
-        self.t, self.s, self.w, self.h, self.u = t, t * PLAY_S, w, h, u
-        self.ops = []
+    def __init__(self, t, w, h, u, glass=False):
+        self.t, self.s, self.w, self.h, self.u, self.glass = t, t * PLAY_S, w, h, u, glass
+        self.ops, self.behind = [], []
 
-    def put(self, name, x, y, w, h, alpha=1.0):
+    def put(self, name, x, y, w, h, alpha=1.0, layer=None):
         w, h = int(round(w)), int(round(h))
         if w > 0 and h > 0 and alpha > 0.01 and x < self.w and x + w > 0 and y < self.h and y + h > 0:
-            self.ops.append((name, int(round(x)), int(round(y)), w, h, min(1.0, alpha)))
+            (self.ops if layer is None else layer).append((name, int(round(x)), int(round(y)), w, h, min(1.0, alpha)))
 
     def stand(self, name, x, foot, k, alpha=1.0, sx=1.0, sy=1.0):
         """Sprite centred on x with its feet at `foot`, k screen pixels per art pixel."""
@@ -170,6 +172,12 @@ class Scene:
 
     def blob(self, name, x, y, w, h, alpha=1.0):
         self.put(name, x - w / 2, y - h / 2, w, h, alpha)
+
+    def lens(self, x, y, w, h, dx, dy):
+        """Glass style: this patch shows the window behind it, shifted a little. The patch is opaque, so
+        all of them go below everything else."""
+        if self.glass:
+            self.put(f"lens:{round(dx * self.u)}:{round(dy * self.u)}", x, y, w, h, layer=self.behind)
 
     def ground(self, name, rise):
         self.put(name, 0, self.h - 7 * self.u * rise, self.w, 7 * self.u, 1.0)
@@ -187,6 +195,10 @@ class Scene:
         for x in range(0, self.w, step):
             top = self.surface(x, level, wave, speed, shift) + tilt * (0.5 - x / self.w)
             if top > 1:
+                if name == "deep":  # once per scene: the text under water sways with it
+                    q = x / self.u
+                    deep = min(1.0, top / (40 * self.u))
+                    self.lens(x, self.h - top, step, top, 0, deep * (5 * sin(q / 37 + self.s * 2.1) + 2.5 * sin(q / 15 - self.s * 3.3)))
                 self.put(name, x, self.h - top, step, top)
                 self.put("foam", x, self.h - top, step, 2 * self.u, 0.8 if name == "water" else 0.35)
 
@@ -230,6 +242,12 @@ def forest(c):
         if 0 < burn and fall < 1:
             heat = min(1.0, burn * 3) * (1 - fall)
             flick = 0.8 + 0.2 * sin(c.s * 23 + r * 40)
+            if z > 0.4:  # the air shimmers over the nearer fires, most in the middle of the patch
+                wide, high, step = 13 * k, 120 * u, max(3, int(4 * u))
+                for i in range(int(high / step)):
+                    q = i * step / high
+                    c.lens(x - wide / 2, foot - tall - q * high, wide, step,
+                           3.2 * heat * math.sin(math.pi * q) * sin(i * 0.9 - c.s * 14), 0)
             c.blob("fire", x, foot - tall * 0.45, 26 * k * flick, 24 * k * flick, heat)
             for i in range(4):
                 fx = x + (i - 1.5) * 2.4 * k * (1.2 - i * 0.12)
@@ -388,7 +406,22 @@ def bear(c):
     c.water("water", level * 0.86, 5, 1.0)  # in front of the bear, so it is in the sea and not on it
 
 
-DRAW = {"tree": forest, "lake": lake, "glacier": glacier, "squirrel": squirrel, "bear": bear}
+def papers(c):
+    """The chat as paperwork: sheets rain onto a swaying pile next to the auditor, then get swept away."""
+    u, t = c.u, c.t
+    k, x = 5 * u, max(60 * u, c.w - 560 * u)
+    gone, count = phase(t, 0.7, 0.92), 26
+    c.blob("shadow", x + 6 * u, c.h - 3 * u, 110 * u, 18 * u, 0.9 * (1 - gone) * phase(t, 0, 0.1))
+    for i in range(count):
+        land = phase(t, 0.02 + i * 0.022, 0.09 + i * 0.022)
+        if land > 0:
+            lean = sin(c.s * 2.3) * (i / count) ** 1.6 * 34 * u * phase(t, 0.2, 0.55)
+            fly = ease(phase(gone, 0.4 * (1 - i / count), 0.6 + 0.4 * (1 - i / count)))  # the top goes first
+            c.stand("paper", x + ((i * 7) % 5 - 2) * 3 * u + lean + (1 - land) * 40 * sin(i) * u - fly * (c.w * 0.5 + i * 20 * u),
+                    c.h - i * 2.4 * k - (1 - land * land) * 320 * u - fly * (60 + 9 * i) * u, k, min(1.0, land * 3) * (1 - fly))
+
+
+DRAW = {ADVICE: papers, "tree": forest, "lake": lake, "glacier": glacier, "squirrel": squirrel, "bear": bear}
 
 
 def duration(text):
@@ -400,10 +433,11 @@ def typed(text, s):
     return max(0, min(len(text), int((s - 1.0) * 38)))
 
 
-def ops(scene, s, w, h, u, text="", tier=1, mode="gentle", bubble=(0, 0)):
+def ops(scene, s, w, h, u, text="", tier=1, mode="gentle", bubble=(0, 0), glass=False):
     """Everything on screen s seconds in, back to front: (sprite, x, y, width, height, alpha).
-    "bubble" is the speech bubble, which the renderer draws at the size it was given."""
-    c = Scene(min(1.0, s / PLAY_S), w, h, u)
+    "bubble" is the speech bubble, which the renderer draws at the size it was given; "lens:dx:dy" (only
+    with glass) is a patch of the window behind, shifted by that many pixels."""
+    c = Scene(min(1.0, s / PLAY_S), w, h, u, glass)
     c.s = s  # waves and smoke keep moving after the scene has played out
     DRAW[scene](c)
     up = spring(phase(s, 0.35, 0.95)) * (1 - ease(phase(s, duration(text) - 0.6, duration(text))))
@@ -418,14 +452,48 @@ def ops(scene, s, w, h, u, text="", tier=1, mode="gentle", bubble=(0, 0)):
     bw, bh = bubble
     if pop > 0.5:
         c.put("bubble", fx - 58 * u - bw, h - tall * 0.72 - bh / 2 + (1 - pop) * 30 * u, bw, bh, min(1.0, pop))
-    return c.ops
+    return c.behind + c.ops
 
 
-# ---------------------------------------------------------------- Windows
-def play(text, tier, mode, scene, hwnd, wait=WAIT_S, current=lambda: True):
+# ---------------------------------------------------------------- the speech bubble, same on every system
+def wrap(text, width, limit):
+    """Break text into lines of at most `limit` pixels; width(s) measures. Done once for the whole
+    line, so words do not jump while they are typed."""
+    lines = [""]
+    for word in text.split():
+        longer = (lines[-1] + " " + word).strip()
+        if lines[-1] and width(longer) > limit:
+            lines.append(word)
+        else:
+            lines[-1] = longer
+    return lines
+
+
+def paper(w, h, u):
+    """The empty bubble as BGRA bytes: dark, bordered, with stepped corners and a tail to the right."""
+    p = max(2, int(3 * u))
+    fill, edge, none = b"\x33\x23\x1d\xff", b"\xa8\xe7\xff\xff", b"\0\0\0\0"
+    body, rows = w - 3 * p, []
+    for y in range(h):
+        step = min(y, h - 1 - y) // p
+        cut = {0: 2 * p, 1: p}.get(step, 0)
+        if step == 0:
+            row = none * cut + edge * (body - 2 * cut) + none * cut
+        else:
+            row = none * cut + edge * p + fill * (body - 2 * (cut + p)) + edge * p + none * cut
+        off = min(3, abs(y - h // 2) // p)
+        rows.append(row + edge * ((3 - off) * p) + none * (off * p))
+    return b"".join(rows)
+
+
+# ---------------------------------------------------------------- playing it
+def play(text, tier, mode, scene, hwnd, wait=WAIT_S, current=lambda: True, glass=False):
     """Play over window hwnd; raises if it cannot, and the caller falls back. `current` turns false
     when a newer pop-up starts: old ones must not pile up while the user is away."""
-    from .gdi import Overlay
+    if sys.platform == "darwin":
+        from .quartz import Overlay
+    else:
+        from .gdi import Overlay
     end = time.monotonic() + wait
     overlay = Overlay(hwnd, HEIGHT)
     try:
@@ -435,6 +503,7 @@ def play(text, tier, mode, scene, hwnd, wait=WAIT_S, current=lambda: True):
             time.sleep(0.5)
         overlay.fit()
         overlay.say(text)
+        glass = glass and overlay.look_through()
         t0, total = time.perf_counter(), duration(text)
         while True:
             s = time.perf_counter() - t0
@@ -442,7 +511,7 @@ def play(text, tier, mode, scene, hwnd, wait=WAIT_S, current=lambda: True):
                 return
             overlay.fit()
             fade = min(1.0, s / 0.4, (total - s) / 0.6)
-            overlay.draw(ops(scene, s, overlay.w, overlay.h, overlay.u, text, tier, mode, overlay.bubble),
+            overlay.draw(ops(scene, s, overlay.w, overlay.h, overlay.u, text, tier, mode, overlay.bubble, glass),
                          typed(text, s), fade)
             time.sleep(max(0.0, 1 / FPS - (time.perf_counter() - t0 - s)))
     finally:

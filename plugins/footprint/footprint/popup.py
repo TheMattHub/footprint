@@ -16,7 +16,7 @@ import subprocess
 import sys
 
 from . import ledger
-from .art import BATT_PAL, BEAR, BEAR_PAL, BURNT_PAL, FLAME_A, FLAME_B, FLAME_PAL, PINE, PINE_PAL, SQ, SQ_PAL, VBATT
+from .art import BATT_PAL, BEAR, BEAR_PAL, BURNT_PAL, FLAME_A, FLAME_B, FLAME_PAL, PAPER, PAPER_PAL, PINE, PINE_PAL, SQ, SQ_PAL, VBATT
 
 W, H = 120, 60          # scene size in art pixels
 SCALE = 3               # screen pixels per art pixel
@@ -222,7 +222,20 @@ def scene_bear(c, t, n):
         c.rect(60 - bw // 2 - 2, GROUND, bw + 4, 1, "#9cc8f0")
 
 
-DRAW = {"tree": scene_tree, "lake": scene_lake, "glacier": scene_glacier, "squirrel": scene_squirrel, "bear": scene_bear}
+def scene_papers(c, t, n):
+    """The chat as paperwork: sheets pile up, sway, and are swept away."""
+    backdrop(c)
+    sun(c, 104, 9)
+    gone = ease(phase(t, 0.72, 0.95))
+    for i in range(14):
+        land = phase(t, 0.03 + i * 0.04, 0.12 + i * 0.04)
+        if land > 0:
+            sway = sin(n / 5) * i * 0.35
+            c.stamp(46 + sway + (i * 5) % 4 + gone * (90 + i * 4), GROUND - 3 * (i + 1) - (1 - ease(land)) * 40, PAPER, PAPER_PAL, 1)
+
+
+ADVICE = "papers"  # plays with the auditor's advice, never at a milestone
+DRAW = {ADVICE: scene_papers, "tree": scene_tree, "lake": scene_lake, "glacier": scene_glacier, "squirrel": scene_squirrel, "bear": scene_bear}
 
 
 def frame(scene, t, n=0, floating=False):
@@ -370,7 +383,7 @@ def launch(text, tier, mode, scene=None, style="scene"):
             return False
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         spec = {"text": text, "tier": tier, "mode": mode, "scene": scene, "style": style,
-                "anchor": active_window(), "hwnd": ide_window() if style == "stage" else None}
+                "anchor": active_window(), "hwnd": ide_window() if style in ("stage", "glass") else None}
         args = [sys.executable, root, "popup", json.dumps(spec)]
         kw = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL,
               "close_fds": True}
@@ -390,19 +403,19 @@ def to_photo_data(rows):
 
 def show(text, tier=1, mode="gentle", scene=None, style="scene", anchor=None, hwnd=None):
     """Run the pop-up window in this process until it closes. style: "stage" (along the bottom of the
-    IDE window, see stage.py), "float" (no background: the pieces move over whatever is on screen) or
+    IDE window, see stage.py), "glass" (stage, with water that bends the text), "float" (no background: the pieces move over whatever is on screen) or
     "scene" (framed, with sky). Each falls back to the next when the system cannot draw it."""
     scene = scene if scene in DRAW else pick_scene(tier)
-    if style == "stage" and hwnd:
+    if style in ("stage", "glass") and hwnd:
         try:
             from . import stage
-            return stage.play(text, tier, mode, scene, hwnd, current=claim())
+            return stage.play(text, tier, mode, scene, hwnd, current=claim(), glass=style == "glass")
         except Exception:
             pass  # the simpler style below still works
     import tkinter as tk
     from tkinter import font as tkfont
 
-    floating = style in ("stage", "float") and can_float()
+    floating = style in ("stage", "glass", "float") and can_float()
     sw, bar = W * SCALE, 70
     ww, wh = sw + 4, H * SCALE + bar + 4
     root = tk.Tk()
@@ -489,10 +502,10 @@ def main(args):
             pass  # a pop-up that cannot open just does not appear
         return
     scene = next((a for a in args if a in DRAW), None) or random.choice(SCENES)
-    style = next((a[2:] for a in args if a in ("--stage", "--float", "--scene")), None) or best_style()
+    style = next((a[2:] for a in args if a in ("--stage", "--glass", "--float", "--scene")), None) or best_style()
     text = "Preview: the auditor has notes. 620 g of CO2 so far today."
     if launch(text, 2, "gentle", scene, style):
-        where = "along the bottom" if style == "stage" else "in the corner"
+        where = "along the bottom" if style in ("stage", "glass") else "in the corner"
         print(f"Playing '{scene}' ({style}) {where} of this window.")
     else:
         print("No display here (SSH or a headless machine), so no pop-up; the text messages still work.")

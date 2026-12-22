@@ -25,4 +25,6 @@ NUT_PAL = {"n": "#b8c0cc", "d": "#4a5060"}
 BEAR = ["...........ww...", "...wwwww..wwww..", ".wwwwwwwwwwwkww..", "wwwwwwwwwwwwwwwwk",
         "wwwwwwwwwwwwww..", "wssssssssssww...", ".ww.ww...ww.ww..", ".ss.ss...ss.ss.."]
 BEAR_PAL = {"w": "#f6f8fb", "s": "#d5deeb", "k": "#1a1a22"}
+PAPER = ["wwwwwwwwwwwwww", "wllllwlllllllw", "eeeeeeeeeeeeee"]
+PAPER_PAL = {"w": "#f4f1e6", "l": "#9aa3b5", "e": "#c9c4b2"}
 CLOUD = ["...www....", ".wwwwwww..", "wwwwwwwwww", ".wwwwwwww."]

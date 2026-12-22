@@ -115,7 +115,7 @@ assert.strictEqual(posted.length, 0);
 // The webview knows every scene the plugin can pick, and media/ has each scene and face.
 const media = path.join(__dirname, "..", "media");
 const manifest = JSON.parse(fs.readFileSync(path.join(media, "scenes.json"), "utf8"));
-const picked = [...new Set(Object.values(manifest.by_tier).flat())].sort();
+const picked = Object.keys(manifest.pixels).map((f) => f.replace(".png", "")).filter((f) => !/^(face|icon)/.test(f)).sort();
 const known = JSON.parse(view.webview.html.match(/const SCENES = (\[[^\]]*\])/)[1]).sort();
 assert.deepStrictEqual(known, picked);
 for (const s of known) assert.ok(fs.existsSync(path.join(media, s + ".png")), s);

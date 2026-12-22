@@ -206,7 +206,7 @@ class TestPacks(unittest.TestCase):
 
 class TestFaces(unittest.TestCase):
     def test_faces_escalate_by_tier(self):
-        self.assertEqual([cli.face("gentle", n) for n in (1, 2, 3, 5, 6, 40)], ["🧐", "🧐", "🤨", "🤨", "😤", "😤"])
+        self.assertEqual([cli.face("gentle", n) for n in (1, 2, 3, 4, 5, 40)], ["🧐", "🧐", "🤨", "🤨", "😤", "😤"])
         self.assertEqual([cli.face("evil", n) for n in (1, 3, 6)], ["😠", "😡", "😈"])
         self.assertEqual(cli.face("unknown-mode", 1), "🧐")
 
@@ -354,8 +354,8 @@ class TestFancy(Env):
 
     def test_stage_scenes_fill_the_window_and_move(self):
         from footprint import popup, stage
-        self.assertEqual(set(stage.DRAW), set(popup.SCENES))
-        for scene in popup.SCENES:
+        self.assertEqual(set(stage.DRAW), set(popup.SCENES) | {popup.ADVICE})
+        for scene in stage.DRAW:
             for w, u in ((1920, 1.0), (2880, 1.5), (500, 1.0)):
                 frames = [stage.ops(scene, s, w, int(420 * u), u, "A line.", 3, "evil", (300, 80)) for s in (0, 2, 5, 9)]
                 for name, x, y, ow, oh, alpha in (o for f in frames for o in f):
@@ -365,6 +365,17 @@ class TestFancy(Env):
                         self.assertEqual(len(data), sw * sh * 4)
                 self.assertNotEqual(frames[1], frames[2], scene)
                 self.assertGreater(max(o[1] + o[3] for o in frames[1]), w * 0.8, scene)
+
+    def test_glass_bends_only_on_request(self):
+        from footprint import stage
+        args = (3.4, 1920, 420, 1.0, "A line.", 3, "evil", (300, 80))
+        for scene in ("lake", "bear", "tree"):
+            plain = stage.ops(scene, *args)
+            glass = stage.ops(scene, *args, glass=True)
+            lens = [o for o in glass if o[0].startswith("lens:")]
+            self.assertTrue(lens, scene)
+            self.assertEqual([o for o in glass if o not in lens], plain, scene)
+            self.assertTrue(any(o[0] != "lens:0:0" for o in lens), scene)
 
     def test_stage_says_the_whole_line_before_leaving(self):
         from footprint import stage
@@ -399,6 +410,47 @@ class TestFancy(Env):
         from footprint import popup
         with mock.patch.object(popup, "can_show", lambda: False):
             self.assertFalse(popup.launch("x", 1, "gentle"))
+
+
+class TestAdvice(Env):
+    def hook(self, *contexts):
+        """Run the hook on a session whose steps read these many tokens; returns the messages."""
+        with open(self.transcript, "w") as f:
+            for i, c in enumerate(contexts):
+                f.write(assistant_line(f"a{i}", out=1, inp=0, cw=0, cr=c))
+            side = json.loads(assistant_line("side", out=1, cr=900_000))
+            f.write(json.dumps(dict(side, isSidechain=True)) + "\n")  # a subagent's context is not the chat's
+        stdin = mock.patch("sys.stdin", io.StringIO(json.dumps({"transcript_path": self.transcript})))
+        with stdin, mock.patch("sys.stdout", io.StringIO()) as out:
+            cli.main(["hook"])
+        return json.loads(out.getvalue())["systemMessage"] if out.getvalue() else ""
+
+    def test_long_chat_gets_one_remark_per_level(self):
+        self.hook(50_000)  # first run: the intro
+        self.assertEqual(self.hook(50_000, 140_000), "")
+        self.assertIn("/clear", self.hook(50_000, 160_000))
+        self.assertEqual(self.hook(50_000, 160_000, 170_000), "")
+        self.assertIn("/clear", self.hook(50_000, 160_000, 310_000))
+        with open(os.path.join(os.environ["FOOTPRINT_HOME"], "last-milestone.json"), encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["scene"], "papers")
+
+    def test_no_remark_when_a_fresh_chat_would_be_as_big_or_tips_are_off(self):
+        self.hook(100_000)
+        self.assertEqual(self.hook(100_000, 200_000), "")
+        cli._set_config(tips=False)
+        self.assertEqual(self.hook(50_000, 400_000), "")
+
+    def test_every_line_says_what_to_do(self):
+        from footprint import messages
+        vals = {"now_k": "1", "fresh_k": "1", "times": "1", "step_ml": "1"}
+        for mode in ("gentle", "evil"):
+            lines = messages.load(f"{mode}/advice")
+            self.assertGreater(len(lines), 4)
+            for _, line in lines:
+                self.assertIn("/clear", line.format(**vals))
+
+    def test_milestones_thin_out(self):
+        self.assertEqual([cli.milestone_count(x) for x in (0, 0.9, 1, 2.5, 5, 9.9, 10, 20, 106)], [0, 0, 1, 2, 3, 3, 4, 5, 7])
 
 
 class TestAnswer(Env):

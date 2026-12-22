@@ -84,7 +84,7 @@ def big(rows, k, size):
 def render():
     """{file name: (png bytes, pixel hash)} for every scene and face."""
     files = {}
-    for scene in popup.SCENES:
+    for scene in popup.SCENES + (popup.ADVICE,):
         frames, delays = scene_frames(scene)
         files[scene + ".png"] = (png(frames, delays, {popup.KEY}), digest(frames, delays))
     for tier in (1, 2, 3):

@@ -5,6 +5,7 @@ native code, so a full-width animation needs neither Tk nor a graphics library.
 """
 import ctypes
 import os
+import threading
 from ctypes import wintypes as wt
 
 from . import stage
@@ -44,6 +45,11 @@ def declare(lib, name, result, *args):
 # Handles are 64-bit: without these declarations ctypes would cut them to 32.
 for lib, name, result, *args in [
     (user32, "GetForegroundWindow", wt.HWND),
+    (user32, "GetDC", wt.HDC, wt.HWND),
+    (user32, "ReleaseDC", ctypes.c_int, wt.HWND, wt.HDC),
+    (user32, "SetWindowDisplayAffinity", wt.BOOL, wt.HWND, wt.DWORD),
+    (gdi32, "BitBlt", wt.BOOL, wt.HDC, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, wt.HDC,
+     ctypes.c_int, ctypes.c_int, wt.DWORD),
     (user32, "GetWindow", wt.HWND, wt.HWND, wt.UINT),
     (user32, "IsWindow", wt.BOOL, wt.HWND),
     (user32, "IsWindowVisible", wt.BOOL, wt.HWND),
@@ -147,6 +153,52 @@ class Bitmap:
         gdi32.DeleteDC(self.dc)
 
 
+class Glass:
+    """A live copy of what is behind the overlay, for water that bends the text under it. It stays in
+    memory and is never stored. One copy waits about 75 ms for the compositor (no CPU time), so a thread
+    fetches it while the animation runs on."""
+
+    def __init__(self, overlay):
+        self.overlay, self.size = overlay, (overlay.w, overlay.h)
+        self.front, self.spare = Bitmap(*self.size), Bitmap(*self.size)
+        self.opaque = Bitmap(*self.size, b"\0\0\0\xff" * (overlay.w * overlay.h))
+        self.usable = False
+        self.fresh, self.stop = threading.Event(), threading.Event()
+        self.thread = threading.Thread(target=self.fetch, daemon=True)
+        self.thread.start()
+
+    def fetch(self):
+        screen = user32.GetDC(None)
+        while not self.stop.is_set():
+            if not self.fresh.is_set():
+                if not gdi32.BitBlt(self.spare.dc, 0, 0, *self.size, screen, self.overlay.x, self.overlay.y, 0x00CC0020):
+                    break  # e.g. the screen was locked: the water is plain see-through from here on
+                # Screen pixels come without alpha; OR-ing makes them opaque without touching the colour.
+                gdi32.BitBlt(self.spare.dc, 0, 0, *self.size, self.opaque.dc, 0, 0, 0x00EE0086)
+                gdi32.GdiFlush()
+                self.fresh.set()
+            self.stop.wait(0.05)
+        user32.ReleaseDC(None, screen)
+
+    def turn(self):
+        """Take the newest copy. Called between frames, so nothing is swapped while it is being read."""
+        if self.fresh.is_set():
+            self.front, self.spare, self.usable = self.spare, self.front, True
+            self.fresh.clear()
+
+    def lens(self, dc, x, y, w, h, dx, dy):
+        if self.usable:
+            sx, sy = max(0, min(self.size[0] - w, x + dx)), max(0, min(self.size[1] - h, y + dy))
+            gdi32.BitBlt(dc, x, y, w, h, self.front.dc, sx, sy, 0x00CC0020)
+
+    def free(self):
+        self.stop.set()
+        self.thread.join(2)
+        if not self.thread.is_alive():
+            for b in (self.front, self.spare, self.opaque):
+                b.free()
+
+
 class Overlay:
     def __init__(self, target, height):
         try:  # real pixels on scaled screens; older Windows keeps its own scaling
@@ -154,7 +206,7 @@ class Overlay:
         except AttributeError:
             pass
         self.target, self.height = target, height
-        self.hwnd = self.back = self.panel = self.font = None
+        self.hwnd = self.back = self.panel = self.font = self.glass = None
         self.sprites, self.lines, self.bubble = {}, [], (0, 0)
         self.x = self.y = self.w = self.h = 0
         name = ctypes.create_unicode_buffer(80)
@@ -167,6 +219,13 @@ class Overlay:
         if not self.hwnd:
             raise OSError("no window")
         self.fit()
+
+    def look_through(self):
+        """Start the glass effect; False if Windows cannot leave this window out of its own copy (it
+        then also stays out of screenshots and shared screens)."""
+        if user32.SetWindowDisplayAffinity(self.hwnd, 0x11):
+            self.glass = Glass(self)
+        return bool(self.glass)
 
     def alive(self):
         return bool(user32.IsWindow(self.target))
@@ -193,7 +252,6 @@ class Overlay:
             self.w, self.h, self.back = w, h, Bitmap(w, h)
 
     def say(self, text):
-        """Lay the line out once, so words do not jump while it is typed."""
         u = self.u
         self.font = gdi32.CreateFontW(-int(15 * u), 0, 0, 0, 600, 0, 0, 0, 1, 0, 0, 4, 0, "Segoe UI")
         limit = min(int(340 * u), max(60, self.w - int(190 * u)))
@@ -205,13 +263,7 @@ class Overlay:
             user32.DrawTextW(probe.dc, s, -1, ctypes.byref(r), 0x400 | 0x20 | 0x800)  # measure only
             return r.right
 
-        self.lines = [""]
-        for word in text.split():
-            longer = (self.lines[-1] + " " + word).strip()
-            if self.lines[-1] and width(longer) > limit:
-                self.lines.append(word)
-            else:
-                self.lines[-1] = longer
+        self.lines = stage.wrap(text, width, limit)
         wide = max(width(line) for line in self.lines)
         gdi32.SelectObject(probe.dc, old)
         probe.free()
@@ -219,26 +271,8 @@ class Overlay:
         if self.panel:
             self.panel.free()
         self.panel = Bitmap(*self.bubble)
-        self.blank = self.paper()
+        self.blank = stage.paper(*self.bubble, u)
         self.said = -1
-
-    def paper(self):
-        """The empty bubble: dark, bordered, with stepped corners and a tail towards the auditor."""
-        w, h, p = self.bubble[0], self.bubble[1], max(2, int(3 * self.u))
-        tail = 3 * p
-        fill, edge, none = b"\x33\x23\x1d\xff", b"\xa8\xe7\xff\xff", b"\0\0\0\0"
-        body, rows = w - tail, []
-        for y in range(h):
-            step = min(y, h - 1 - y) // p
-            cut = {0: 2 * p, 1: p}.get(step, 0)
-            if step == 0:
-                row = none * cut + edge * (body - 2 * cut) + none * cut
-            else:
-                row = none * cut + edge * p + fill * (body - 2 * (cut + p)) + edge * p + none * cut
-            off = abs(y - h // 2) // p
-            row += edge * ((3 - off) * p) + none * (min(3, off) * p) if off < 3 else none * tail
-            rows.append(row)
-        return b"".join(rows)
 
     def write(self, count):
         """Draw the first `count` characters into the bubble."""
@@ -272,7 +306,15 @@ class Overlay:
         """Compose one frame in memory."""
         self.back.clear()
         self.write(count)
+        glass = self.glass if self.glass and self.glass.size == (self.w, self.h) else None
+        if glass:
+            glass.turn()
         for name, x, y, w, h, alpha in ops:
+            if name.startswith("lens:"):
+                if glass:
+                    dx, dy = name[5:].split(":")
+                    glass.lens(self.back.dc, x, y, w, h, int(dx), int(dy))
+                continue
             if name == "bubble":
                 src = self.panel
                 if self.hovered(x, y, w, h):
@@ -301,6 +343,9 @@ class Overlay:
         return ctypes.string_at(self.back.bits, self.w * self.h * 4)
 
     def close(self):
+        if self.glass:
+            self.glass.free()
+            self.glass = None
         for b in [self.back, self.panel, *self.sprites.values()]:
             if b:
                 b.free()

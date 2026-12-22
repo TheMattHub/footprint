@@ -120,7 +120,7 @@ function html(webview, media) {
 </div>
 <script nonce="${nonce}">
   const base = ${JSON.stringify(base)};
-  const SCENES = ["tree", "lake", "glacier", "squirrel", "bear"];
+  const SCENES = ["papers", "tree", "lake", "glacier", "squirrel", "bear"];
   const scene = document.getElementById("scene"), face = document.getElementById("face"), text = document.getElementById("text");
   let n = 0;
   window.addEventListener("message", (e) => {

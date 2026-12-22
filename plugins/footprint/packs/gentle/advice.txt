@@ -1,0 +1,8 @@
+# Advice when a chat has grown long. Every line must say what to do: /clear when the task is done.
+# Placeholders: {now_k} tokens re-read per step now, {fresh_k} when the chat began, {times} the ratio, {step_ml} mL of water per step.
+This chat now re-reads {now_k} tokens at every step; it began at {fresh_k}. If the task is done, /clear is the kindest thing you can type.
+A small suggestion from the audit desk: a fresh chat is about {times} times lighter than this one. Finished here? Try /clear.
+{now_k} tokens re-read per step. New task? Type /clear. Same task? /compact will tidy the desk.
+Every step here now sips about {step_ml} mL of water just to remember what was said. If you are done, /clear lets it forget.
+Good moment to pause: this chat is {times} times its starting size. /clear before the next task and we both travel lighter.
+My filing cabinet holds {now_k} tokens of this chat, and I read all of it each time. A /clear between tasks would help us both.
