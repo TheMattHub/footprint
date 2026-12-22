@@ -6,11 +6,13 @@ const path = require("path");
 // Gemini CLI refuses to load an extension whose files changed since the install, so Python (and the pop-ups
 // it starts) must not leave __pycache__ folders here.
 const env = { ...process.env, PYTHONDONTWRITEBYTECODE: "1" };
+// Started from here, not from the project folder, where Windows would pick up a stray python.exe.
+const cwd = path.dirname(__dirname);
 const args = process.argv.slice(2);
 for (const py of process.platform === "win32" ? ["py", "python", "python3"] : ["python3", "python"]) {
-  const probe = spawnSync(py, ["-c", "import sys; sys.exit(sys.version_info < (3, 8))"], { stdio: "ignore", windowsHide: true });
+  const probe = spawnSync(py, ["-c", "import sys; sys.exit(sys.version_info < (3, 8))"], { stdio: "ignore", windowsHide: true, cwd });
   if (probe.status === 0) {
-    const run = spawnSync(py, [path.dirname(__dirname), ...args], { stdio: "inherit", windowsHide: true, env });
+    const run = spawnSync(py, [cwd, ...args], { stdio: "inherit", windowsHide: true, env, cwd });
     process.exit(run.status || 0);
   }
 }

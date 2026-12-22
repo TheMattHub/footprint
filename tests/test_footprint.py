@@ -348,8 +348,15 @@ class TestHook(Env):
         out = self.prompt("footprint week")
         self.assertEqual(out["decision"], "block")
         self.assertIn("last 7 days", out["reason"])
+        self.assertIn("last 7 days", self.prompt("Footprint Week")["reason"])
         self.assertIn("Evil mode on", self.prompt("/footprint evil", "gemini")["reason"])
         self.assertIn("receipt [today|week|month]", self.prompt("/footprint what", "gemini")["reason"])
+
+    def test_prompts_are_read_as_utf8(self):
+        with mock.patch.dict(os.environ, {"PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"}):
+            r = subprocess.run([sys.executable, PLUGIN, "prompt", "codex"], capture_output=True, timeout=60, input=json.dumps(
+                {"prompt": "footprint week", "cwd": "/home/\u00c1lvaro"}, ensure_ascii=False).encode("utf-8"))
+        self.assertIn(b"last 7 days", r.stdout)
 
     def test_statusline_elsewhere_leaves_claude_settings_alone(self):
         self.assertIn("Codex has no status line", self.prompt("footprint statusline")["reason"])
@@ -357,7 +364,7 @@ class TestHook(Env):
 
     def test_other_prompts_go_through(self):
         for text in ("", "hello", "footprint report shows the wrong total, fix it", "footprint team page is broken",
-                     "footprints", "/footprints", "footprint hook", "what is my footprint today"):
+                     "footprints", "/footprint is a folder, list it", "footprint fancy tree", "/footprints", "footprint hook", "what is my footprint today"):
             self.assertIsNone(self.prompt(text), text)
         self.assertEqual(self.run_fp("prompt", "codex", stdin="not json").stdout, "")
 
@@ -382,6 +389,19 @@ class TestHook(Env):
         r = subprocess.run(f'"{os.path.join(PLUGIN, "scripts", "fp.cmd")}" prompt codex', input='{"prompt": "footprint"}',
                            shell=True, capture_output=True, text=True, encoding="utf-8", timeout=60)
         self.assertIn("block", r.stdout, r.stderr)
+
+    @unittest.skipUnless(os.name == "nt", "Windows looks for programs in the current folder first")
+    def test_launchers_ignore_a_python_in_the_project_folder(self):
+        for name in ("py.bat", "python.bat"):
+            with open(os.path.join(self.tmp.name, name), "w") as f:
+                f.write("@echo HIJACKED\n")
+        for name in ("py.exe", "python.exe", "python3.exe"):
+            shutil.copy(os.path.join(os.environ["SystemRoot"], "System32", "whoami.exe"), os.path.join(self.tmp.name, name))
+        for cmd in (f'"{os.path.join(PLUGIN, "scripts", "fp.cmd")}" prompt codex',
+                    f'node "{os.path.join(PLUGIN, "scripts", "fp.js")}" prompt gemini'):
+            r = subprocess.run(cmd, input='{"prompt": "footprint"}', shell=True, cwd=self.tmp.name,
+                               capture_output=True, text=True, encoding="utf-8", timeout=60)
+            self.assertIn('"decision": "block"', r.stdout, r.stderr)
 
     def test_hook_never_fails(self):
         r = self.run_fp("hook", stdin="not json")

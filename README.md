@@ -55,7 +55,7 @@ Start Codex and trust the two hooks when it asks (or later, with `/hooks`). Then
 gemini extensions install https://github.com/TheMattHub/footprint
 ```
 
-Then use `/footprint`, `/footprint week`, `/footprint evil` and so on. Gemini CLI shows the answer under "Agent execution blocked", because blocking the prompt is how the hook answers without calling the model.
+Then use `/footprint`, `/footprint week`, `/footprint evil` and so on. Gemini CLI shows the answer under "Agent execution blocked", because blocking the prompt is how the hook answers without calling the model. The "This request failed" line after it is part of the same thing and harmless.
 
 If you added Footprint's hook by hand before version 0.5, delete it from `~/.codex/hooks.json` or `~/.gemini/settings.json`, or every message may be handled twice.
 

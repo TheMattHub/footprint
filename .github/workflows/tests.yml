@@ -41,4 +41,4 @@ jobs:
       - run: npm install -g @openai/codex@0.179.0 @google/gemini-cli@0.74.1
       - run: python tests/real_clis.py
         env:
-          PYTHONUTF8: "1"
+          PYTHONIOENCODING: utf-8

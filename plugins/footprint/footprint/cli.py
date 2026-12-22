@@ -223,7 +223,8 @@ def cmd_answer(_args):
 # A prompt that is a Footprint command and nothing else: "footprint report the bug" is for the model.
 TYPED_COMMAND = re.compile(
     r"footprint(\s+(today|week|month|help|report(\s+--open)?|(mode\s+)?(gentle|evil)|mute(\s+--(week|forever))?|unmute"
-    r"|(fancy|popup)(\s+(on|off|editor))?(\s+(tree|lake|glacier|squirrel|bear|papers))?(\s+(--)?(stage|glass|float|scene))?"
+    r"|fancy(\s+(on|off|editor|stage|glass|float|scene))?"
+    r"|popup(\s+(tree|lake|glacier|squirrel|bear|papers))?(\s+--(stage|glass|float|scene))?"
     r"|(tips|roast)(\s+(on|off))?|statusline|team\s+(--api|\S+\.csv|\"[^\"]+\.csv\")(\s+--.*)?))?", re.I)
 
 
@@ -233,13 +234,15 @@ def cmd_prompt(args):
     calls the model. For any other prompt, and on any error, we print nothing and the prompt goes through."""
     data = json.loads(sys.stdin.read())
     text = (data.get("prompt") or "").strip()
-    # A leading slash is the tool's own /footprint command, so whatever follows is meant for us.
-    if not (re.match(r"/footprint(\s|$)", text) or TYPED_COMMAND.fullmatch(text)):
+    tool = (args or ["codex"])[0]
+    # In Gemini CLI a leading slash is our own /footprint command, so whatever follows is meant for us.
+    if not ((tool == "gemini" and re.match(r"/footprint(\s|$)", text)) or TYPED_COMMAND.fullmatch(text)):
         return
     argv = split_args(text)[1:]
+    argv = [a.lower() for a in argv[:1]] + (argv[1:] if argv[:1] and argv[0].lower() == "team" else [a.lower() for a in argv[1:]])
     if argv[:1] in (["statusline"], ["setup-statusline"]):
-        tool = {"codex": "Codex", "gemini": "Gemini CLI"}.get((args or [""])[0], "This tool")
-        reason = f"{tool} has no status line a plugin can write to. {TYPED.get((args or [''])[0], 'footprint')} shows today's receipt."
+        name = {"codex": "Codex", "gemini": "Gemini CLI"}.get(tool, "This tool")
+        reason = f"{name} has no status line a plugin can write to. Type {TYPED.get(tool, 'footprint')} for today's receipt."
     else:
         reason = captured(data, argv)
     # Both tools print the reason after a label, so a receipt starts on a line of its own.
@@ -439,6 +442,8 @@ def main(argv=None):
         return
     if argv[0] in ("hook", "answer", "prompt"):
         try:
+            if hasattr(sys.stdin, "reconfigure"):  # the same for what the tools send: always UTF-8
+                sys.stdin.reconfigure(encoding="utf-8", errors="replace")
             cmd(argv[1:])
         except Exception:  # never break the user's session
             log_error()

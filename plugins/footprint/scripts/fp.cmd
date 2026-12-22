@@ -1,6 +1,8 @@
 @echo off
 rem Launcher for Codex on Windows, which runs hooks through cmd. Same job as scripts/fp.
 setlocal
+rem Never start a py.exe that happens to lie in the project folder.
+set NoDefaultCurrentDirectoryInExePath=1
 for %%P in (py python python3) do (
   %%P -c "import sys; sys.exit(sys.version_info < (3, 8))" >nul 2>nul && (
     %%P "%~dp0.." %*

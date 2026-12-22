@@ -77,7 +77,9 @@ def check(url, base):
     gemini_dir = os.path.join(base, "gemini", ".gemini")
     for d in (project, codex_home, gemini_dir):
         os.makedirs(d)
-    env = {**os.environ, "CODEX_HOME": codex_home, "GEMINI_CLI_HOME": os.path.dirname(gemini_dir), "FOOTPRINT_HOME": fp,
+    # On GitHub's runners Gemini CLI hides most variables from hooks, FOOTPRINT_HOME included. People's machines don't.
+    env = {k: v for k, v in os.environ.items() if k not in ("GITHUB_SHA", "SURFACE")}
+    env = {**env, "CODEX_HOME": codex_home, "GEMINI_CLI_HOME": os.path.dirname(gemini_dir), "FOOTPRINT_HOME": fp,
            "CLAUDE_CONFIG_DIR": os.path.join(base, "claude"), "FAKE_KEY": "x", "GEMINI_API_KEY": "x",
            "GOOGLE_GEMINI_BASE_URL": url, "NO_PROXY": "127.0.0.1", "no_proxy": "127.0.0.1"}
 
