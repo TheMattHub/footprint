@@ -3,6 +3,13 @@
 The plugin and the VS Code extension have their own version numbers. The extension's changes are in
 [vscode/CHANGELOG.md](vscode/CHANGELOG.md).
 
+## Plugin 0.5.0 (unreleased)
+
+- Codex and Gemini CLI install Footprint with one command, hooks included. No cloning, no editing settings.
+- Typing `footprint week` in Codex or `/footprint week` in Gemini CLI shows the receipt for zero model tokens.
+- GPT-6 models have their own factors. They were counted at the GPT-5.5 rate, up to three times too high for Sol.
+- Codex's cache writes are counted as cache writes, not as fresh input.
+
 ## Plugin 0.4.1 (unreleased)
 
 - The ledger no longer keeps the paths of your log files, which can hold project names: it keeps a one-way

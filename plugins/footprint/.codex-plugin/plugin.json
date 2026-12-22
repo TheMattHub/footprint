@@ -1,0 +1,20 @@
+{
+  "name": "footprint",
+  "version": "0.5.0",
+  "description": "An environmental receipt for your tokens: estimated energy, water and CO2e in your status line, with gentle or evil commentary and optional pixel-art pop-ups. Claude Code, Codex CLI, Gemini CLI. Local only, zero model tokens by default.",
+  "author": {
+    "name": "Matteo"
+  },
+  "homepage": "https://github.com/TheMattHub/footprint",
+  "repository": "https://github.com/TheMattHub/footprint",
+  "license": "MIT",
+  "keywords": [
+    "sustainability",
+    "carbon",
+    "water",
+    "energy",
+    "statusline",
+    "humor"
+  ],
+  "hooks": "./hooks/codex.json"
+}

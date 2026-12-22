@@ -33,39 +33,42 @@ Needs Python 3.8+ (standard library only) and bash (Git Bash on Windows, which C
 | Tool | Usage counted | Auditor's messages | Status line |
 | --- | --- | --- | --- |
 | Claude Code | yes | yes | yes |
-| Codex CLI | yes | with the hook below | no; use `today` |
-| Gemini CLI | yes | with the hook below | no; use `today` |
+| Codex CLI | yes | yes | no; type `footprint` |
+| Gemini CLI | yes | yes | no; type `/footprint` |
 | Claude, ChatGPT and Gemini apps | no (no local logs; see below) | no | no |
 | Local models (Ollama, LM Studio) | no (no token logs) | no | no |
 
-There is one ledger for all tools. Each time any hook or command runs, it reads whatever any tool has written since the last run, so Codex and Gemini use also shows up in Claude Code's status line and receipts without the hooks below. The hooks only add the auditor's messages inside those tools.
+There is one ledger for all tools. Each time any hook or command runs, it reads whatever any tool has written since the last run, so Codex and Gemini use also shows up in Claude Code's status line and receipts without installing anything there. Installing it there adds the auditor's messages and the commands inside those tools.
 
-### Codex CLI and Gemini CLI
+### Codex CLI
 
-Get the code once (any folder works; the commands below assume `~/footprint`). On Windows, write `python` instead of `python3`, and in the hook commands the full path (`C:/Users/you/footprint/plugins/footprint`), because Codex runs hooks through `cmd`, which does not expand `~`.
+```bash
+codex plugin marketplace add TheMattHub/footprint
+codex plugin add footprint@footprint
+```
+
+Start Codex and trust the two hooks when it asks (or later, with `/hooks`). Then type `footprint`, without a slash, as your message: `footprint week`, `footprint evil`, `footprint report --open`. One hook counts tokens after each reply; the other recognizes these commands and answers before the model is called. Any other message goes through untouched.
+
+### Gemini CLI
+
+```bash
+gemini extensions install https://github.com/TheMattHub/footprint
+```
+
+Then use `/footprint`, `/footprint week`, `/footprint evil` and so on. Gemini CLI shows the answer under "Agent execution blocked", because blocking the prompt is how the hook answers without calling the model.
+
+If you added Footprint's hook by hand before version 0.5, delete it from `~/.codex/hooks.json` or `~/.gemini/settings.json`, or every message may be handled twice.
+
+In both tools the messages are shown to you only, never to the model. [`tests/real_clis.py`](tests/real_clis.py) installs Footprint in the real Codex CLI and Gemini CLI on Windows, macOS and Linux and checks the counts against a fake model server. Reminders to start a new chat work in Claude Code only, and live roasts need the `claude` command.
+
+### Any other terminal
 
 ```bash
 git clone https://github.com/TheMattHub/footprint ~/footprint
 python3 ~/footprint/plugins/footprint today      # receipt; also week, month, report --open
 ```
 
-Codex CLI: add to `~/.codex/hooks.json`, then trust the hook once with `/hooks`.
-
-```json
-{"hooks": {"Stop": [{"hooks": [
-  {"type": "command", "command": "python3 ~/footprint/plugins/footprint hook", "timeout": 30}
-]}]}}
-```
-
-Gemini CLI: add to `~/.gemini/settings.json` (the timeout is in milliseconds).
-
-```json
-{"hooks": {"AfterAgent": [{"hooks": [
-  {"name": "footprint", "type": "command", "command": "python3 ~/footprint/plugins/footprint hook", "timeout": 30000}
-]}]}}
-```
-
-In both tools the message is shown to you only, as in Claude Code: the hook prints nothing or a `systemMessage`, never anything that reaches the model. The Codex reader is tested on real session logs. The Gemini reader is built from Gemini CLI's source and tested on synthetic logs only; if your numbers look off, open an issue.
+On Windows, write `python` instead of `python3`.
 
 ### Chat apps and local models
 
@@ -82,7 +85,7 @@ The Claude, ChatGPT and Gemini apps keep no token counts on your machine, so Foo
 | `/footprint team <spend.csv> [--roast]` | Team page from the admin spend export (owners only) |
 | `/footprint team --api [--days 30]` | Team page live from the Enterprise Analytics API |
 
-Outside Claude Code, run the same commands as `python3 ~/footprint/plugins/footprint <command>`.
+In Codex, type `footprint <command>` without the slash. In any terminal, run `python3 ~/footprint/plugins/footprint <command>` from a clone.
 
 Milestone messages appear after a response when your day crosses 200 Wh, 500 Wh, 1 kWh and then every doubling (central estimate), so even a very heavy day brings about seven. They are shown to you and never enter the model's context. Each one comes from the auditor, whose face sours as the day gets heavier: 🧐 🤨 😤, or in evil mode 😠 😡 😈.
 
@@ -146,7 +149,7 @@ Energy = Σ tokens × Wh per million tokens, by token type (input, output incl. 
 | Cache write | 125 / 250 / 490 |
 | Cache read | 10 / 20 / 39 |
 
-High is Simon P. Couch's deliberately pessimistic Claude Code estimate; central is his non-pessimistic case; low is half of central, in line with Microsoft Research's lower quartile. Model families scale by list-price ratio to Opus 4.5, the model the energy figures were built on: Opus 1, Sonnet 0.6, Haiku 0.2, Fable 1.6; GPT-5.x 1.1, Codex models 0.46, Gemini Pro 0.44, Gemini Flash 0.15. Across vendors a price ratio is a weak proxy for energy, so treat GPT and Gemini figures as rougher still. Unknown models are counted but not estimated. Water covers data-centre cooling plus power generation.
+High is Simon P. Couch's deliberately pessimistic Claude Code estimate; central is his non-pessimistic case; low is half of central, in line with Microsoft Research's lower quartile. Model families scale by list-price ratio to Opus 4.5, the model the energy figures were built on: Opus 1, Sonnet 0.6, Haiku 0.2, Fable 1.6; GPT-6 Astra 1.6, Sol 0.4, Terra 0.2 and Luna 0.02, GPT-5.x 1.1, Codex models 0.46, Gemini Pro 0.44, Gemini Flash 0.15. Across vendors a price ratio is a weak proxy for energy, so treat GPT and Gemini figures as rougher still. Unknown models are counted but not estimated. Water covers data-centre cooling plus power generation.
 
 These are estimates, not measurements. Factor sources: [Couch](https://www.simonpcouch.com/blog/2026-01-20-cc-impact/), [Microsoft Research](https://www.microsoft.com/en-us/research/?p=1150769), [Google](https://cloud.google.com/blog/products/infrastructure/measuring-the-environmental-impact-of-ai-inference), [centrail via TechBytes](https://techbytes.app/posts/how-to-estimate-claude-codes-carbon-footprint/), [US EPA](https://www.epa.gov/energy/greenhouse-gas-equivalencies-calculator-calculations-and-references).
 

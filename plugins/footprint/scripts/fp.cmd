@@ -1,0 +1,13 @@
+@echo off
+rem Launcher for Codex on Windows, which runs hooks through cmd. Same job as scripts/fp.
+setlocal
+for %%P in (py python python3) do (
+  %%P -c "import sys; sys.exit(sys.version_info < (3, 8))" >nul 2>nul && (
+    %%P "%~dp0.." %*
+    exit /b
+  )
+)
+if "%~1"=="hook" exit /b 0
+if "%~1"=="prompt" exit /b 0
+echo footprint: Python 3.8+ not found>&2
+exit /b 1

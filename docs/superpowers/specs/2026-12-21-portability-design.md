@@ -37,13 +37,19 @@ This supersedes the v0.2 design doc's non-goal "vendors other than Claude in v1"
 
 Codex details, checked against 26 real session files on this machine:
 - The model is on an earlier `turn_context` line, not on the token line. The reader keeps the last model per file in the ledger's key-value table, so incremental reads stay correct.
-- `cached_input_tokens` is part of `input_tokens`, and `reasoning_output_tokens` is part of `output_tokens`. The record is: input = input − cached, cache_read = cached, output = output (reasoning included), cache_write = 0.
+- `cached_input_tokens` is part of `input_tokens`, and `reasoning_output_tokens` is part of `output_tokens`. The record is: input = input − cached, cache_read = cached, output = output (reasoning included), cache_write = `cache_write_input_tokens` (also part of `input_tokens`; newer versions only, and taken off input).
 - About 11% of `token_count` events repeat the previous running total; they are skipped. The id is `codex:<latest session_meta id>:<running total>`. A forked session's file starts with its own `session_meta`, then its parent's, then replays the parent's steps with identical usage and new timestamps (234 replayed steps on this machine, about 5% of output); keying on the latest id counts them once. The ledger matches an independent sum with that same rule over all 26 files exactly, read whole or in two appends.
 - One session ends with an event whose running total equals the context window and whose turn usage is 0: it adds nothing.
 - Newer Codex versions also write `token_usage_record` lines. None exist on this machine, so the reader ignores them **(my call)**. That also rules out counting one turn twice. Revisit when real files show them.
 - Compressed `.jsonl.zst` rollouts (an off-by-default Codex feature) are skipped: Python's standard library cannot read zstd before 3.14.
 
-Gemini CLI is not installed here, so its reader is built from the source code (`chatRecordingService.ts`) and tested on synthetic fixtures only. The README says so. Mapping: `tokens.input` is `promptTokenCount`, which includes `cached`; `output` is `candidatesTokenCount`, which excludes `thoughts` (billed as output); `tool` is `toolUsePromptTokenCount`. The record is input = input − cached + tool, cache_read = cached, output = output + thoughts. A message line is re-appended when its tokens arrive, so ids repeat and the max-upsert keeps one; `$patch`/`$rewindTo` lines edit history and carry no new usage.
+**Update, 2026-12-22 (0.5.0).** Both tools now install Footprint themselves, checked with Codex 0.179.0 and Gemini CLI 0.74.1 (`tests/real_clis.py`):
+- Codex reads `.claude-plugin/marketplace.json` and prefers `.codex-plugin/plugin.json`, which points at `hooks/codex.json`. On Windows it runs `commandWindows` through `cmd`, hence `scripts/fp.cmd`.
+- Gemini CLI wants `gemini-extension.json`, `hooks/` and `commands/` in the repository's root. It runs hooks in PowerShell on Windows, hence `scripts/fp.js`. It disables an extension whose files changed after the install, so nothing, not even `__pycache__`, may be written there.
+- A typed command is answered by blocking the prompt (`UserPromptSubmit`, `BeforeAgent`), like `answer` in Claude Code: zero model tokens.
+- Codex writes `token_usage_record` next to `token_count`, with the same usage; the reader still ignores the former.
+
+Gemini CLI was not installed when this was first written, so its reader is built from the source code (`chatRecordingService.ts`) and tested on synthetic fixtures only. The README says so. Mapping: `tokens.input` is `promptTokenCount`, which includes `cached`; `output` is `candidatesTokenCount`, which excludes `thoughts` (billed as output); `tool` is `toolUsePromptTokenCount`. The record is input = input − cached + tool, cache_read = cached, output = output + thoughts. A message line is re-appended when its tokens arrive, so ids repeat and the max-upsert keeps one; `$patch`/`$rewindTo` lines edit history and carry no new usage.
 
 ## Model families and factors
 
