@@ -3,6 +3,11 @@
 The plugin and the VS Code extension have their own version numbers. The extension's changes are in
 [vscode/CHANGELOG.md](vscode/CHANGELOG.md).
 
+## Plugin 0.9.2 (unreleased)
+
+- On Windows, a scene that comes while you are away from the computer, or its screen is locked, waits until you are back (up to three
+  hours) instead of playing to an empty chair.
+
 ## Plugin 0.9.1 (unreleased)
 
 - The companion no longer skips the scene of a milestone passed while it was closed or restarting.

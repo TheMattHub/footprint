@@ -14,6 +14,7 @@ import os
 import random
 import subprocess
 import sys
+import time
 
 from . import ledger
 from .art import BATT_PAL, BEAR, BEAR_PAL, BURNT_PAL, FLAME_A, FLAME_B, FLAME_PAL, PAPER, PAPER_PAL, PINE, PINE_PAL, SQ, SQ_PAL, VBATT
@@ -362,17 +363,60 @@ def best_style():
     return "stage" if sys.platform.startswith("win") else "float" if can_float() else "scene"
 
 
-def presenting():
-    """Windows says a presentation or full-screen game is running: no pop-ups over that."""
+def user_state():
+    """What Windows says the user is doing (QUERY_USER_NOTIFICATION_STATE), or 0 where it cannot be read."""
     if not sys.platform.startswith("win"):
-        return False
+        return 0
     try:
         import ctypes
         state = ctypes.c_int()
         ctypes.windll.shell32.SHQueryUserNotificationState(ctypes.byref(state))
-        return state.value in (3, 4)
+        return state.value
     except Exception:
-        return False
+        return 0
+
+
+def presenting():
+    """A presentation or full-screen game is running: no pop-ups over that."""
+    return user_state() in (3, 4)
+
+
+def idle_seconds():
+    """Seconds since the last key press or mouse move, or 0 where that cannot be read."""
+    if not sys.platform.startswith("win"):
+        return 0
+    try:
+        import ctypes
+
+        class LastInput(ctypes.Structure):
+            _fields_ = [("size", ctypes.c_uint32), ("time", ctypes.c_uint32)]
+        last = LastInput(ctypes.sizeof(LastInput))
+        if not ctypes.windll.user32.GetLastInputInfo(ctypes.byref(last)):
+            return 0
+        # Both are milliseconds since Windows started, in 32 bits that start again after 49 days.
+        return ((ctypes.windll.kernel32.GetTickCount() - last.time) & 0xFFFFFFFF) / 1000
+    except Exception:
+        return 0
+
+
+def away(seconds):
+    """Nobody can see a scene: no input for that long, or the screen is locked (state 1)."""
+    return idle_seconds() >= seconds or user_state() == 1
+
+
+def wait_for_person(spec, limit=3 * 3600):
+    """Hold the scene while nobody is at the computer: long replies end when people are elsewhere.
+    False when it should not play any more: a newer one came, nobody did, or a presentation is on."""
+    current, end = claim(), time.time() + limit
+    if not away(60):
+        return True
+    while away(2):
+        if not current() or time.time() > end:
+            return False
+        time.sleep(1)
+    spec["anchor"] = "screen"  # windows and monitors may have moved in the meantime
+    time.sleep(2)  # let them look up first
+    return current() and not presenting()
 
 
 def ide_window():
@@ -393,6 +437,7 @@ def ide_window():
 
 def claim():
     """Make this process the newest pop-up; the returned check turns false when another one starts."""
+    os.makedirs(ledger.home(), exist_ok=True)
     path = os.path.join(ledger.home(), "popup.pid")
     with open(path, "w") as f:
         f.write(str(os.getpid()))
@@ -533,7 +578,9 @@ def main(args):
     """`popup '<json>'` from the hook, or `popup [scene]` to preview one by hand."""
     if args and args[0].startswith("{"):
         try:
-            show(**json.loads(args[0]))
+            spec = json.loads(args[0])
+            if wait_for_person(spec):
+                show(**spec)
         except Exception:
             log_error()  # a pop-up that cannot open just does not appear
         return

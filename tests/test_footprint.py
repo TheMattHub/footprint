@@ -899,9 +899,50 @@ class TestWatch(Env):
         launch.assert_called_once()
         self.assertIsNone(watch.Watch().look())
 
+    def test_scene_waits_until_someone_is_there(self):
+        from footprint import popup
+        with mock.patch.object(popup, "idle_seconds", side_effect=[300, 301, 302, 0, 0]), \
+                mock.patch.object(popup, "user_state", side_effect=[1, 5, 5]), \
+                mock.patch.object(popup.time, "sleep") as sleep, mock.patch.object(popup, "show") as show:
+            popup.main(['{"anchor": [0, 0, 900, 900]}'])
+        # Two seconds of idling, one more behind the lock screen, then a moment to look up.
+        self.assertEqual([c[0][0] for c in sleep.call_args_list], [1, 1, 1, 2])
+        show.assert_called_once_with(anchor="screen")
+
+    def test_scene_plays_at_once_when_someone_is_there(self):
+        from footprint import popup
+        with mock.patch.object(popup, "idle_seconds", return_value=5), \
+                mock.patch.object(popup, "user_state", return_value=5), \
+                mock.patch.object(popup.time, "sleep") as sleep, mock.patch.object(popup, "show") as show:
+            popup.main(['{"anchor": [0, 0, 900, 900]}'])
+        sleep.assert_not_called()
+        show.assert_called_once_with(anchor=[0, 0, 900, 900])
+
+    def test_waiting_scene_gives_way_to_a_newer_one(self):
+        from footprint import popup
+
+        def newer(_):
+            with open(os.path.join(os.environ["FOOTPRINT_HOME"], "popup.pid"), "w") as f:
+                f.write("another")
+        with mock.patch.object(popup, "idle_seconds", return_value=300), \
+                mock.patch.object(popup.time, "sleep", side_effect=newer), mock.patch.object(popup, "show") as show:
+            popup.main(["{}"])
+        show.assert_not_called()
+
+    @unittest.skipUnless(sys.platform.startswith("win"), "Windows only")
+    def test_idle_time_can_be_read(self):
+        from footprint import popup
+        import ctypes
+        before = popup.idle_seconds()
+        ctypes.windll.user32.mouse_event(1, 1, 0, 0, 0)  # the mouse moves by one pixel
+        time.sleep(0.2)
+        self.assertLess(popup.idle_seconds(), 10)
+        self.assertGreaterEqual(before, 0)
+
     def test_a_popup_that_fails_says_why_in_the_log(self):
         from footprint import popup
-        with mock.patch.object(popup, "show", side_effect=OSError("no window")):
+        with mock.patch.object(popup, "show", side_effect=OSError("no window")), \
+                mock.patch.object(popup, "away", return_value=False):
             popup.main(["{}"])
         with open(os.path.join(os.environ["FOOTPRINT_HOME"], "error.log"), encoding="utf-8") as f:
             self.assertIn("no window", f.read())
