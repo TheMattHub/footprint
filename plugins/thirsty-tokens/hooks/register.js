@@ -1,9 +1,11 @@
-// Thirsty Tokens inside Claude Code: answers the plugin's own command, and in the Claude desktop app shows
+// Thirsty Tokens inside Claude Code: answers the plugin's own commands, and in the Claude desktop app shows
 // today's numbers above the prompt and the milestone scene (the terminal has the status line, VS Code the
-// extension). The display only reads what the Stop hook writes to ~/.footprint; the command runs the
+// extension). The display only reads what the Stop hook writes to ~/.footprint; the commands run the
 // plugin's own launcher. No tokens and no network calls.
 
-const COMMANDS = ['thirsty-tokens:thirsty'] // ours, and no others; `fp answer` knows the same names
+// The files in commands/. Written out, so `claude plugin validate` can list them.
+const COMMANDS = ['thirsty-tokens:thirsty', 'thirsty-tokens:report', 'thirsty-tokens:auditor', 'thirsty-tokens:scenes',
+  'thirsty-tokens:display', 'thirsty-tokens:team']
 const FRESH_MS = 5 * 60 * 1000 // a milestone older than this is not played any more
 const SHOW_MS = 12 * 1000 // the scene runs 5 s; the rest is for reading the line
 const SCENES = ['papers', 'tree', 'lake', 'glacier', 'squirrel', 'bear']
@@ -89,13 +91,13 @@ async function canAnswer($) {
   return major !== 2 ? major > 2 : minor !== 1 ? minor > 1 : patch >= 326
 }
 
-async function answer($, name, args) {
+async function answer($, command, args) {
   const root = $.plugin.root
   // On Windows a bare "bash" can be WSL's, so use the launcher that needs none.
   const cmd = await $.env.get('ComSpec')
   const run = cmd ? [cmd, '/d', '/c', `${root}\\scripts\\fp.cmd`, 'answer'] : ['bash', `${root}/scripts/fp`, 'answer']
   // The arguments travel as data, never on a command line. ASCII only: Windows reads pipes in its own code page.
-  const stdin = JSON.stringify({ command_name: name, command_args: args })
+  const stdin = JSON.stringify({ command_name: command, command_args: args })
     .replace(/[\u0080-\uffff]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'))
   const { exitCode, stdout } = await $.process.run(run, { stdin, timeoutMs: 120 * 1000 })
   const text = exitCode === 0 && JSON.parse(stdout).reason

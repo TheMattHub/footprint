@@ -171,23 +171,43 @@ class TestManifests(unittest.TestCase):
         self.assertEqual(len(seen), 1, seen)
 
     def test_the_plugin_asks_for_no_more_access_than_it_uses(self):
-        self.assertEqual(os.listdir(os.path.join(PLUGIN, "commands")), ["thirsty.md"])
-        with open(os.path.join(PLUGIN, "commands", "thirsty.md"), encoding="utf-8") as f:
-            allowed = [line.strip() for line in f if line.startswith("allowed-tools:")]
-        self.assertEqual(allowed, ['allowed-tools: Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/fp" *)'])
+        self.assertEqual(sorted(os.listdir(os.path.join(PLUGIN, "commands"))), sorted(f"{name}.md" for name in cli.SLASH))
+        for name, argv in cli.SLASH.items():
+            with open(os.path.join(PLUGIN, "commands", f"{name}.md"), encoding="utf-8") as f:
+                text = f.read()
+            self.assertEqual(re.findall("^allowed-tools:.*", text, re.M),
+                             ['allowed-tools: Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/fp" *)'])
+            self.assertIn("disable-model-invocation: true", text)
+            # Without the hooks, the command runs the same thing as with them.
+            self.assertIn(f'!`{" ".join(["bash", chr(34) + "${CLAUDE_PLUGIN_ROOT}/scripts/fp" + chr(34), *argv, "$ARGUMENTS"])}`', text)
+            # The Claude app shows these as they are: short, and no < > that it would escape.
+            hint = "".join(re.findall("^argument-hint: (.*)", text, re.M))
+            self.assertLess(len(hint), 80)
+            self.assertNotRegex(hint + re.search("^description: (.*)", text, re.M).group(1), "[<>]")
         # No hook of ours may sit between Claude and its tools.
         with open(os.path.join(PLUGIN, "hooks", "hooks.json"), encoding="utf-8") as f:
             hooks = json.load(f)
         self.assertEqual(set(hooks["hooks"]), {"Stop", "UserPromptExpansion"})
         self.assertEqual(hooks["modules"], ["./register.js"])
+        ours = ["thirsty-tokens:" + name for name in cli.SLASH]
+        matcher = hooks["hooks"]["UserPromptExpansion"][0]["matcher"]
+        for command in ours:
+            self.assertRegex(command, matcher)
+        for command in ("thirsty-tokens:other", "other:team", "my-thirsty-tokens:team", "thirsty-tokens:teams"):
+            self.assertNotRegex(command, matcher)
         with open(os.path.join(PLUGIN, "hooks", "register.js"), encoding="utf-8") as f:
             code = f.read()
         self.assertEqual(set(re.findall(r"\bon\(\s*['\"`]([^'\"`]+)", code)), {"turn.complete", "ui.render", "command.run"})
         # Of all typed commands, only our own.
         self.assertEqual(re.findall(r"['\"`]command\.run['\"`],([^}]*})", code), [" { command: COMMANDS }"])
-        names = re.search(r"const COMMANDS = \[(.*?)\]", code, re.S).group(1)
-        self.assertEqual(set(re.findall(r"'([^']+)'", names)),
-                         {"thirsty-tokens:" + name[:-3] for name in os.listdir(os.path.join(PLUGIN, "commands"))})
+        self.assertEqual(re.findall("'([^']+)'", re.search(r"const COMMANDS = \[([^\]]*)\]\n", code).group(1)), ours)
+
+    def test_gemini_has_the_same_commands(self):
+        root = os.path.join(os.path.dirname(os.path.dirname(PLUGIN)), "commands")
+        self.assertEqual(sorted(os.listdir(os.path.join(root, "thirsty"))), sorted(f"{n}.toml" for n in cli.SLASH if n != "thirsty"))
+        for name, argv in cli.SLASH.items():
+            with open(os.path.join(root, *(["thirsty.toml"] if name == "thirsty" else ["thirsty", f"{name}.toml"])), encoding="utf-8") as f:
+                self.assertIn(f'prompt = "{" ".join(["/thirsty", *argv, "{{args}}"])}"', f.read())
 
 
 class TestSources(Env):
@@ -354,7 +374,7 @@ class TestHook(Env):
         self.assertEqual(self.run_fp("hook", stdin="{}").stdout.strip(), "")
 
     def test_first_run_names_each_tools_own_command(self):
-        for tool, cmd in (("codex", "all off: thirsty roast on"), ("gemini", "all off: /thirsty roast on")):
+        for tool, cmd in (("codex", "all off: thirsty auditor roast on"), ("gemini", "all off: /thirsty:auditor roast on")):
             with mock.patch.dict(os.environ, {"FOOTPRINT_HOME": os.path.join(self.tmp.name, tool)}):
                 self.assertIn(cmd, json.loads(self.run_fp("hook", tool, stdin="{}").stdout)["systemMessage"])
 
@@ -382,11 +402,12 @@ class TestHook(Env):
 
     def test_statusline_elsewhere_leaves_claude_settings_alone(self):
         self.assertIn("Codex has no status line", self.prompt("thirsty statusline")["reason"])
+        self.assertIn("Codex has no status line", self.prompt("thirsty display statusline")["reason"])
         self.assertFalse(os.path.exists(os.path.join(self.tmp.name, "claude", "settings.json")))
 
     def test_other_prompts_go_through(self):
         for text in ("", "hello", "thirsty report shows the wrong total, fix it", "thirsty team page is broken",
-                     "thirstier", "/thirsty is a folder, list it", "thirsty fancy tree", "/thirstier", "thirsty hook", "what is my footprint today", "I am thirsty", "thirsty work, this refactor"):
+                     "thirstier", "/thirsty is a folder, list it", "thirsty fancy tree", "/thirstier", "thirsty hook", "thirsty scenes look wrong", "thirsty display bug", "thirsty auditor.py", "what is my footprint today", "I am thirsty", "thirsty work, this refactor"):
             self.assertIsNone(self.prompt(text), text)
         self.assertEqual(self.run_fp("prompt", "codex", stdin="not json").stdout, "")
 
@@ -394,7 +415,9 @@ class TestHook(Env):
         for text in ("thirsty", "Thirsty today", "thirsty report --open", "thirsty mute --week", "thirsty mode evil",
                      "thirsty fancy glass", "thirsty fancy off", "thirsty popup bear --stage", "thirsty tips off",
                      "thirsty team --api --days 30", "thirsty team spend.csv --roast", 'thirsty team "my spend.csv"',
-                     "thirsty watch", "thirsty watch stop"):
+                     "thirsty watch", "thirsty watch stop", "thirsty auditor", "thirsty auditor evil",
+                     "thirsty auditor mute --week", "thirsty auditor tips off", "thirsty scenes", "thirsty scenes glass",
+                     "thirsty scenes preview bear stage", "thirsty scenes preview bear --stage", "thirsty team", "thirsty display watch stop", "thirsty display"):
             self.assertTrue(cli.TYPED_COMMAND.fullmatch(text), text)
 
     @unittest.skipUnless(shutil.which("node"), "needs Node")
@@ -845,8 +868,38 @@ class TestAnswer(Env):
         out = json.loads(self.answer(command_name="thirsty-tokens:thirsty", command_args="mode loud"))
         self.assertIn("gentle", out["reason"])  # a usage error is an answer too
 
+    def test_each_category_has_its_command(self):
+        def ask(name, args=""):
+            return json.loads(self.answer(command_name="thirsty-tokens:" + name, command_args=args))["reason"]
+        self.assertIn("Evil mode on", ask("auditor", "evil"))
+        self.assertIn("The auditor is evil", ask("auditor"))  # typed alone it shows the options and changes nothing
+        self.assertIn("There is no option 'loud'", ask("auditor", "loud"))
+        self.assertIn("Live roasts: off", ask("auditor", "roast"))  # which would cost tokens
+        self.assertIn("must be on or off", ask("auditor", "roast maybe"))
+        self.assertIn("There is no scene or style 'foo'", ask("scenes", "preview foo"))
+        self.assertIn("nope.csv", ask("team", "nope.csv"))
+        self.assertIn("There is no option", ask("auditor", "it's"))
+        self.assertIn("Gentle mode", ask("auditor", "Gentle"))
+        ask("auditor", "mute --week")
+        self.assertIn("muted until", ask("auditor"))
+        self.assertIn("Fancy mode on", ask("scenes", "float"))
+        self.assertIn("Milestone scenes: float", ask("scenes"))
+        with mock.patch("footprint.popup.launch", return_value=True) as launch:
+            self.assertIn("Playing 'bear' (scene)", ask("scenes", "preview bear scene"))
+        self.assertEqual(launch.call_args[0][3:], ("bear", "scene"))
+        with mock.patch("footprint.watch.main") as watch:
+            ask("display", "watch stop")
+        watch.assert_called_once_with(["stop"])
+        self.assertIn("statusline", ask("display"))
+        self.assertIn("spend.csv", ask("team"))
+        with mock.patch("webbrowser.open") as browser:
+            self.assertIn("report.html", ask("report"))
+        browser.assert_called_once()
+
     def test_other_commands_and_errors_pass_through(self):
         self.assertEqual(self.answer(command_name="other:thing", command_args=""), "")
+        self.assertEqual(self.answer(command_name="other:team", command_args=""), "")
+        self.assertEqual(self.answer(command_name="thirsty-tokens:other", command_args=""), "")
         with mock.patch.dict(cli.COMMANDS, {"receipt": mock.Mock(side_effect=OSError)}):
             self.assertEqual(self.answer(command_name="thirsty-tokens:thirsty", command_args="week"), "")
 

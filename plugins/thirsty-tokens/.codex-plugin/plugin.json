@@ -1,6 +1,6 @@
 {
   "name": "thirsty-tokens",
-  "version": "0.7.3",
+  "version": "0.8.0",
   "description": "An environmental receipt for your tokens: estimated energy, water and CO2e in your status line, with gentle or evil commentary and optional pixel-art pop-ups. Claude Code, Codex CLI, Gemini CLI. Local only, zero model tokens by default.",
   "author": {
     "name": "Matteo"

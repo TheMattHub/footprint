@@ -11,7 +11,7 @@
     ],
     "UserPromptExpansion": [
       {
-        "matcher": "thirsty-tokens:thirsty",
+        "matcher": "^thirsty-tokens:(thirsty|report|auditor|scenes|display|team)$",
         "hooks": [
           { "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/fp\" answer", "timeout": 120 }
         ]
