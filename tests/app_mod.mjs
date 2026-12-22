@@ -45,7 +45,7 @@ async function host(files, store = {}, env = { HOME: "/home/me" }, home = "/home
   const flat = (n) => (n && n.type ? [n, ...(n.props.children || []).flatMap(flat)] : []);
   return {
     host: this_,
-    command: (args) => hooks["command.run"]($, { command: "thirsty-tokens:thirsty", args }, async () => "the hook answers"),
+    command: (args, command = "thirsty-tokens:thirsty") => hooks["command.run"]($, { command, args }, async () => "the hook answers"),
     store,
     reads,
     timers,
@@ -194,6 +194,8 @@ let [ran] = h.host.ran;
 assert.deepEqual(ran.argv, ["bash", PLUGIN + "/scripts/fp", "answer"]);
 assert.deepEqual(JSON.parse(ran.stdin), { command_name: "thirsty-tokens:thirsty", command_args: 'team "ü & calc.csv"' });
 assert.ok(/^[\x20-\x7e]*$/.test(ran.stdin));
+await h.command("stage", "thirsty-tokens:scenes");
+assert.deepEqual(JSON.parse(h.host.ran[1].stdin), { command_name: "thirsty-tokens:scenes", command_args: "stage" });
 h = await host({}, {}, { ComSpec: "C:\\Windows\\system32\\cmd.exe" });
 await h.command("");
 assert.deepEqual(h.host.ran[0].argv, ["C:\\Windows\\system32\\cmd.exe", "/d", "/c", PLUGIN + "\\scripts\\fp.cmd", "answer"]);

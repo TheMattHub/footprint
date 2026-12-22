@@ -127,10 +127,10 @@ def refresh(db, transcript_path=None, days=7):
 
 # Shown once, on the hook's first run: the extras are all off, and live roasts must be found to be chosen.
 INTRO = ("Thirsty Tokens is on: it counts your tokens on this machine and costs zero model tokens. Extras, all off: "
-         "{cmd} roast on (Claude writes fresh roasts, about 1,300 tokens each), "
-         "fancy on (pixel-art scenes, free), evil (a meaner auditor).")
-# How the user calls Thirsty Tokens in each tool. Each tool's hook names itself; Claude Code's does not.
-TYPED = {"claude": "/thirsty-tokens:thirsty", "codex": "thirsty", "gemini": "/thirsty"}
+         "{cmd}auditor roast on (Claude writes fresh roasts, about 1,300 tokens each), "
+         "{cmd}scenes on (pixel-art scenes, free), {cmd}auditor evil (a meaner auditor).")
+# What the user types before a command's name in each tool. Each tool's hook names itself; Claude Code's does not.
+TYPED = {"claude": "/thirsty-tokens:", "codex": "thirsty ", "gemini": "/thirsty:"}
 
 
 def cmd_hook(args):
@@ -211,14 +211,21 @@ def captured(data, argv):
     return out.getvalue().strip("\n") or "Done."
 
 
+# The plugin's commands in Claude Code (commands/*.md), and what each one runs before the typed arguments.
+SLASH = {"thirsty": [], "report": ["report", "--open"], "auditor": ["auditor"], "scenes": ["scenes"],
+         "display": ["display"], "team": ["team"]}
+
+
 def cmd_answer(_args):
-    """Answer a typed /thirsty command from the UserPromptExpansion hook. Blocking the expansion
+    """Answer one of the plugin's typed commands from the UserPromptExpansion hook. Blocking the expansion
     shows our output to the user and never calls the model, which would otherwise re-read the whole
     conversation just to repeat it. On any error we print nothing and the command expands as usual."""
     data = json.loads(sys.stdin.read())
-    if data.get("command_name") != "thirsty-tokens:thirsty":
+    plugin, _, name = (data.get("command_name") or "").partition(":")
+    if plugin != "thirsty-tokens" or name not in SLASH:
         return
-    print(json.dumps({"decision": "block", "reason": captured(data, split_args(data.get("command_args") or "")),
+    argv = SLASH[name] + split_args(data.get("command_args") or "")
+    print(json.dumps({"decision": "block", "reason": captured(data, argv),
                       "hookSpecificOutput": {"hookEventName": "UserPromptExpansion", "suppressOriginalPrompt": True}}))
 
 
@@ -227,7 +234,11 @@ TYPED_COMMAND = re.compile(
     r"thirsty(\s+(today|week|month|help|report(\s+--open)?|(mode\s+)?(gentle|evil)|mute(\s+--(week|forever))?|unmute"
     r"|fancy(\s+(on|off|editor|stage|glass|float|scene))?"
     r"|popup(\s+(tree|lake|glacier|squirrel|bear|papers))?(\s+--(stage|glass|float|scene))?"
-    r"|(tips|roast)(\s+(on|off))?|statusline|watch(\s+stop)?|team\s+(--api|\S+\.csv|\"[^\"]+\.csv\")(\s+--.*)?))?", re.I)
+    r"|(tips|roast)(\s+(on|off))?|statusline|watch(\s+stop)?"
+    r"|auditor(\s+(gentle|evil|mute(\s+--(week|forever))?|unmute|(tips|roast)(\s+(on|off))?))?"
+    r"|scenes(\s+(on|off|editor|stage|glass|float|scene"
+    r"|preview(\s+(tree|lake|glacier|squirrel|bear|papers))?(\s+(stage|glass|float|scene))?))?"
+    r"|display(\s+(watch(\s+stop)?|statusline))?|team\s+(--api|\S+\.csv|\"[^\"]+\.csv\")(\s+--.*)?))?", re.I)
 
 
 def cmd_prompt(args):
@@ -245,9 +256,9 @@ def cmd_prompt(args):
     except ValueError:  # a quote left open
         argv = text.split()[1:]
     argv = [a.lower() for a in argv[:1]] + (argv[1:] if argv[:1] and argv[0].lower() == "team" else [a.lower() for a in argv[1:]])
-    if argv[:1] in (["statusline"], ["setup-statusline"]):
+    if argv[:1] in (["statusline"], ["setup-statusline"]) or argv[:2] == ["display", "statusline"]:
         name = {"codex": "Codex", "gemini": "Gemini CLI"}.get(tool, "This tool")
-        reason = f"{name} has no status line a plugin can write to. Type {TYPED.get(tool, 'thirsty')} for today's receipt."
+        reason = f"{name} has no status line a plugin can write to. Type {'/thirsty' if tool == 'gemini' else 'thirsty'} for today's receipt."
     else:
         try:
             reason = captured(data, argv)
@@ -348,7 +359,7 @@ def cmd_fancy(args):
     style = {"on": popup.best_style(), "stage": "stage", "glass": "glass", "scene": "scene", "float": "float", "editor": "editor"}.get(choice)
     _set_config(fancy=style or False)
     print({"stage": "Fancy mode on: scenes now play along the bottom of your IDE window. Still zero tokens."
-                    + (" New on macOS: if nothing appears, go back with fancy float and tell us."
+                    + (" New on macOS: if nothing appears, go back with scenes float and tell us."
                        if sys.platform == "darwin" else "" if popup.best_style() == "stage"
                        else " (Windows and macOS only; here it plays in a frame.)"),
            "glass": "Glass on: like stage, and the water bends the text under it (Windows). It copies that part of the "
@@ -427,7 +438,61 @@ def cmd_team(args):
     team.main(args)
 
 
+def menu(args, state, options, text):
+    """A category's options, for a command typed without one (which must change nothing) or with a wrong one."""
+    if args and args[0] in options:
+        return main(options[args[0]] + args[1:])
+    print((f"There is no option '{args[0]}'.\n" if args else "") + state + "\nAdd one of these after the command:\n" + text)
+
+
+def read_config():
+    db = ledger.connect()
+    cfg = config(db)
+    db.close()
+    return cfg
+
+
+def on_off(value):
+    return "on" if value else "off"
+
+
+def cmd_auditor(args):
+    cfg = read_config()
+    state = (f"The auditor is {cfg['mode']}" + (f" and muted until end of {cfg['muted_until']}" if muted(cfg) else "")
+             + f". Tips: {on_off(cfg['tips'])}. Live roasts: {on_off(cfg['roast'])}.")
+    menu(args, state, {k: [k] for k in ("gentle", "evil", "mute", "unmute", "tips", "roast")},
+         """  gentle, evil      the tone
+  mute, unmute      silence the messages for today; mute --week for seven days
+  tips on, off      a hint when a long chat is worth a /clear
+  roast on, off     Claude writes each line, about 1,300 tokens each""")
+
+
+def cmd_scenes(args):
+    styles = ("stage", "glass", "float", "scene")
+    if args[:1] == ["preview"]:  # plain words here, dashes in the older popup command
+        args = args[:1] + ["--" + a if a in styles else a for a in args[1:]]
+    options = {k: ["fancy", k] for k in ("on", "off", "editor") + styles}
+    options["preview"] = ["popup"]
+    menu(args, f"Milestone scenes: {read_config()['fancy'] or 'off'}.", options,
+         """  on, off           on picks the best style for this computer
+  stage             along the bottom of the window (Windows; new on macOS)
+  glass             stage, and the water bends the text under it (Windows)
+  float             in the corner, no background
+  scene             in a small frame
+  editor            inside the Claude app or VS Code, no pop-up
+  preview bear      play one now: tree, lake, glacier, squirrel, bear or papers""")
+
+
+def cmd_display(args):
+    menu(args, "Where today's numbers show, besides the Claude app.",
+         {"watch": ["watch"], "statusline": ["setup-statusline"]},
+         """  watch             the companion by the clock, with no chat open (Windows)
+  watch stop        close it
+  statusline        add today's numbers to Claude Code's status line""")
+
+
 COMMANDS = {
+    "auditor": cmd_auditor, "scenes": cmd_scenes, "display": cmd_display,
     "hook": cmd_hook, "answer": cmd_answer, "prompt": cmd_prompt, "receipt": cmd_receipt, "report": cmd_report, "mode": cmd_mode,
     "mute": cmd_mute, "unmute": cmd_unmute, "setup-statusline": cmd_setup_statusline, "team": cmd_team,
     "fancy": cmd_fancy, "popup": cmd_popup, "tips": cmd_tips, "roast": cmd_roast, "roast-prepare": cmd_roast_prepare,
@@ -438,25 +503,17 @@ ALIASES = {"evil": ["mode", "evil"], "gentle": ["mode", "gentle"], "statusline":
 
 HELP = """Thirsty Tokens: the environmental receipt for your tokens
   receipt [today|week|month]   print a receipt (also: today, week, month)
-  report [--open]              write ~/.footprint/report.html
-  mode gentle|evil             choose the tone (also: gentle, evil)
-  mute [--week|--forever]      silence messages; unmute to undo
-  fancy on|stage|glass|float|scene|editor|off
-                               milestones also play a pixel-art scene (zero tokens): stage plays
-                               along the bottom of the IDE window (Windows; new on macOS), glass
-                               also bends the text under water (Windows), float plays in the corner,
-                               scene in a frame; editor plays it in the Claude app or VS Code
-  popup [tree|lake|glacier|squirrel|bear|papers] [--stage|--glass|--float|--scene]   preview one
-  watch [stop]                 the companion: today's numbers and scenes by the clock, with no
-                               IDE or chat open (Windows); again to restart it
-  tips on|off                  the auditor says when a long chat is worth a /clear (on)
-  roast on|off                 live roasts: Claude writes each line (opt-in, ~1,300 tokens each)
-  setup-statusline             add the status line to ~/.claude/settings.json
+  report [--open]              30 days as a page, ~/.footprint/report.html
+  auditor                      tone, mute, tips and live roasts
+  scenes                       pixel-art scenes at milestones: styles and preview
+  display                      the companion by the clock, and the status line
   team <spend.csv> [--roast] [--period LABEL] [--out DIR] [--k 5]
                                team page from the claude.ai spend export
   team --api [--days 30] [--roast] [--out DIR]
                                team page live from the Enterprise Analytics API
-                               (key in FOOTPRINT_ANALYTICS_KEY)"""
+                               (key in FOOTPRINT_ANALYTICS_KEY)
+auditor, scenes and display show their options when typed alone. The older short forms still
+work: gentle, evil, mute, unmute, tips, roast, fancy, popup, watch, statusline."""
 
 
 def main(argv=None):

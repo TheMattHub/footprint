@@ -127,6 +127,8 @@ def check(url, base):
     out = run("gemini", *talk, "/thirsty week")
     expect("Gemini: a typed command costs no model call", len(asked) == calls)
     expect("Gemini: the receipt is shown", "last 7 days" in out)
+    out = run("gemini", *talk, "/thirsty:auditor evil")
+    expect("Gemini: a category command is answered, with no model call", len(asked) == calls and "Evil mode on" in out)
 
 
 if __name__ == "__main__":

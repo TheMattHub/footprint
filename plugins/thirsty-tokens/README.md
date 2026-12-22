@@ -23,34 +23,35 @@ In Gemini CLI: `gemini extensions install https://github.com/TheMattHub/footprin
 In Claude Code (in Codex type `thirsty`, in Gemini CLI `/thirsty`):
 
 - `/thirsty-tokens:thirsty` prints today's receipt; add `week` or `month` for longer periods.
-- `/thirsty-tokens:thirsty statusline` adds today's water and CO2 to your status line.
-- `/thirsty-tokens:thirsty report --open` opens a 30-day report, made on your machine.
-- `/thirsty-tokens:thirsty mute` silences the messages; `evil`, `gentle` and `tips off` change them.
+- `/thirsty-tokens:display statusline` adds today's water and CO2 to your status line.
+- `/thirsty-tokens:report` opens a 30-day report, made on your machine.
+- `/thirsty-tokens:scenes` lists the pixel-art scenes and their previews.
+- `/thirsty-tokens:auditor mute` silences the messages; `evil`, `gentle` and `tips off` after the same command change them.
 
 ## What it runs, reads and sends
 
 - **A `Stop` hook** runs after each reply. It reads the token counters in the logs your tools already keep
   (`~/.claude/projects`, `~/.codex/sessions`, `~/.gemini/tmp`), adds them to a ledger in `~/.footprint`, and
   may show you a message. The message never reaches the model.
-- **A small module** (`hooks/register.js`) answers this plugin's own command by running its launcher, so a
+- **A small module** (`hooks/register.js`) answers this plugin's own commands by running its launcher, so a
   receipt costs no model tokens. In the Claude desktop app it also shows today's numbers and the milestone
   scene. Code of this kind could approve or rewrite tool calls, so Claude Code may warn about it. This one
   never handles them: it handles three events, the end of a turn, the drawing of the space above the prompt
-  and the plugin's own command, and re-reads its files once a minute. To check, run `claude plugin validate`
+  and the plugin's own commands, and re-reads its files once a minute. To check, run `claude plugin validate`
   on the plugin's folder and read the `hooks:` line.
-- **A `UserPromptExpansion` hook** answers the command when the module cannot. In Codex and Gemini CLI a hook
+- **A `UserPromptExpansion` hook** answers a command when the module cannot. In Codex and Gemini CLI a hook
   that sees each prompt does this; it ignores and never stores other prompts.
-- **The command** pre-approves one program, the plugin's own launcher, `scripts/fp`.
+- **The commands** pre-approve one program, the plugin's own launcher, `scripts/fp`.
 - **It stores** message ids, session ids, days, model names, token counts, your settings and a one-way hash
   of each log file's path. It never stores prompts, code or project names. If something fails, the Python error goes to
   `~/.footprint/error.log`, which can name a file.
 - **It sends nothing by default.** Two features you must turn on use the network:
-  - `roast on` runs `claude -p` with today's numbers to write a fresh line, about 1,300 tokens each.
+  - `auditor roast on` runs `claude -p` with today's numbers to write a fresh line, about 1,300 tokens each.
   - `team --api` reads the Claude Enterprise Analytics API with a key the organization's owner provides. The
     key is never stored.
-- **`fancy on`** opens a small pixel-art window at milestones. Only the `glass` style copies a strip of the
+- **`scenes on`** opens a small pixel-art window at milestones. Only the `glass` style copies a strip of the
   screen, in memory, to bend the picture; it is never saved or sent.
-- **`statusline`** edits `~/.claude/settings.json`, and only when you have no status line yet.
+- **`display statusline`** edits `~/.claude/settings.json`, and only when you have no status line yet.
 
 ## Remove it
 

@@ -3,6 +3,14 @@
 The plugin and the VS Code extension have their own version numbers. The extension's changes are in
 [vscode/CHANGELOG.md](vscode/CHANGELOG.md).
 
+## Plugin 0.8.0 (unreleased)
+
+- The one long command is now six short ones: `thirsty` (receipt), `report`, `auditor` (tone, mute, tips,
+  roasts), `scenes`, `display` (companion, status line) and `team`. In Claude Code type `/thirsty` to see them;
+  in Gemini CLI they are `/thirsty:auditor` and so on, in Codex `thirsty auditor`.
+- `auditor`, `scenes` and `display` typed alone show the current settings and the options, and change nothing.
+- The old forms, such as `/thirsty-tokens:thirsty evil`, still work.
+
 ## Plugin 0.7.2 (unreleased)
 
 - In Claude Code 2.1.326 and later, the command's answer no longer appears under "Prompt blocked by a hook".
