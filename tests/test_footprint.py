@@ -690,6 +690,14 @@ class TestFancy(Env):
         self.assertGreater(right - left, 400)
         self.assertGreater(bottom - top, 300)
 
+    def test_companion_asks_for_the_screen_in_use(self):
+        from footprint import popup
+        with mock.patch.object(popup.subprocess, "Popen") as started, mock.patch.object(popup, "can_show", return_value=True):
+            self.assertTrue(popup.launch("A line.", 1, "gentle", "bear", "float", on_screen=True))
+        self.assertEqual(json.loads(started.call_args[0][0][-1])["anchor"], "screen")
+        with mock.patch.object(popup, "active_screen", return_value=[1920, 0, 3840, 1040]):
+            self.assertEqual(popup.placement("screen", 364, 254, 1920, 1080), (3840, 3452, 762))
+
     def test_popup_follows_the_ide_window(self):
         from footprint import popup
         # IDE on a second screen to the left of the main one: bottom-right corner of the IDE.
@@ -877,6 +885,19 @@ class TestWatch(Env):
         self.assertEqual(hook(), "")
         self.write("b", 40)
         self.assertIn("systemMessage", hook())
+
+    def test_companion_does_not_repeat_the_hooks_own_scene(self):
+        from footprint import popup, watch
+        self.write("a", 3)
+        with ledger.connect() as db:
+            ledger.kv_set(db, "config", dict(cli.DEFAULT_CONFIG, fancy="float"))
+        db.close()
+        stdin = mock.patch("sys.stdin", io.StringIO(json.dumps({"transcript_path": self.transcript})))
+        with stdin, mock.patch.object(watch, "running", return_value=False), \
+                mock.patch.object(popup, "launch", return_value=True) as launch, mock.patch("sys.stdout", io.StringIO()):
+            cli.main(["hook"])
+        launch.assert_called_once()
+        self.assertIsNone(watch.Watch().look())
 
     def test_a_popup_that_fails_says_why_in_the_log(self):
         from footprint import popup

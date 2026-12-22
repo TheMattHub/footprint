@@ -347,6 +347,8 @@ def active_screen():
 def placement(anchor, ww, wh, screen_w, screen_h):
     """(x_start, x_end, y): slide in from the anchor window's right edge to its bottom-right corner,
     or the main screen's when there is no usable anchor (unreadable, minimised or too small)."""
+    if anchor == "screen":
+        anchor = active_screen()
     if anchor:
         left, top, right, bottom = anchor
         if right - left >= ww + 48 and bottom - top >= wh + 48:
@@ -462,8 +464,6 @@ def show(text, tier=1, mode="gentle", scene=None, style="scene", anchor=None, hw
         except tk.TclError:
             floating = False
             root.configure(bg="#0f1420")
-    if anchor == "screen":
-        anchor = active_screen()
     x_start, x_end, y = placement(anchor, ww, wh, root.winfo_screenwidth(), root.winfo_screenheight())
     root.geometry(f"{ww}x{wh}+{x_start}+{y}")
     cv = tk.Canvas(root, width=sw, height=H * SCALE + bar, bg=KEY if floating else "#1d2333", highlightthickness=0)
