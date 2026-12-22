@@ -3,10 +3,18 @@
 The plugin and the VS Code extension have their own version numbers. The extension's changes are in
 [vscode/CHANGELOG.md](vscode/CHANGELOG.md).
 
-## Plugin 0.7.4 (unreleased)
+## Plugin 0.8.1 (unreleased)
 
 - OpenAI's open-weight `gpt-oss` models no longer get GPT-5.5's water and CO2. Like other open models, their
   tokens are counted but not estimated. Past days are corrected too.
+
+## Plugin 0.8.0 (unreleased)
+
+- The one long command is now six short ones: `thirsty` (receipt), `report`, `auditor` (tone, mute, tips,
+  roasts), `scenes`, `display` (companion, status line) and `team`. In Claude Code type `/thirsty` to see them;
+  in Gemini CLI they are `/thirsty:auditor` and so on, in Codex `thirsty auditor`.
+- `auditor`, `scenes` and `display` typed alone show the current settings and the options, and change nothing.
+- The old forms, such as `/thirsty-tokens:thirsty evil`, still work.
 
 ## Plugin 0.7.3 (unreleased)
 
