@@ -206,8 +206,6 @@ def captured(data, argv):
         except SystemExit as e:  # a usage message, not a failure of the hook
             if isinstance(e.code, str):
                 print(e.code)
-        except OSError as e:  # such as a spend export that is not there
-            print(e)
     return out.getvalue().strip("\n") or "Done."
 
 
@@ -249,7 +247,10 @@ def cmd_prompt(args):
         name = {"codex": "Codex", "gemini": "Gemini CLI"}.get(tool, "This tool")
         reason = f"{name} has no status line a plugin can write to. Type {TYPED.get(tool, 'footprint')} for today's receipt."
     else:
-        reason = captured(data, argv)
+        try:
+            reason = captured(data, argv)
+        except FileNotFoundError as e:  # a spend export that is not there
+            reason = f"{e.strerror}: {e.filename}"
     # Both tools print the reason after a label, so a receipt starts on a line of its own.
     print(json.dumps({"decision": "block", "reason": ("\n" if "\n" in reason else "") + reason}))
 
