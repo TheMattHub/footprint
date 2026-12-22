@@ -9,6 +9,9 @@ const Module = require("module");
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "footprint-vscode-"));
 process.env.FOOTPRINT_HOME = dir;
 const posted = [];
+const infos = [];
+const opened = [];
+const commands = {};
 const shown = [];
 const notes = [];
 const config = { home: "", statusBar: true, scenes: true };
@@ -17,7 +20,8 @@ const store = {};
 
 const fake = {
   StatusBarAlignment: { Right: 2 },
-  Uri: { joinPath: (u, ...p) => ({ fsPath: path.join(u.fsPath, ...p) }) },
+  Uri: { joinPath: (u, ...p) => ({ fsPath: path.join(u.fsPath, ...p) }), parse: (u) => u },
+  env: { openExternal: (u) => { opened.push(u); return Promise.resolve(true); } },
   window: {
     state: { focused: true },
     createStatusBarItem: () => ({ text: "", visible: false, show() { this.visible = true; }, hide() { this.visible = false; }, dispose() {} }),
@@ -29,7 +33,7 @@ const fake = {
     getConfiguration: () => ({ get: (k) => config[k] }),
     onDidChangeConfiguration: () => ({ dispose() {} }),
   },
-  commands: { registerCommand: () => ({ dispose() {} }), executeCommand: async () => {} },
+  commands: { registerCommand: (id, f) => { commands[id] = f; return { dispose() {} }; }, executeCommand: async () => {} },
 };
 const load = Module._load;
 Module._load = function (request, ...rest) {
@@ -49,6 +53,15 @@ function now(offsetS) {
 }
 function milestone(m) {
   fs.writeFileSync(path.join(dir, "last-milestone.json"), JSON.stringify(m));
+}
+
+// Before the plugin has run, the bar and the panel say so instead of hiding.
+{
+  const fresh = ext.activate({ extensionUri: { fsPath: dir }, subscriptions: [], globalState: { get: () => undefined, update: async () => {} } });
+  assert.strictEqual(fresh.bar.text, "💧 set up");
+  fs.writeFileSync(path.join(dir, "ledger.sqlite"), "");
+  fresh.refreshBar();
+  assert.strictEqual(fresh.bar.text, "💧 dry so far");
 }
 
 // An old milestone on disk at start-up is not played again.
@@ -74,16 +87,41 @@ const view = {
     cspSource: "vscode-resource:",
     asWebviewUri: (u) => ({ toString: () => "vscode-resource:" + u.fsPath.replace(/\\/g, "/") }),
     onDidReceiveMessage: (f) => { onMessage = f; },
-    postMessage: (m) => { posted.push(m); return Promise.resolve(true); },
+    postMessage: (m) => { (m.info ? infos : posted).push(m.info || m); return Promise.resolve(true); },
   },
   show: (keep) => shown.push(keep),
   onDidDispose: () => {},
 };
 api.auditor.resolveWebviewView(view);
+assert.strictEqual(posted.length, 0); // nothing is sent before the page listens
 assert.match(view.webview.html, /default-src 'none'/);
 assert.doesNotMatch(view.webview.html, /unsafe-(inline|eval)/);
 onMessage({ ready: true });
 assert.deepStrictEqual(posted.pop(), { scene: "squirrel", tier: 1, mode: "gentle", text: "First one.", play: true });
+
+// With the status bar off, the panel still gets the numbers.
+config.statusBar = false;
+infos.length = 0;
+api.refreshBar();
+assert.strictEqual(infos.length, 1);
+config.statusBar = true;
+api.refreshBar();
+
+// A scene asked for while the page loads is not replaced by the stored milestone.
+api.auditor.resolveWebviewView(view);
+api.auditor.preview();
+assert.strictEqual(posted.length, 0);
+onMessage({ ready: true });
+assert.match(posted.pop().text, /preview/);
+assert.strictEqual(posted.length, 0);
+
+// The panel shows today's numbers, plays a scene on request, and links to the set-up steps.
+assert.deepStrictEqual(infos.pop(), { line: "Today: 💧 4.2 L of water · 🌳 310 g CO2 ▂▆ · A quip.", setup: false });
+onMessage({ preview: true });
+const shownScene = posted.pop();
+assert.ok(shownScene.play && fs.existsSync(path.join(__dirname, "..", "media", shownScene.scene + ".png")));
+onMessage({ setup: true });
+assert.match(opened.pop(), /^https:\/\/github\.com\/TheMattHub\/footprint/);
 
 // A milestone while no window has focus waits, then plays when this window gets focus.
 fake.window.state.focused = false;
@@ -121,7 +159,17 @@ assert.deepStrictEqual(known, picked);
 for (const s of known) assert.ok(fs.existsSync(path.join(media, s + ".png")), s);
 for (const m of ["gentle", "evil"]) for (const t of [1, 2, 3]) assert.ok(fs.existsSync(path.join(media, `face-${m}-${t}.png`)));
 
+// Replaying works for an old milestone too, even while the panel is still loading.
+(async () => {
+milestone({ time: "2020-01-01T10:00:00", text: "Ancient.", tier: 1, mode: "gentle", scene: "lake" });
+api.auditor.resolveWebviewView(view);
+await commands["footprint.replay"]();
+assert.strictEqual(posted.length, 0);
+onMessage({ ready: true });
+assert.deepStrictEqual(posted.pop(), { scene: "lake", tier: 1, mode: "gentle", text: "Ancient.", play: true });
+
 context.subscriptions.forEach((s) => s.dispose());
 fs.rmSync(dir, { recursive: true, force: true });
 console.log("smoke ok");
 process.exit(0); // the bar's 10-second flash timer would otherwise keep node alive
+})().catch((e) => { console.error(e); process.exit(1); });

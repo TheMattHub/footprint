@@ -175,7 +175,7 @@ class Tray:
             (0, SCENE, "Play a scene"),
             (MF_SEPARATOR, 0, None),
             (MF_CHECKED if s.mode == "evil" else 0, EVIL, "Evil mode"),
-            (MF_CHECKED if s.muted else 0, MUTE, "Muted"),
+            (MF_CHECKED if s.muted else 0, MUTE, "Muted" if s.muted else "Mute for today"),
             (MF_SEPARATOR, 0, None),
             (0, QUIT, "Quit"),
         ]:

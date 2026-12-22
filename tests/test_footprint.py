@@ -443,7 +443,7 @@ class TestPacks(unittest.TestCase):
 
     def test_every_line_renders_and_sizes(self):
         targets = {"gentle/milestone": 100, "evil/milestone": 100, "gentle/quip": 40,
-                   "evil/quip": 40, "team/gentle": 60, "team/roast": 60}
+                   "evil/quip": 40, "gentle/signoff": 12, "evil/signoff": 12, "team/gentle": 60, "team/roast": 60}
         for name, n in targets.items():
             lines = messages.load(name)
             self.assertGreaterEqual(len(lines), n, name)
@@ -504,7 +504,7 @@ class TestHook(Env):
         self.assertEqual(self.run_fp("hook", stdin="{}").stdout.strip(), "")
 
     def test_first_run_names_each_tools_own_command(self):
-        for tool, cmd in (("codex", "all off: thirsty auditor roast on"), ("gemini", "all off: /thirsty:auditor roast on")):
+        for tool, cmd in (("codex", "off until you ask:\n  thirsty scenes preview"), ("gemini", "off until you ask:\n  /thirsty:scenes preview")):
             with mock.patch.dict(os.environ, {"FOOTPRINT_HOME": os.path.join(self.tmp.name, tool)}):
                 self.assertIn(cmd, json.loads(self.run_fp("hook", tool, stdin="{}").stdout)["systemMessage"])
 
@@ -519,9 +519,9 @@ class TestHook(Env):
         self.assertIn("last 7 days", out["reason"])
         self.assertIn("last 7 days", self.prompt("Thirsty Week")["reason"])
         self.assertIn("Evil mode on", self.prompt("/thirsty evil", "gemini")["reason"])
-        self.assertIn("receipt [today|week|month]", self.prompt("/thirsty what", "gemini")["reason"])
-        self.assertIn("receipt [today|week|month]", self.prompt("/thirsty what's", "gemini")["reason"])
-        self.assertIn("fancy must be", self.prompt("/thirsty fancy tree", "gemini")["reason"])
+        self.assertIn("There is no 'what' command", self.prompt("/thirsty what", "gemini")["reason"])
+        self.assertIn("There is no 'what's' command", self.prompt("/thirsty what's", "gemini")["reason"])
+        self.assertIn("scenes must be", self.prompt("/thirsty fancy tree", "gemini")["reason"])
         self.assertIn("missing.csv", self.prompt("thirsty team missing.csv")["reason"])
 
     def test_prompts_are_read_as_utf8(self):
@@ -613,10 +613,28 @@ class TestAllTools(Env):
         self.assertRegex(r.stdout.decode("utf-8", "replace"), r"output\s+1,230\b")
 
     def test_output_is_utf8_whatever_the_console(self):
+        with open(self.transcript, "w") as f:
+            f.write(assistant_line("m1", out=1000))
         env = dict(os.environ, PYTHONIOENCODING="cp1252")  # what a Windows pipe gets by default
         r = subprocess.run([sys.executable, PLUGIN, "receipt", "today"], capture_output=True, timeout=60, env=env)
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("estimates, not measurements \u00b7 central (low\u2013high)", r.stdout.decode("utf-8"))
+        self.assertIn("estimates (low\u2013high), not measurements", r.stdout.decode("utf-8"))
+
+    def test_receipt_is_narrow_and_an_empty_one_says_so(self):
+        self.assertIn("Nothing on the tab", cli.captured({}, ["today"]))
+        with open(self.transcript, "w") as f:
+            f.write(assistant_line("m1", out=900_000_000) + assistant_line("m2", model="mystery", out=900_000_000))
+        text = cli.captured({}, ["month"])
+        self.assertLessEqual(max(map(len, text.splitlines())), 46)
+        self.assertLess(text.index("water"), text.index("input"))  # what it is about comes first
+
+    def test_a_broken_pack_does_not_cost_the_receipt(self):
+        os.makedirs(os.path.join(ledger.home(), "packs", "gentle"))
+        with open(os.path.join(ledger.home(), "packs", "gentle", "signoff.txt"), "wb") as f:
+            f.write(b"\xff\xfe")
+        with open(self.transcript, "w") as f:
+            f.write(assistant_line("m1", out=1000))
+        self.assertIn("THANK YOU, COME AGAIN", cli.captured({}, ["today"]))
 
     def test_month_reads_files_older_than_a_week(self):
         old = os.path.join(self.tmp.name, "codex", "sessions", "rollout-old.jsonl")
@@ -650,6 +668,14 @@ class TestFancy(Env):
         from footprint import popup
         self.assertEqual(set(popup.SCENES), {sc for v in popup.BY_TIER.values() for sc in v})
         self.assertTrue(set(popup.SCENES) <= set(popup.DRAW))
+
+    def test_preview_uses_your_style_and_tone(self):
+        from footprint import popup
+        cli.captured({}, ["scenes", "float"])
+        cli.captured({}, ["auditor", "evil"])
+        with mock.patch.object(popup, "launch", return_value=True) as launch:
+            cli.captured({}, ["scenes", "preview", "duck"])
+        self.assertEqual(launch.call_args[0][2:], ("evil", "duck", "float"))
 
     def test_auditor_face_sours(self):
         from footprint import popup
@@ -1110,7 +1136,7 @@ class TestAnswer(Env):
         self.assertIn("Gentle mode", ask("auditor", "Gentle"))
         ask("auditor", "mute --week")
         self.assertIn("muted until", ask("auditor"))
-        self.assertIn("Fancy mode on", ask("scenes", "float"))
+        self.assertIn("Scenes on", ask("scenes", "float"))
         self.assertIn("Milestone scenes: float", ask("scenes"))
         with mock.patch("footprint.popup.launch", return_value=True) as launch:
             self.assertIn("Playing 'bear' (scene)", ask("scenes", "preview bear scene"))

@@ -8,16 +8,18 @@ counting: it reads the logs of Claude Code, Codex CLI and Gemini CLI on your mac
 small files to `~/.footprint`. The extension reads those files. It spends no tokens, runs no model and
 makes no network calls.
 
-![Thirsty Tokens in VS Code: a polar bear on a melting floe in the panel, with the auditor's line beside it and in the status bar](https://raw.githubusercontent.com/TheMattHub/footprint/main/docs/vscode.png)
+![Thirsty Tokens in VS Code: a cross rubber duck in an empty bath in the panel, with the auditor's line beside it and in the status bar](https://raw.githubusercontent.com/TheMattHub/footprint/main/docs/vscode.png)
 
 ## What you get
 
 - **Status bar:** today's water and CO2, with the auditor's quip in the tooltip. Click it to open the panel.
-- **Thirsty Tokens panel:** at each milestone, a short scene plays (a tree, a lake, a glacier, a squirrel or
-  a polar bear) and the auditor says the milestone line. The panel comes forward without taking the
+  Before the plugin has run it says "set up", and the panel links to the steps.
+- **Thirsty Tokens panel:** at each milestone, a short scene plays (a tree, a lake, a glacier, a squirrel,
+  a polar bear or a rubber duck) and the auditor says the milestone line. The panel comes forward without taking the
   keyboard from you. Until you have opened the panel once in a window, a notification offers it
   instead. Only the VS Code window you are using plays it; a milestone that arrives while you are in
   another app plays when you come back, if that is within five minutes.
+- **Play a scene** in the panel, or **Thirsty Tokens: Play a scene** in the command palette, whenever you like.
 - **Thirsty Tokens: Replay the last milestone** in the command palette.
 
 ## Setup

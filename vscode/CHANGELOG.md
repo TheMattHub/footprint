@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0 (unreleased)
+
+- Before the plugin has run, the status bar and the panel say so and link to the set-up steps. They used to
+  show nothing at all.
+- The panel shows today's numbers and has a "Play a scene" button; the same is in the command palette.
+- New scene: a rubber duck whose bathwater goes to a server. The paperwork scene leaves one clean sheet.
+- On light themes the white parts of a scene, such as the polar bear, no longer disappear.
+- Yesterday's milestone is no longer shown as today's when a window opens.
+
 ## 0.1.3 (unreleased)
 
 - Renamed to Thirsty Tokens, because the Marketplace already has a "Footprint". If you installed an

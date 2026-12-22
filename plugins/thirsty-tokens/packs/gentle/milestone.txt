@@ -15,12 +15,12 @@ That's {espressos} espressos of cooling water. Unfortunately none of them were f
 Milestone reached. The cooling towers wave hello.
 {bottles} bottles of water so far. Consider them metaphorically recycled.
 {kwh} kWh: roughly the electricity of a very determined toaster.
-Today's footprint: {tree_days} tree-days. Trees work slowly. So, apparently, do you.
+Today's footprint: {tree_days} tree-days. Trees work slowly. Nobody asks them for a hotfix.
 Another step up. The servers are warm, and so is your heart.
 {tokens_m} million tokens in. The model says thank you. The planet says "noted".
 {km_car} km by car, CO2-wise. Bike to the coffee machine to balance it out.
 Footprint update: {water_l} L. The fish have been informed and are not upset.
-{co2_g} g CO2e. Roughly the weight of a small sandwich, if sandwiches were gas.
+{co2_g} g CO2e. It would weigh something, if you could get it to sit on a scale.
 You've unlocked: Hydration Patron, tier {bottles} bottles.
 {tree_days} tree-days. Go hug a tree. It's earned it.
 Milestone! The GPUs would like to thank their agent, you.
@@ -31,7 +31,7 @@ Another milestone. Your prompts are getting their steps in.
 {tokens_m} million tokens. That's more words than most novels. Most novels have plots, though.
 {tree_days} tree-days today. The forest union is drafting a polite memo.
 Footprint check: {bottles} bottles. Hydration: outsourced.
-{co2_g} g CO2e. Like a few minutes of a hair dryer, but with more opinions.
+{co2_g} g CO2e. Like a hair dryer, but with more opinions.
 New step reached. Nothing to see here, just thermodynamics.
 {water_l} L of water today. Your code is very well cooled.
 {km_car} km of virtual driving. No traffic, at least.
@@ -50,7 +50,7 @@ Milestone reached. Have you considered a glass of water? For you, not the server
 {tokens_m} million tokens. Bellissimo. Ma con calma.
 {espressos} espressos of water. The barista in the data centre is exhausted.
 {bottles} bottles today. Your ancestors carried water from wells. You carry prompts.
-{kwh} kWh. Enough to charge your ambitions, if not your phone.
+{kwh} kWh. Enough to charge your phone for weeks, or your ambitions for an afternoon.
 {tree_days} tree-days. Photosynthesis is a full-time job and you are its manager.
 Footprint ping: {water_l} L. Hydration level of the cloud: excellent.
 Another milestone. Somewhere, a heat sink is having a moment.
@@ -82,7 +82,7 @@ Milestone reached. Breathe in. Breathe out. That one was free.
 Another milestone. Gentle reminder: the best token is the one you didn't need.
 {kwh} kWh. The meter spun politely.
 {water_l} L. Rain is cheaper, but slower to deploy.
-{co2_g} g CO2e. Roughly what a car exhales while you parallel-park badly.
+{co2_g} g CO2e. A car would at least have parked by now.
 Milestone! Somewhere in Virginia, a server rack just warmed up its hands.
 {tree_days} tree-days. The oak and the pine have started a group chat about you.
 {tokens_m} million tokens. Words are free. These weren't, quite.

@@ -113,7 +113,7 @@ Milestone messages appear after a response when your day crosses 200 Wh, 500 Wh,
 
 Both are off by default.
 
-**Fancy mode** (`/thirsty-tokens:scenes on`) plays a few seconds of pixel art at each milestone, with the auditor speaking the line. A forest grows and burns, a lake drains into a data centre, a mountain range loses its snow, a squirrel runs past with a leaking battery, or a polar bear's floe melts until it has to swim. It costs zero tokens: the scenes are drawn by code.
+**Fancy mode** (`/thirsty-tokens:scenes on`) plays a few seconds of pixel art at each milestone, with the auditor speaking the line. A forest grows and burns, a lake drains into a data centre, a mountain range loses its snow, a squirrel runs past with a leaking battery, a polar bear's floe melts until it has to swim, or a rubber duck watches its bath go to a server. It costs zero tokens: the scenes are drawn by code.
 
 ![The stage style: a polar bear drifts across the bottom of the editor](docs/stage.gif)
 
@@ -125,7 +125,7 @@ Both are off by default.
 | `scenes scene` | The same in a small frame. Click to close. | Windows, macOS, Linux |
 | `scenes editor` | No pop-up: the scene plays inside the app you work in, above the prompt in the Claude app or in the VS Code extension's panel. | Claude app, VS Code |
 
-`scenes on` picks the richest style your system can draw, `scenes off` stops it, and `/thirsty-tokens:scenes preview bear stage` previews one (scenes: `tree`, `lake`, `glacier`, `squirrel`, `bear`). `stage` finds the window Claude Code runs in, stays behind anything that covers it, and waits up to five minutes for you to come back to it. Pop-ups end by themselves after about ten seconds, take no keyboard focus, and stay away during presentations and full-screen games on Windows, over SSH and without a display. On macOS and Linux only the automated tests have run, so tell us how it looks there. `float` and `scene` need Python's tkinter, which most installs include (on Linux, `sudo apt install python3-tk`).
+`scenes on` picks the richest style your system can draw, `scenes off` stops it, and `/thirsty-tokens:scenes preview bear stage` previews one (scenes: `tree`, `lake`, `glacier`, `squirrel`, `bear`, `duck`), in the style and tone you have set unless you name another. `stage` finds the window Claude Code runs in, stays behind anything that covers it, and waits up to five minutes for you to come back to it. Pop-ups end by themselves after about ten seconds, take no keyboard focus, and stay away during presentations and full-screen games on Windows, over SSH and without a display. On macOS and Linux only the automated tests have run, so tell us how it looks there. `float` and `scene` need Python's tkinter, which most installs include (on Linux, `sudo apt install python3-tk`).
 
 **Live roasts** (`/thirsty-tokens:auditor roast on`) replace the hand-written lines with fresh ones from the smallest Claude model, written about today's numbers. This is the one feature that spends tokens: about 1,300 per roast, well under 1 mL of water, and each roast says what it cost and is counted in your footprint. Each roast is written in the background after a milestone and shown at the next one, so it never slows a reply. Thirsty Tokens' prompt holds only today's numbers and the tone, never your prompts, code or file names. Like any Claude Code call, it also carries Claude Code's own session context (your account email and basic environment info) to Anthropic. It needs the `claude` command; lines that break the pack rules below are dropped, and the hand-written packs take over.
 
@@ -139,7 +139,7 @@ In the Code tab of the Claude desktop app, the plugin shows today's water and CO
 
 ### VS Code extension
 
-The [vscode/](vscode/) folder holds an extension that shows the same numbers inside the editor: today's water and CO2 in the status bar, and the scene and the auditor's line in its own panel at each milestone, without taking the keyboard from you. It only reads the two files the plugin writes to `~/.footprint`, so it adds no tokens and no network calls. It needs the plugin, which does the counting; the plugin does not need it. The two never play the same scene twice: when a pop-up plays, the panel stays where it is. Until it is on the Marketplace, build it with `cd vscode && npx @vscode/vsce package` and install the `.vsix` with **Extensions: Install from VSIX...**.
+The [vscode/](vscode/) folder holds an extension that shows the same numbers inside the editor: today's water and CO2 in the status bar, and the scene and the auditor's line in its own panel at each milestone, without taking the keyboard from you. The panel also has today's numbers and a button that plays a scene. It only reads the two files the plugin writes to `~/.footprint`, so it adds no tokens and no network calls. It needs the plugin, which does the counting; the plugin does not need it. The two never play the same scene twice: when a pop-up plays, the panel stays where it is. Until it is on the Marketplace, build it with `cd vscode && npx @vscode/vsce package` and install the `.vsix` with **Extensions: Install from VSIX...**.
 
 ## Team edition
 
@@ -158,7 +158,7 @@ It reads the last 30 complete days per person, product and model, with exact cac
 
 ## Tone packs
 
-400 lines ship in `plugins/thirsty-tokens/packs/`: 100 gentle and 100 evil milestones, 40 + 40 daily status-line quips, 60 + 60 team lines. A shuffle bag shows every line once before any repeats. Evil escalates through the day in three tiers.
+More than 400 lines ship in `plugins/thirsty-tokens/packs/`: 100 gentle and 100 evil milestones, 40 + 40 daily status-line quips, 12 + 12 last lines for the receipt, 60 + 60 team lines. A shuffle bag shows every line once before any repeats. Evil escalates through the day in three tiers.
 
 Shipped packs roast the usage, never the person: no identity, appearance or ability jokes, no death or self-harm lines. To make your own version harsher (or nicer), copy a pack to `~/.footprint/packs/<same path>` and edit it; your copy wins. Format: one line per message, `#` for comments, `[2]` or `[3]` prefix for evil tiers, placeholders like `{water_l}`, `{tree_days}`, `{espressos}` (see `footprint/core.py: values`).
 

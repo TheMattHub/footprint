@@ -8,7 +8,7 @@ const COMMANDS = ['thirsty-tokens:thirsty', 'thirsty-tokens:report', 'thirsty-to
   'thirsty-tokens:display', 'thirsty-tokens:team']
 const FRESH_MS = 5 * 60 * 1000 // a milestone older than this is not played any more
 const SHOW_MS = 12 * 1000 // the scene runs 5 s; the rest is for reading the line
-const SCENES = ['papers', 'tree', 'lake', 'glacier', 'squirrel', 'bear']
+const SCENES = ['papers', 'tree', 'lake', 'glacier', 'squirrel', 'bear', 'duck']
 
 let line = '' // the status line's text for today
 let started = false // the app has drawn us once, so there is someone to show things to

@@ -17,14 +17,14 @@ import sys
 import time
 
 from . import ledger
-from .art import BATT_PAL, BEAR, BEAR_PAL, BURNT_PAL, FLAME_A, FLAME_B, FLAME_PAL, PAPER, PAPER_PAL, PINE, PINE_PAL, SQ, SQ_PAL, VBATT
+from .art import BATT_PAL, BEAR, BEAR_PAL, BURNT_PAL, DUCK, DUCK_CROSS, DUCK_PAL, FLAME_A, FLAME_B, FLAME_PAL, PAPER, PAPER_PAL, PINE, PINE_PAL, SQ, SQ_PAL, VBATT
 
 W, H = 120, 60          # scene size in art pixels
 SCALE = 3               # screen pixels per art pixel
 GROUND = 46             # first ground row
-SCENES = ("tree", "lake", "glacier", "squirrel", "bear")
+SCENES = ("tree", "lake", "glacier", "squirrel", "bear", "duck")
 # The day escalates: mischief first, the burning tree only on a heavy day.
-BY_TIER = {1: ("squirrel", "lake"), 2: ("lake", "glacier", "bear"), 3: ("tree", "glacier", "bear")}
+BY_TIER = {1: ("squirrel", "lake", "duck"), 2: ("lake", "glacier", "bear", "duck"), 3: ("tree", "glacier", "bear")}
 PLAY_S, HOLD_S, FADE_S, SLIDE_S = 5.0, 2.5, 0.5, 0.35
 FPS = 15
 
@@ -232,11 +232,61 @@ def scene_papers(c, t, n):
         land = phase(t, 0.03 + i * 0.04, 0.12 + i * 0.04)
         if land > 0:
             sway = sin(n / 5) * i * 0.35
-            c.stamp(46 + sway + (i * 5) % 4 + gone * (90 + i * 4), GROUND - 3 * (i + 1) - (1 - ease(land)) * 40, PAPER, PAPER_PAL, 1)
+            off = gone * (90 + i * 4) if i else 0  # one clean sheet stays: the new chat
+            c.stamp(46 + sway + (i * 5) % 4 + off, GROUND - 3 * (i + 1) - (1 - ease(land)) * 40, PAPER, PAPER_PAL, 1)
+
+
+def scene_duck(c, t, n):
+    """A rubber duck in a bath whose water goes to a server. The duck, as always, just listens."""
+    if c.floating:
+        backdrop(c)
+    else:  # a tiled bathroom
+        for y in range(GROUND):
+            c.rect(0, y, W, 1, "#cfe6ea" if y % 12 else "#b4d2d8")
+        for x in range(0, W, 12):
+            c.rect(x, 0, 1, GROUND, "#b4d2d8")
+        c.rect(0, GROUND, W, H - GROUND, "#8d9bb0")
+        c.rect(0, GROUND, W, 1, "#74829a")
+    d = phase(t, 0.15, 0.78)
+    d = d * d * (3 - 2 * d)
+    left, right, rim, floor = 8, 76, 18, 40
+    level = 24 + (floor - 24) * d
+    for x in range(left + 3, right - 3):  # the water, seen through a cut-away tub
+        top = round(level + (sin(x / 4 + n / 3) if d < 0.9 else 0))
+        if top < floor:
+            c.rect(x, top, 1, floor - top, "#4f9fdc")
+            c.rect(x, top, 1, 1, "#a6d8f7")
+    if d < 1:  # a small whirl over the plughole
+        c.rect(64 + n % 3, max(level + 2, floor - 5), 3, 1, "#d6eefc")
+        c.rect(65 - n % 3, floor - 2, 3, 1, "#d6eefc")
+    for x in (left, right - 3):
+        c.rect(x, rim, 3, floor - rim + 2, "#f7f9fb")
+    c.rect(left - 2, rim - 2, 7, 3, "#ffffff")
+    c.rect(right - 5, rim - 2, 7, 3, "#ffffff")
+    c.rect(left, floor, right - left, 3, "#dfe6ee")
+    for x in (left + 5, right - 10):
+        c.rect(x, floor + 3, 5, 3, "#c9a24a")
+    c.rect(65, floor + 3, 2, 2, "#7d8694")  # the drain runs to the rack
+    c.rect(65, floor + 4, 28, 2, "#7d8694")
+    if 0.02 < d < 1:
+        for i in range(4):
+            c.rect(66 + (n * 1.5 + i * 7) % 26, floor + 4, 2, 1, "#a6d8f7")
+    c.rect(93, 14, 22, GROUND - 14, "#3a4152")
+    c.rect(93, 12, 22, 2, "#262b36")
+    for r in range(5):
+        c.rect(95, 17 + 6 * r, 18, 4, "#262b36")
+        for i in range(5):
+            c.rect(97 + 3 * i, 18 + 6 * r, 1, 1, "#5dff9a" if (i * 2 + r + n // 2) % 3 else "#1d5a36")
+    dry = d >= 0.97
+    bob = 0 if d > 0.85 else sin(n / 4)
+    c.stamp(26 + 4 * sin(n / 11) * (1 - d), min(level + 4, floor) - 18 + bob, DUCK_CROSS if dry else DUCK, DUCK_PAL, 2)
+    if dry:  # it has something to say. It is a rubber duck, so it does not
+        for i in range(min(3, int(phase(t, 0.82, 0.96) * 4))):
+            c.rect(54 + 4 * i, 18, 2, 2, "#20304f" if not c.floating else "#ffffff")
 
 
 ADVICE = "papers"  # plays with the auditor's advice, never at a milestone
-DRAW = {ADVICE: scene_papers, "tree": scene_tree, "lake": scene_lake, "glacier": scene_glacier, "squirrel": scene_squirrel, "bear": scene_bear}
+DRAW = {ADVICE: scene_papers, "tree": scene_tree, "lake": scene_lake, "glacier": scene_glacier, "squirrel": scene_squirrel, "bear": scene_bear, "duck": scene_duck}
 
 
 def frame(scene, t, n=0, floating=False):
@@ -585,9 +635,13 @@ def main(args):
             log_error()  # a pop-up that cannot open just does not appear
         return
     scene = next((a for a in args if a in DRAW), None) or random.choice(SCENES)
-    style = next((a[2:] for a in args if a in ("--stage", "--glass", "--float", "--scene")), None) or best_style()
-    text = "Preview: the auditor has notes. 620 g of CO2 so far today."
-    if launch(text, 2, "gentle", scene, style):
+    from .cli import read_config
+    cfg = read_config()
+    mine = cfg["fancy"] if cfg["fancy"] in ("stage", "glass", "float", "scene") else best_style()
+    style = next((a[2:] for a in args if a in ("--stage", "--glass", "--float", "--scene")), None) or mine
+    text = ("Preview only. The real ones come with numbers. And opinions." if cfg["mode"] == "evil"
+            else "Preview: this is how a milestone looks. No water was billed for it.")
+    if launch(text, 2, cfg["mode"], scene, style):
         where = "along the bottom" if style in ("stage", "glass") else "in the corner"
         print(f"Playing '{scene}' ({style}) {where} of this window.")
     else:

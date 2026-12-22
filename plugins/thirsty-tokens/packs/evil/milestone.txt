@@ -1,4 +1,4 @@
-# Evil milestones. Opt-in only (/thirsty evil). Escalates through the day: [1] mild, [2] mean, [3] unhinged.
+# Evil milestones. Opt-in only (auditor evil). Escalates through the day: [1] mild, [2] mean, [3] unhinged.
 # Shipped rules: roast the usage, never identity, appearance or ability; no death or self-harm lines.
 # Your local copy (~/.footprint/packs/evil/milestone.txt) is yours to make harsher.
 Another {tokens_m} million tokens. A glacier just learned your name.
@@ -24,7 +24,7 @@ Another milestone. The cooling fans just sighed in your direction.
 {water_l} L. A duck read your stats and switched to a different pond.
 {km_car} km driven, emissions-wise. Without even honking. Coward.
 {kwh} kWh today. A lightbulb asked what it ever did to you.
-{espressos} espressos of water. Each one died for a regex.
+{espressos} espressos of water. Each one was spent on a regex.
 {co2_g} g CO2e. Leaves are rustling. It sounds like judgement.
 {tree_days} tree-days. The forest will remember this.
 {bottles} bottles of water. And you still forgot to drink one yourself.
@@ -80,14 +80,14 @@ Milestone. The GPU fans are chanting your name, and not in a nice way.
 [3] {espressos} espressos of water. The Italian government is considering sanctions.
 [3] {km_car} km of CO2. You have driven around the problem instead of through it.
 [3] Milestone. The planet would like to speak to your manager. Your manager is also using Claude.
-[3] {tokens_m} million tokens. At this point the GPUs have Stockholm syndrome.
+[3] {tokens_m} million tokens. At this point the GPUs have started a support group.
 [3] {tree_days} tree-days. Tolkien's Ents have been mobilised. They're slow, but they're coming.
 [3] {water_l} L. Poseidon has requested your credentials.
 [3] {kwh} kWh. Prometheus stole fire for this?
 [3] {co2_g} g CO2e. Even Venus thinks you should slow down.
 [3] {bottles} bottles. Mermaids are protesting outside the data centre.
 [3] {tokens_m} million tokens. You've single-handedly made autocomplete need autocomplete.
-[3] {tree_days} tree-days. Johnny Appleseed is personally haunting your repo.
+[3] {tree_days} tree-days. A forester has opened an issue in your repo.
 [3] Milestone. The heat death of the universe just moved up a few seconds. Thanks.
 [3] {water_l} L. The ocean has added you to its list of things to rise about.
 [3] {espressos} espressos of water. Every nonna in Italy just crossed herself.
@@ -97,7 +97,7 @@ Milestone. The GPU fans are chanting your name, and not in a nice way.
 [3] {tree_days} tree-days. The trees have stopped absorbing your CO2. They're absorbing your vibe instead.
 [3] {tokens_m} million tokens. Your agent has started writing its own resignation letter.
 [3] {bottles} bottles. A whale just read your stats and stopped singing.
-[3] {water_l} L. You are the drought. The drought is you.
+[3] {water_l} L. The rain has asked to be paid in advance.
 [3] Milestone. The model asked if you could please, for once, think first.
 [3] {kwh} kWh. You've officially out-consumed a sauna. A Finnish sauna. In winter.
 [3] {co2_g} g CO2e. The IPCC added a footnote. It just says your initials.

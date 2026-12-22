@@ -2,7 +2,7 @@
   "name": "thirsty-tokens",
   "displayName": "Thirsty Tokens",
   "description": "Water and CO2 of your AI coding tokens in the status bar, with the auditor's pixel-art scenes at each milestone. Shows what the Thirsty Tokens plugin records; spends no tokens.",
-  "version": "0.1.3",
+  "version": "0.2.0",
   "publisher": "thematthub",
   "license": "MIT",
   "icon": "media/icon.png",
@@ -22,7 +22,8 @@
       "footprint": [{"type": "webview", "id": "footprint.auditor", "name": "Auditor"}]
     },
     "commands": [
-      {"command": "footprint.replay", "title": "Thirsty Tokens: Replay the last milestone"}
+      {"command": "footprint.replay", "title": "Thirsty Tokens: Replay the last milestone"},
+      {"command": "footprint.preview", "title": "Thirsty Tokens: Play a scene"}
     ],
     "configuration": {
       "title": "Thirsty Tokens",
