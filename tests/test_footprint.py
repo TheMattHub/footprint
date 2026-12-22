@@ -489,7 +489,7 @@ class TestHook(Env):
         env = dict(os.environ, CLAUDE_CONFIG_DIR=os.path.join(self.tmp.name, "claude"))
         # On Windows, CreateProcess searches System32 (WSL bash) before PATH; which() follows PATH.
         return subprocess.run([shutil.which("bash") or "bash", os.path.join(PLUGIN, "scripts", "fp"), *args], input=stdin,
-                              capture_output=True, text=True, env=env, timeout=60)
+                              capture_output=True, encoding="utf-8", env=env, timeout=60)
 
     def test_hook_milestone_and_statusline(self):
         with open(self.transcript, "w") as f:
