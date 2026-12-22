@@ -380,14 +380,15 @@ def claim():
     return current
 
 
-def launch(text, tier, mode, scene=None, style="scene"):
-    """Start the pop-up as a detached process and return at once. Never raises."""
+def launch(text, tier, mode, scene=None, style="scene", on_screen=False):
+    """Start the pop-up as a detached process and return at once. Never raises. on_screen: in the corner
+    of the main screen, not of the window in front."""
     try:
         if not can_show() or presenting():
             return False
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         spec = {"text": text, "tier": tier, "mode": mode, "scene": scene, "style": style,
-                "anchor": active_window(), "hwnd": ide_window() if style in ("stage", "glass") else None}
+                "anchor": None if on_screen else active_window(), "hwnd": ide_window() if style in ("stage", "glass") else None}
         args = [sys.executable, root, "popup", json.dumps(spec)]
         kw = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL,
               "close_fds": True}

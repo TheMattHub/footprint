@@ -174,11 +174,12 @@ def cmd_hook(_args):
     print(json.dumps({"systemMessage": "\n".join(lines)}))
     sys.stdout.flush()  # the text first; the pop-up is extra and must never delay or replace it
     if msg or tip:
-        from . import popup
+        from . import popup, watch
         # Both at once is rare, and only one can be played: the advice is the one worth acting on.
         text, scene = (tip, popup.ADVICE) if tip else (msg, popup.pick_scene(day_tier(n)))
         # "editor" and off start none, and the VS Code extension, if installed, plays the scene instead.
-        started = cfg["fancy"] in ("stage", "glass", "scene", "float") and popup.launch(
+        # The companion sees milestones by itself, but not advice.
+        started = (not tip and watch.running()) or cfg["fancy"] in ("stage", "glass", "scene", "float") and popup.launch(
             text, day_tier(n), cfg["mode"], scene, style=cfg["fancy"])
         write_milestone(text, day_tier(n), cfg["mode"], scene, bool(started), cfg["fancy"])
     if msg and cfg["roast"]:
@@ -327,6 +328,11 @@ def cmd_popup(args):
     popup.main(args)
 
 
+def cmd_watch(args):
+    from . import watch
+    watch.main(args)
+
+
 def cmd_unmute(_args):
     _set_config(muted_until=None)
     print("Unmuted. Accountability resumes.")
@@ -365,6 +371,7 @@ COMMANDS = {
     "hook": cmd_hook, "answer": cmd_answer, "receipt": cmd_receipt, "report": cmd_report, "mode": cmd_mode,
     "mute": cmd_mute, "unmute": cmd_unmute, "setup-statusline": cmd_setup_statusline, "team": cmd_team,
     "fancy": cmd_fancy, "popup": cmd_popup, "tips": cmd_tips, "roast": cmd_roast, "roast-prepare": cmd_roast_prepare,
+    "watch": cmd_watch,
 }
 ALIASES = {"evil": ["mode", "evil"], "gentle": ["mode", "gentle"], "statusline": ["setup-statusline"],
            "today": ["receipt", "today"], "week": ["receipt", "week"], "month": ["receipt", "month"]}
@@ -380,6 +387,8 @@ HELP = """footprint: the environmental receipt for your tokens
                                also bends the text under water (Windows), float plays in the corner,
                                scene in a frame; editor plays it in the Claude app or VS Code
   popup [tree|lake|glacier|squirrel|bear|papers] [--stage|--glass|--float|--scene]   preview one
+  watch [stop]                 the companion: today's numbers and scenes by the clock, with no
+                               IDE or chat open (Windows)
   tips on|off                  the auditor says when a long chat is worth a /clear (on)
   roast on|off                 live roasts: Claude writes each line (opt-in, ~1,300 tokens each)
   setup-statusline             add the status line to ~/.claude/settings.json
