@@ -110,7 +110,7 @@ Both are off by default.
 
 ### VS Code extension
 
-The [vscode/](vscode/) folder holds an extension that shows Footprint inside the editor (its Marketplace name is Footprint AI Receipt): today's water and CO2 in the status bar, and the scene and the auditor's line in a Footprint panel at each milestone, without taking the keyboard from you. It only reads the two files the plugin writes to `~/.footprint`, so it adds no tokens and no network calls. It needs the plugin, which does the counting; the plugin does not need it. The two never play the same scene twice: when a pop-up plays, the panel stays where it is. Until it is on the Marketplace, build it with `cd vscode && npx @vscode/vsce package` and install the `.vsix` with **Extensions: Install from VSIX...**.
+The [vscode/](vscode/) folder holds an extension that shows Footprint inside the editor (it is called Thirsty Tokens): today's water and CO2 in the status bar, and the scene and the auditor's line in its own panel at each milestone, without taking the keyboard from you. It only reads the two files the plugin writes to `~/.footprint`, so it adds no tokens and no network calls. It needs the plugin, which does the counting; the plugin does not need it. The two never play the same scene twice: when a pop-up plays, the panel stays where it is. Until it is on the Marketplace, build it with `cd vscode && npx @vscode/vsce package` and install the `.vsix` with **Extensions: Install from VSIX...**.
 
 ## Team edition
 

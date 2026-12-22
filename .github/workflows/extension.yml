@@ -18,12 +18,12 @@ jobs:
           node-version: 22
       - run: node test/smoke.js
         working-directory: vscode
-      - run: npx --yes @vscode/vsce@4.1.1 package --out ../footprint-ai-receipt.vsix
+      - run: npx --yes @vscode/vsce@4.1.1 package --out ../thirsty-tokens.vsix
         working-directory: vscode
       - uses: actions/upload-artifact@v4
         with:
-          name: footprint-ai-receipt
-          path: footprint-ai-receipt.vsix
+          name: thirsty-tokens
+          path: thirsty-tokens.vsix
           if-no-files-found: error
   attach:
     if: github.event_name == 'release'
@@ -34,8 +34,8 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: footprint-ai-receipt
-      - run: gh release upload "$TAG" footprint-ai-receipt.vsix --clobber --repo "$GITHUB_REPOSITORY"
+          name: thirsty-tokens
+      - run: gh release upload "$TAG" thirsty-tokens.vsix --clobber --repo "$GITHUB_REPOSITORY"
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name }}

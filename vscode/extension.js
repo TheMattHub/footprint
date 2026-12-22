@@ -1,4 +1,4 @@
-// Footprint for VS Code: a display for what the Footprint plugin writes to ~/.footprint.
+// Thirsty Tokens, Footprint for VS Code: a display for what the Footprint plugin writes to ~/.footprint.
 // It reads two files and never runs the plugin, so it adds no tokens and no network calls.
 const vscode = require("vscode");
 const fs = require("fs");
@@ -83,7 +83,7 @@ class AuditorView {
     // The panel has not been opened in this window, and opening it from here would take the
     // keyboard focus. Offer it instead; the scene waits and plays when the panel opens.
     this.pending = Object.assign({}, m, { play: true });
-    vscode.window.showInformationMessage(`Footprint: ${m.text}`, "Show the auditor").then((pick) => {
+    vscode.window.showInformationMessage(`Thirsty Tokens: ${m.text}`, "Show the auditor").then((pick) => {
       if (pick) vscode.commands.executeCommand(VIEW + ".focus");
     });
     return false;
@@ -219,7 +219,7 @@ function activate(context) {
     }),
     vscode.commands.registerCommand("footprint.replay", async () => {
       const m = readMilestone();
-      if (!m) return vscode.window.showInformationMessage("Footprint: no milestone yet.");
+      if (!m) return vscode.window.showInformationMessage("Thirsty Tokens: no milestone yet.");
       await vscode.commands.executeCommand(VIEW + ".focus");
       auditor.play(m);
     }),
