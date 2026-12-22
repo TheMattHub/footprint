@@ -406,6 +406,43 @@ class TestFancy(Env):
         self.assertAlmostEqual(px[3], 100, delta=2)
         self.assertEqual(px[12:], b"\0" * 4)
 
+    @unittest.skipUnless(sys.platform == "darwin", "macOS drawing")
+    def test_quartz_draws_a_scene_in_a_real_window(self):
+        from footprint import quartz, stage
+        quartz.host_window()  # walks processes and windows without failing
+        area = quartz.Rect(100, 100, 900, 600)
+        with mock.patch.object(quartz.Overlay, "bounds", lambda self: area), \
+                mock.patch.object(quartz.Overlay, "look", lambda self: (True, True)):
+            overlay = quartz.Overlay(0, stage.HEIGHT)
+            self.addCleanup(overlay.close)
+            text = "A line for the auditor to say."
+            overlay.say(text)
+            self.assertGreater(overlay.bubble[0], 100)
+            for s in (2.0, 2.1, 4.0):
+                ops = stage.ops("bear", s, overlay.w, overlay.h, overlay.u, text, 3, "evil", overlay.bubble)
+                overlay.draw(ops, stage.typed(text, s), 1.0)
+            px, w = overlay.pixels(), overlay.w
+
+            def at(x, y):
+                return tuple(px[(y * w + x) * 4:(y * w + x) * 4 + 4])
+            self.assertEqual(at(w // 2, 2), (0, 0, 0, 0))  # sky: see-through
+            b, g, r, a = at(w // 4, overlay.h - 4)         # sea at the bottom, not at the top: right way up
+            self.assertTrue(b > r and 100 < a < 255, (b, g, r, a))
+            bubble = next(o for o in ops if o[0] == "bubble")
+            inside = [at(x, y) for y in range(bubble[2] + 8, bubble[2] + bubble[4] - 8)
+                      for x in range(bubble[1] + 8, bubble[1] + bubble[3] - 30)]
+            self.assertGreater(sum(p[2] > 180 for p in inside), 50)  # the text is there
+            self.assertTrue(quartz.send(overlay.window, "isVisible", result=quartz.c_bool))
+
+    @unittest.skipUnless(sys.platform == "darwin", "macOS drawing")
+    def test_quartz_plays_start_to_end(self):
+        from footprint import quartz, stage
+        area = quartz.Rect(100, 100, 900, 600)
+        with mock.patch.object(quartz.Overlay, "bounds", lambda self: area), \
+                mock.patch.object(quartz.Overlay, "look", lambda self: (True, True)), \
+                mock.patch.object(stage, "duration", lambda text: 1.5):
+            stage.play("A line.", 1, "gentle", "squirrel", 0)
+
     def test_no_display_no_popup(self):
         from footprint import popup
         with mock.patch.object(popup, "can_show", lambda: False):

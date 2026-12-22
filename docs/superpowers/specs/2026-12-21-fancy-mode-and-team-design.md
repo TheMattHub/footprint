@@ -81,3 +81,11 @@ Standard library only; Python 3.8+. The hook prints at most one `systemMessage` 
 - **Cost.** 30 frames a second; 1 to 4 s of CPU per play, water being the dearest.
 - **Commands.** `/footprint` used to cost a model turn that re-read the whole conversation to repeat a receipt. A `UserPromptExpansion` hook now answers and blocks the expansion; if it fails, the command expands as before. `disable-model-invocation` keeps the description out of every session (82 tokens, measured), so Claude cannot run the command on its own.
 - **One scene, once.** `last-milestone.json` says whether a pop-up is playing; the extension then leaves its panel alone.
+
+## 6. Useful, calm, pretty (built 2026-12-22, second round)
+
+- **Growing milestones.** 1, 2.5 and 5 times 200 Wh, then every doubling. On one month of real use this turns 20 to 106 messages a day into 4 to 7.
+- **Advice.** The Stop hook compares what the chat reads per step now with what it read at first, from the two ends of the session log (about 3 ms). In 69 real sessions a chat began near 57k tokens per step and the median step of long ones read 200k to 300k. Levels 150k, 300k, 600k; growth of at least 2.5; one remark per level per chat. It plays its own scene, a pile of paper that gets swept away. Claude Code only: the other tools log context differently.
+- **Glass.** Refraction needs the pixels behind the overlay. A thread copies them (75 ms of waiting per copy, no CPU time); the overlay is excluded from its own copy with SetWindowDisplayAffinity, which also hides it from screenshots. Opt-in for both reasons.
+- **macOS.** `quartz.py` draws the same scenes with CoreGraphics. No Mac at hand: GitHub's runner checks that a window opens and the pixels are right. `fancy on` stays with `float` there until someone has watched it.
+- **Held: a tree that wilts through the day.** Charming, but always running, and not what the plugin is for. If wanted: opt-in, in the VS Code panel, redrawn only when the numbers change, with a choice of species.

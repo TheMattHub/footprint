@@ -331,7 +331,8 @@ def placement(anchor, ww, wh, screen_w, screen_h):
 
 
 def best_style():
-    """What `fancy on` means here: the richest style this system can draw."""
+    """What `fancy on` means here: the richest style known to work. macOS has "stage" too, but no one has
+    watched it on a real Mac yet, so there it must be asked for."""
     return "stage" if sys.platform.startswith("win") else "float" if can_float() else "scene"
 
 
@@ -351,12 +352,15 @@ def presenting():
 def ide_window():
     """Handle of the IDE or terminal window for the "stage" style. Read before the pop-up detaches:
     its own chain of parent processes no longer leads there."""
-    if not sys.platform.startswith("win"):
-        return None
     try:
-        from . import gdi
+        if sys.platform == "darwin":
+            from .quartz import host_window
+        elif sys.platform.startswith("win"):
+            from .gdi import host_window
+        else:
+            return None
         project = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
-        return gdi.host_window(os.path.basename(project.rstrip("/\\")))
+        return host_window(os.path.basename(project.rstrip("/\\")))
     except Exception:
         return None
 

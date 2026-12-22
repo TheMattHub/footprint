@@ -286,7 +286,9 @@ def cmd_fancy(args):
     style = {"on": popup.best_style(), "stage": "stage", "glass": "glass", "scene": "scene", "float": "float", "editor": "editor"}.get(choice)
     _set_config(fancy=style or False)
     print({"stage": "Fancy mode on: scenes now play along the bottom of your IDE window. Still zero tokens."
-                    + ("" if popup.best_style() == "stage" else " (Windows only so far; here it floats in the corner.)"),
+                    + (" New on macOS: if nothing appears, go back with fancy float and tell us."
+                       if sys.platform == "darwin" else "" if popup.best_style() == "stage"
+                       else " (Windows and macOS only; here it plays in a frame.)"),
            "glass": "Glass on: like stage, and the water bends the text under it (Windows). It copies that part of the "
                     "screen in memory while it plays, never to disk. Still zero tokens.",
            "scene": "Fancy mode on: milestones now arrive with a framed scene. Still zero tokens.",
@@ -372,10 +374,10 @@ HELP = """footprint: the environmental receipt for your tokens
   mute [--week|--forever]      silence messages; unmute to undo
   fancy on|stage|glass|float|scene|editor|off
                                milestones also play a pixel-art scene (zero tokens): stage plays
-                               along the bottom of the IDE window (Windows), glass also bends the
-                               text under water, float plays in the corner,
+                               along the bottom of the IDE window (Windows; new on macOS), glass
+                               also bends the text under water (Windows), float plays in the corner,
                                scene in a frame; editor leaves it to the VS Code extension
-  popup [tree|lake|glacier|squirrel|bear] [--stage|--glass|--float|--scene]   preview one
+  popup [tree|lake|glacier|squirrel|bear|papers] [--stage|--glass|--float|--scene]   preview one
   tips on|off                  the auditor says when a long chat is worth a /clear (on)
   roast on|off                 live roasts: Claude writes each line (opt-in, ~1,300 tokens each)
   setup-statusline             add the status line to ~/.claude/settings.json

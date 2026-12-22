@@ -84,7 +84,9 @@ The Claude, ChatGPT and Gemini apps keep no token counts on your machine, so Foo
 
 Outside Claude Code, run the same commands as `python3 ~/footprint/plugins/footprint <command>`.
 
-Milestone messages appear after a response once your day crosses another 200 Wh (central estimate). They are shown to you and never enter the model's context. Each one comes from the auditor, whose face sours as the day gets heavier: 🧐 🤨 😤, or in evil mode 😠 😡 😈.
+Milestone messages appear after a response when your day crosses 200 Wh, 500 Wh, 1 kWh and then every doubling (central estimate), so even a very heavy day brings about seven. They are shown to you and never enter the model's context. Each one comes from the auditor, whose face sours as the day gets heavier: 🧐 🤨 😤, or in evil mode 😠 😡 😈.
+
+**When to start a new chat.** An agent re-reads the whole conversation at every step, so a long chat makes everything in it dearer. When a Claude Code chat passes 150,000 tokens per step (then 300,000 and 600,000) and has grown to at least 2.5 times its starting size, the auditor says so, with both numbers, and suggests `/clear` if the task is done. At most three remarks per chat, computed on your machine for zero tokens. `/footprint tips off` stops them.
 
 ## Fancy mode and live roasts
 
@@ -96,12 +98,13 @@ Both are off by default.
 
 | Style | What you see | Where it works |
 | --- | --- | --- |
-| `fancy stage` | The scene fills the bottom of your IDE or terminal window, edge to edge. The code shows through the water and smoke, and clicks go through to the editor. Point at the speech bubble to see what is under it. | Windows |
+| `fancy stage` | The scene fills the bottom of your IDE or terminal window, edge to edge. The code shows through the water and smoke, and clicks go through to the editor. Point at the speech bubble to see what is under it. | Windows; macOS on request (new, please report) |
+| `fancy glass` | `stage`, and the water bends the text under it while the air shimmers over the fire. To do this it copies that strip of the screen in memory while it plays (never to disk). The scene does not show up in screenshots or shared screens. | Windows |
 | `fancy float` | A small scene without a background, in the corner of the window. Click to close. | Windows, macOS |
 | `fancy scene` | The same in a small frame. Click to close. | Windows, macOS, Linux |
 | `fancy editor` | No pop-up: the VS Code extension plays the scene in its panel. | VS Code |
 
-`fancy on` picks the richest style your system can draw, `fancy off` stops it, and `/footprint popup bear --stage` previews one (scenes: `tree`, `lake`, `glacier`, `squirrel`, `bear`). `stage` finds the window Claude Code runs in, stays behind anything that covers it, and waits up to five minutes for you to come back to it. Pop-ups end by themselves after about ten seconds, take no keyboard focus, and stay away during presentations and full-screen games on Windows, over SSH and without a display. macOS and Linux are untested, so tell us how it behaves there. `float` and `scene` need Python's tkinter, which most installs include (on Linux, `sudo apt install python3-tk`).
+`fancy on` picks the richest style your system can draw, `fancy off` stops it, and `/footprint popup bear --stage` previews one (scenes: `tree`, `lake`, `glacier`, `squirrel`, `bear`). `stage` finds the window Claude Code runs in, stays behind anything that covers it, and waits up to five minutes for you to come back to it. Pop-ups end by themselves after about ten seconds, take no keyboard focus, and stay away during presentations and full-screen games on Windows, over SSH and without a display. On macOS and Linux only the automated tests have run, so tell us how it looks there. `float` and `scene` need Python's tkinter, which most installs include (on Linux, `sudo apt install python3-tk`).
 
 **Live roasts** (`/footprint roast on`) replace the hand-written lines with fresh ones from the smallest Claude model, written about today's numbers. This is the one feature that spends tokens: about 1,300 per roast, well under 1 mL of water, and each roast says what it cost and is counted in your footprint. Each roast is written in the background after a milestone and shown at the next one, so it never slows a reply. Footprint's prompt holds only today's numbers and the tone, never your prompts, code or file names. Like any Claude Code call, it also carries Claude Code's own session context (your account email and basic environment info) to Anthropic. It needs the `claude` command; lines that break the pack rules below are dropped, and the hand-written packs take over.
 
