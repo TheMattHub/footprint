@@ -158,6 +158,19 @@ class TestNoPathsStored(Env):
         self.assertNotIn(b"secret-client", self.ledger_bytes())
 
 
+class TestManifests(unittest.TestCase):
+    def test_every_tool_gets_the_same_name_and_version(self):
+        # Claude Code, Codex and Gemini CLI each read their own file, and update only when its version changes.
+        root = os.path.dirname(os.path.dirname(PLUGIN))
+        seen = set()
+        for path in (os.path.join(PLUGIN, ".claude-plugin", "plugin.json"), os.path.join(PLUGIN, ".codex-plugin", "plugin.json"),
+                     os.path.join(root, "gemini-extension.json")):
+            with open(path, encoding="utf-8") as f:
+                m = json.load(f)
+            seen.add((m["name"], m["version"]))
+        self.assertEqual(len(seen), 1, seen)
+
+
 class TestSources(Env):
     def ingest_in_two_halves(self, path, lines):
         db = ledger.connect()
@@ -182,6 +195,12 @@ class TestSources(Env):
         lines.append(json.dumps(zero) + "\n")
         t = self.ingest_in_two_halves(os.path.join(self.tmp.name, "rollout-a.jsonl"), lines)
         self.assertEqual(t["gpt-5.5"], {"input": 800, "output": 210, "cache_write": 0, "cache_read": 5200})
+
+    def test_codex_cache_writes_are_not_fresh_input(self):
+        line = json.loads(codex_lines("s", [(1000, 600, 10)])[-1])
+        line["payload"]["info"]["last_token_usage"]["cache_write_input_tokens"] = 300
+        rec = ledger.parse(line, {"file": "f"})
+        self.assertEqual(rec[3:], (100, 10, 300, 600))  # input, output, cache write, cache read
 
     def test_codex_fork_counts_replayed_steps_once(self):
         # A fork's file: its own session_meta, then the parent's, a replay of the parent's steps,
@@ -227,7 +246,8 @@ class TestImpact(unittest.TestCase):
 
     def test_families(self):
         f = core.load_factors()
-        names = {"claude-opus-4-5-20251101": "opus", "gpt-5.2-codex": "gpt-codex", "codex-auto-review": "gpt-codex",
+        names = {"claude-opus-4-5-20251101": "opus", "gpt-5.2-codex": "gpt-codex", "gpt-6.3-astra": "gpt-astra",
+                 "gpt-6-sol": "gpt-6-sol", "gpt-6.1-terra": "gpt-6-terra", "gpt-6-luna": "gpt-6-luna", "gpt-5.6-sol": "gpt", "codex-auto-review": "gpt-codex",
                  "gpt-5.5": "gpt", "gpt-5.6-luna": "gpt-small", "gpt-5-mini": "gpt-small",
                  "gemini-3.1-pro-preview": "gemini-pro", "gemini-3.8-flash": "gemini-flash", "llama3.1:8b": None}
         for model, fam in names.items():
@@ -313,6 +333,82 @@ class TestHook(Env):
         self.assertIn("1,300 tokens", msg)
         self.assertEqual(r.stdout.count("\n"), 1)  # still exactly one JSON line
         self.assertEqual(self.run_fp("hook", stdin="{}").stdout.strip(), "")
+
+    def test_first_run_names_each_tools_own_command(self):
+        for tool, cmd in (("codex", "all off: footprint roast on"), ("gemini", "all off: /footprint roast on")):
+            with mock.patch.dict(os.environ, {"FOOTPRINT_HOME": os.path.join(self.tmp.name, tool)}):
+                self.assertIn(cmd, json.loads(self.run_fp("hook", tool, stdin="{}").stdout)["systemMessage"])
+
+    def prompt(self, text, tool="codex"):
+        r = self.run_fp("prompt", tool, stdin=json.dumps({"prompt": text, "cwd": self.tmp.name}))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.loads(r.stdout) if r.stdout else None
+
+    def test_typed_command_is_answered_without_the_model(self):
+        out = self.prompt("footprint week")
+        self.assertEqual(out["decision"], "block")
+        self.assertIn("last 7 days", out["reason"])
+        self.assertIn("last 7 days", self.prompt("Footprint Week")["reason"])
+        self.assertIn("Evil mode on", self.prompt("/footprint evil", "gemini")["reason"])
+        self.assertIn("receipt [today|week|month]", self.prompt("/footprint what", "gemini")["reason"])
+        self.assertIn("receipt [today|week|month]", self.prompt("/footprint what's", "gemini")["reason"])
+        self.assertIn("fancy must be", self.prompt("/footprint fancy tree", "gemini")["reason"])
+        self.assertIn("missing.csv", self.prompt("footprint team missing.csv")["reason"])
+
+    def test_prompts_are_read_as_utf8(self):
+        with mock.patch.dict(os.environ, {"PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"}):
+            r = subprocess.run([sys.executable, PLUGIN, "prompt", "codex"], capture_output=True, timeout=60, input=json.dumps(
+                {"prompt": "footprint week", "cwd": "/home/\u00c1lvaro"}, ensure_ascii=False).encode("utf-8"))
+        self.assertIn(b"last 7 days", r.stdout)
+
+    def test_statusline_elsewhere_leaves_claude_settings_alone(self):
+        self.assertIn("Codex has no status line", self.prompt("footprint statusline")["reason"])
+        self.assertFalse(os.path.exists(os.path.join(self.tmp.name, "claude", "settings.json")))
+
+    def test_other_prompts_go_through(self):
+        for text in ("", "hello", "footprint report shows the wrong total, fix it", "footprint team page is broken",
+                     "footprints", "/footprint is a folder, list it", "footprint fancy tree", "/footprints", "footprint hook", "what is my footprint today"):
+            self.assertIsNone(self.prompt(text), text)
+        self.assertEqual(self.run_fp("prompt", "codex", stdin="not json").stdout, "")
+
+    def test_typed_grammar(self):
+        for text in ("footprint", "Footprint today", "footprint report --open", "footprint mute --week", "footprint mode evil",
+                     "footprint fancy glass", "footprint fancy off", "footprint popup bear --stage", "footprint tips off",
+                     "footprint team --api --days 30", "footprint team spend.csv --roast", 'footprint team "my spend.csv"'):
+            self.assertTrue(cli.TYPED_COMMAND.fullmatch(text), text)
+
+    @unittest.skipUnless(shutil.which("node"), "needs Node")
+    def test_node_launcher_leaves_no_files_behind(self):
+        # Gemini CLI drops an extension whose folder changed since the install.
+        copy = os.path.join(self.tmp.name, "ext")
+        shutil.copytree(PLUGIN, copy, ignore=shutil.ignore_patterns("__pycache__"))
+        r = subprocess.run(["node", os.path.join(copy, "scripts", "fp.js"), "hook", "gemini"], input="{}",
+                           capture_output=True, text=True, encoding="utf-8", timeout=60)
+        self.assertIn("systemMessage", r.stdout, r.stderr)
+        self.assertEqual([d for d, _, _ in os.walk(copy) if d.endswith("__pycache__")], [])
+
+    @unittest.skipUnless(os.name == "nt", "Windows only")
+    def test_codex_command_works_in_powershell_and_cmd(self):
+        copy = os.path.join(self.tmp.name, "with space", "footprint")
+        shutil.copytree(PLUGIN, copy)
+        with open(os.path.join(PLUGIN, "hooks", "codex.json"), encoding="utf-8") as f:
+            line = json.load(f)["hooks"]["UserPromptSubmit"][0]["hooks"][0]["commandWindows"].replace("${PLUGIN_ROOT}", copy)
+        for shell in (["powershell", "-NoProfile", "-Command", line], f"cmd /c {line}"):
+            r = subprocess.run(shell, input='{"prompt": "footprint"}', capture_output=True, text=True, encoding="utf-8", timeout=60)
+            self.assertIn('"decision": "block"', r.stdout, (shell, r.stderr))
+
+    @unittest.skipUnless(os.name == "nt", "Windows looks for programs in the current folder first")
+    def test_launchers_ignore_a_python_in_the_project_folder(self):
+        for name in ("py.bat", "python.bat"):
+            with open(os.path.join(self.tmp.name, name), "w") as f:
+                f.write("@echo HIJACKED\n")
+        for name in ("py.exe", "python.exe", "python3.exe"):
+            shutil.copy(os.path.join(os.environ["SystemRoot"], "System32", "whoami.exe"), os.path.join(self.tmp.name, name))
+        for cmd in (f'"{os.path.join(PLUGIN, "scripts", "fp.cmd")}" prompt codex',
+                    f'node "{os.path.join(PLUGIN, "scripts", "fp.js")}" prompt gemini'):
+            r = subprocess.run(cmd, input='{"prompt": "footprint"}', shell=True, cwd=self.tmp.name,
+                               capture_output=True, text=True, encoding="utf-8", timeout=60)
+            self.assertIn('"decision": "block"', r.stdout, r.stderr)
 
     def test_hook_never_fails(self):
         r = self.run_fp("hook", stdin="not json")
@@ -452,6 +548,30 @@ class TestFancy(Env):
         text = "word " * 40
         self.assertEqual(stage.typed(text, 0.5), 0)
         self.assertEqual(stage.typed(text, stage.duration(text) - 3), len(text))
+
+    def test_stage_finds_its_window_behind_another_app(self):
+        from footprint.stage import pick_window
+        # As measured on Windows 11: the app (10) owns the window, Claude Code (12) runs inside it.
+        procs = {1: (0, "explorer.exe"), 10: (1, "Claude.exe"), 11: (10, "Claude.exe"), 12: (11, "claude.exe"),
+                 13: (12, "bash.exe"), 14: (13, "python.exe"), 20: (1, "Code.exe"), 21: (20, "bash.exe"),
+                 22: (21, "python.exe"), 30: (999, "bash.exe"), 31: (30, "python.exe"), 50: (1, "claude.exe")}
+        chrome = "Chrome_WidgetWin_1"
+        windows = [("browser", 40, "News", chrome), ("other", 20, "notes - Code", chrome),
+                   ("code", 20, "footprint - Code", chrome), ("console", 50, "footprint", "ConsoleWindowClass"),
+                   ("claude", 10, "Fix a bug - Claude", chrome), ("desktop", 1, "Program Manager", "Progman")]
+        no_claude = [w for w in windows if w[0] != "claude"]
+        with mock.patch.dict(os.environ, {"CLAUDE_CODE_ENTRYPOINT": "claude-desktop"}):
+            self.assertEqual(pick_window(windows, procs, 14, "footprint"), "claude")
+            self.assertEqual(pick_window(windows, procs, 31, "footprint"), "claude")  # Git Bash cut the chain
+            self.assertEqual(pick_window(windows, procs, 22, "footprint"), "code")  # VS Code opened from the app
+            self.assertIsNone(pick_window(no_claude, procs, 14, "footprint"))  # app hidden: not the desktop
+            nested = {**procs, 20: (12, "Code.exe")}  # both own windows: the nearest parent wins
+            self.assertEqual(pick_window([("claude", 10, "footprint - Claude", chrome),
+                                          ("code", 20, "notes - Code", chrome)], nested, 22, "footprint"), "code")
+        with mock.patch.dict(os.environ, {"CLAUDE_CODE_ENTRYPOINT": "cli"}):
+            self.assertEqual(pick_window(windows, procs, 22, "footprint"), "code")
+            self.assertEqual(pick_window(windows, procs, 22), "other")  # no project name: the front one
+            self.assertIsNone(pick_window(windows, procs, 31, "footprint"))  # not in the app: no guess
 
     def test_only_the_newest_popup_stays(self):
         from footprint import popup

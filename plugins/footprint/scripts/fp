@@ -7,5 +7,5 @@ for py in python3 python py; do
     exec "$py" "$DIR" "$@"   # the caller's folder stays current, so relative CSV paths work
   fi
 done
-case "$1" in hook|answer) exit 0 ;; esac   # never break a session over a missing Python
+case "$1" in hook|answer|prompt) exit 0 ;; esac   # never break a session over a missing Python
 echo "footprint: Python 3.8+ not found" >&2; exit 1

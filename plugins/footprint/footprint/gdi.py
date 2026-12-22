@@ -90,41 +90,37 @@ for lib, name, result, *args in [
 
 
 # ---------------------------------------------------------------- which window
-def ancestors():
-    """Process ids from this one up: the shell, the agent, the terminal or IDE that runs it."""
-    parent = {}
+def processes():
+    """{pid: (parent pid, exe name)} for every running process."""
+    table = {}
     snap = kernel32.CreateToolhelp32Snapshot(2, 0)
     entry = ProcessEntry()
     entry.size = ctypes.sizeof(entry)
     ok = kernel32.Process32FirstW(snap, ctypes.byref(entry))
     while ok:
-        parent[entry.pid] = entry.parent
+        table[entry.pid] = (entry.parent, entry.exe)
         ok = kernel32.Process32NextW(snap, ctypes.byref(entry))
     kernel32.CloseHandle(snap)
-    chain, pid = [], os.getpid()
-    while pid in parent and pid not in chain:
-        chain.append(pid)
-        pid = parent[pid]
-    return chain
+    return table
 
 
 def host_window(folder=None):
-    """The window of the IDE or terminal this process runs in, even when another one is in front.
-    One IDE process owns all its windows, so `folder` (the project's name) in the title decides."""
-    chain, found = ancestors(), []
+    """The window of the app, IDE or terminal this process runs in, even when another one is in front
+    (stage.pick_window decides), else the window in front."""
+    table, windows = processes(), []
 
     def look(hwnd, _):
         if user32.IsWindowVisible(hwnd):
-            title = ctypes.create_unicode_buffer(300)
+            title, kind = ctypes.create_unicode_buffer(300), ctypes.create_unicode_buffer(64)
             pid = wt.DWORD()
             if user32.GetWindowTextW(hwnd, title, 300):
                 user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
-                if pid.value in chain:
-                    found.append((chain.index(pid.value), not (folder and folder in title.value), len(found), hwnd))
+                user32.GetClassNameW(hwnd, kind, 64)
+                windows.append((hwnd, pid.value, title.value, kind.value))
         return True
 
     user32.EnumWindows(ENUM(look), 0)
-    return min(found)[3] if found else user32.GetForegroundWindow()
+    return stage.pick_window(windows, table, os.getpid(), folder) or user32.GetForegroundWindow()
 
 
 # ---------------------------------------------------------------- drawing

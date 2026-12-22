@@ -20,6 +20,8 @@ def load_factors(path=None):
 # "gpt-5.3-codex" must hit codex before gpt. Multipliers live in factors.json.
 FAMILIES = (
     ("fable", ("fable",)), ("opus", ("opus",)), ("sonnet", ("sonnet",)), ("haiku", ("haiku",)),
+    ("gpt-astra", ("gpt", "astra")), ("gpt-6-sol", ("gpt-6", "sol")), ("gpt-6-terra", ("gpt-6", "terra")),
+    ("gpt-6-luna", ("gpt-6", "luna")),
     ("gpt-codex", ("codex",)), ("gpt-small", ("gpt", "luna")), ("gpt-small", ("gpt", "mini")),
     ("gpt-small", ("gpt", "nano")), ("gpt-mid", ("gpt", "terra")), ("gpt", ("gpt-",)),
     ("gemini-pro", ("gemini", "pro")), ("gemini-flash", ("gemini", "flash")),
