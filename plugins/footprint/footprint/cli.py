@@ -3,8 +3,11 @@
 The hook must never break the user's session (Claude Code, Codex or Gemini CLI): any error is logged to ~/.footprint/error.log
 and the hook exits 0 with no output.
 """
+import contextlib
+import io
 import json
 import os
+import shlex
 import sys
 import traceback
 import webbrowser
@@ -81,14 +84,14 @@ def write_status(text):
         f.write(text)
 
 
-def write_milestone(text, tier, mode, scene):
+def write_milestone(text, tier, mode, scene, popup):
     """The last milestone, for displays such as the VS Code extension. Replaced atomically, so a
-    watcher never reads half a file."""
+    watcher never reads half a file. popup: a pop-up already plays the scene, so nobody else should."""
     path = os.path.join(ledger.home(), "last-milestone.json")
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump({"time": datetime.now().isoformat(timespec="seconds"), "text": text, "tier": tier,
-                   "mode": mode, "scene": scene}, f)
+                   "mode": mode, "scene": scene, "popup": popup}, f)
     os.replace(tmp, path)
 
 
@@ -105,7 +108,7 @@ def refresh(db, transcript_path=None, days=7):
 # Shown once, on the hook's first run: the extras are all off, and live roasts must be found to be chosen.
 INTRO = ("Footprint is on: it counts your tokens on this machine and costs zero model tokens. Extras, all off: "
          "/footprint:footprint roast on (Claude writes fresh roasts, about 1,300 tokens each), "
-         "fancy float (pixel-art pop-ups, free), evil (a meaner auditor).")
+         "fancy on (pixel-art scenes, free), evil (a meaner auditor).")
 
 
 def cmd_hook(_args):
@@ -148,11 +151,39 @@ def cmd_hook(_args):
     if msg:
         from . import popup
         scene = popup.pick_scene(day_tier(n))
-        write_milestone(msg, day_tier(n), cfg["mode"], scene)
-        if cfg["fancy"] in ("scene", "float"):  # "editor": the VS Code extension plays it instead
-            popup.launch(msg, day_tier(n), cfg["mode"], scene, style=cfg["fancy"])
+        # "editor" and off start none, and the VS Code extension, if installed, plays the scene instead.
+        started = cfg["fancy"] in ("stage", "scene", "float") and popup.launch(
+            msg, day_tier(n), cfg["mode"], scene, style=cfg["fancy"])
+        write_milestone(msg, day_tier(n), cfg["mode"], scene, bool(started))
     if msg and cfg["roast"]:
         roast.launch(cfg["mode"], day_tier(n))  # written now, shown at the next milestone
+
+
+def split_args(text):
+    """Like a shell, but a backslash is just a character: Windows paths survive."""
+    lex = shlex.shlex(text, posix=True)
+    lex.whitespace_split, lex.escape, lex.commenters = True, "", ""
+    return list(lex)
+
+
+def cmd_answer(_args):
+    """Answer a typed /footprint command from the UserPromptExpansion hook. Blocking the expansion
+    shows our output to the user and never calls the model, which would otherwise re-read the whole
+    conversation just to repeat it. On any error we print nothing and the command expands as usual."""
+    data = json.loads(sys.stdin.read())
+    if data.get("command_name") != "footprint:footprint":
+        return
+    if os.path.isdir(data.get("cwd") or ""):
+        os.chdir(data["cwd"])
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        try:
+            main(split_args(data.get("command_args") or ""))
+        except SystemExit as e:  # a usage message, not a failure of the hook
+            if isinstance(e.code, str):
+                print(e.code)
+    print(json.dumps({"decision": "block", "reason": out.getvalue().strip("\n") or "Done.",
+                      "hookSpecificOutput": {"hookEventName": "UserPromptExpansion", "suppressOriginalPrompt": True}}))
 
 
 def cmd_receipt(args):
@@ -164,6 +195,7 @@ def cmd_receipt(args):
         refresh(db, days=max(7, days))
     since = (date.today() - timedelta(days=days - 1)).isoformat()
     s = report.summarize(ledger.totals(db, since), factors)
+    db.close()
     label = "today" if days == 1 else f"last {days} days"
     print(report.receipt(f"{label} · {date.today().isoformat()}", s, factors))
 
@@ -223,10 +255,13 @@ def cmd_mute(args):
 
 
 def cmd_fancy(args):
+    from . import popup
     choice = (args or ["on"])[0]
-    style = {"on": "scene", "scene": "scene", "float": "float", "editor": "editor"}.get(choice)
+    style = {"on": popup.best_style(), "stage": "stage", "scene": "scene", "float": "float", "editor": "editor"}.get(choice)
     _set_config(fancy=style or False)
-    print({"scene": "Fancy mode on: milestones now arrive with a framed scene. Still zero tokens.",
+    print({"stage": "Fancy mode on: scenes now play along the bottom of your IDE window. Still zero tokens."
+                    + ("" if popup.best_style() == "stage" else " (Windows only so far; here it floats in the corner.)"),
+           "scene": "Fancy mode on: milestones now arrive with a framed scene. Still zero tokens.",
            "float": "Fancy mode on: scenes now float over your screen, no frame. Still zero tokens.",
            "editor": "Fancy mode on: scenes play inside VS Code (needs the Footprint extension). Still zero tokens."}.get(
         style, "Fancy mode off. Text only, like a civilised auditor."))
@@ -288,7 +323,7 @@ def cmd_team(args):
 
 
 COMMANDS = {
-    "hook": cmd_hook, "receipt": cmd_receipt, "report": cmd_report, "mode": cmd_mode,
+    "hook": cmd_hook, "answer": cmd_answer, "receipt": cmd_receipt, "report": cmd_report, "mode": cmd_mode,
     "mute": cmd_mute, "unmute": cmd_unmute, "setup-statusline": cmd_setup_statusline, "team": cmd_team,
     "fancy": cmd_fancy, "popup": cmd_popup, "roast": cmd_roast, "roast-prepare": cmd_roast_prepare,
 }
@@ -300,9 +335,11 @@ HELP = """footprint: the environmental receipt for your tokens
   report [--open]              write ~/.footprint/report.html
   mode gentle|evil             choose the tone (also: gentle, evil)
   mute [--week|--forever]      silence messages; unmute to undo
-  fancy scene|float|editor|off milestones also play a pixel-art pop-up (zero tokens);
-                               float has no background; editor leaves it to the VS Code extension
-  popup [tree|lake|glacier|squirrel] [--float]   preview a pop-up
+  fancy on|stage|float|scene|editor|off
+                               milestones also play a pixel-art scene (zero tokens): stage plays
+                               along the bottom of the IDE window (Windows), float in the corner,
+                               scene in a frame; editor leaves it to the VS Code extension
+  popup [tree|lake|glacier|squirrel|bear] [--stage|--float|--scene]   preview one
   roast on|off                 live roasts: Claude writes each line (opt-in, ~1,300 tokens each)
   setup-statusline             add the status line to ~/.claude/settings.json
   team <spend.csv> [--roast] [--period LABEL] [--out DIR] [--k 5]
@@ -326,7 +363,7 @@ def main(argv=None):
     if cmd is None:
         print(HELP)
         return
-    if argv[0] == "hook":
+    if argv[0] in ("hook", "answer"):
         try:
             cmd(argv[1:])
         except Exception:  # never break the user's session

@@ -181,7 +181,9 @@ function activate(context) {
     const age = Date.now() - Date.parse(m.time);
     if (!(age < FRESH_MS)) return;
     context.globalState.update("played", m.time);
-    if (vscode.workspace.getConfiguration("footprint").get("scenes")) auditor.play(m);
+    // m.popup: the plugin's own pop-up is playing this scene, and once is enough.
+    if (!m.popup && vscode.workspace.getConfiguration("footprint").get("scenes")) auditor.play(m);
+    else auditor.post(m, false);
     flash = m.text.length > 70 ? m.text.slice(0, 67) + "..." : m.text;
     refreshBar();
     setTimeout(() => { flash = null; refreshBar(); }, 10000);

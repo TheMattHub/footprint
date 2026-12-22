@@ -15,6 +15,7 @@ import random
 import subprocess
 import sys
 
+from . import ledger
 from .art import BATT_PAL, BEAR, BEAR_PAL, BURNT_PAL, FLAME_A, FLAME_B, FLAME_PAL, PINE, PINE_PAL, SQ, SQ_PAL, VBATT
 
 W, H = 120, 60          # scene size in art pixels
@@ -316,14 +317,60 @@ def placement(anchor, ww, wh, screen_w, screen_h):
     return screen_w, screen_w - ww - 24, screen_h - wh - 72
 
 
+def best_style():
+    """What `fancy on` means here: the richest style this system can draw."""
+    return "stage" if sys.platform.startswith("win") else "float" if can_float() else "scene"
+
+
+def presenting():
+    """Windows says a presentation or full-screen game is running: no pop-ups over that."""
+    if not sys.platform.startswith("win"):
+        return False
+    try:
+        import ctypes
+        state = ctypes.c_int()
+        ctypes.windll.shell32.SHQueryUserNotificationState(ctypes.byref(state))
+        return state.value in (3, 4)
+    except Exception:
+        return False
+
+
+def ide_window():
+    """Handle of the IDE or terminal window for the "stage" style. Read before the pop-up detaches:
+    its own chain of parent processes no longer leads there."""
+    if not sys.platform.startswith("win"):
+        return None
+    try:
+        from . import gdi
+        project = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
+        return gdi.host_window(os.path.basename(project.rstrip("/\\")))
+    except Exception:
+        return None
+
+
+def claim():
+    """Make this process the newest pop-up; the returned check turns false when another one starts."""
+    path = os.path.join(ledger.home(), "popup.pid")
+    with open(path, "w") as f:
+        f.write(str(os.getpid()))
+
+    def current():
+        try:
+            with open(path) as f:
+                return f.read() == str(os.getpid())
+        except OSError:
+            return True
+    return current
+
+
 def launch(text, tier, mode, scene=None, style="scene"):
     """Start the pop-up as a detached process and return at once. Never raises."""
     try:
-        if not can_show():
+        if not can_show() or presenting():
             return False
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         spec = {"text": text, "tier": tier, "mode": mode, "scene": scene, "style": style,
-                "anchor": active_window()}
+                "anchor": active_window(), "hwnd": ide_window() if style == "stage" else None}
         args = [sys.executable, root, "popup", json.dumps(spec)]
         kw = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL,
               "close_fds": True}
@@ -341,14 +388,21 @@ def to_photo_data(rows):
     return " ".join("{" + " ".join(r) + "}" for r in rows)
 
 
-def show(text, tier=1, mode="gentle", scene=None, style="scene", anchor=None):
-    """Run the pop-up window in this process until it closes. style: "scene" (framed, with sky) or
-    "float" (no background: the pieces move over whatever is on screen)."""
+def show(text, tier=1, mode="gentle", scene=None, style="scene", anchor=None, hwnd=None):
+    """Run the pop-up window in this process until it closes. style: "stage" (along the bottom of the
+    IDE window, see stage.py), "float" (no background: the pieces move over whatever is on screen) or
+    "scene" (framed, with sky). Each falls back to the next when the system cannot draw it."""
+    scene = scene if scene in DRAW else pick_scene(tier)
+    if style == "stage" and hwnd:
+        try:
+            from . import stage
+            return stage.play(text, tier, mode, scene, hwnd, current=claim())
+        except Exception:
+            pass  # the simpler style below still works
     import tkinter as tk
     from tkinter import font as tkfont
 
-    scene = scene if scene in DRAW else pick_scene(tier)
-    floating = style == "float" and can_float()
+    floating = style in ("stage", "float") and can_float()
     sw, bar = W * SCALE, 70
     ww, wh = sw + 4, H * SCALE + bar + 4
     root = tk.Tk()
@@ -435,9 +489,10 @@ def main(args):
             pass  # a pop-up that cannot open just does not appear
         return
     scene = next((a for a in args if a in DRAW), None) or random.choice(SCENES)
-    style = "float" if "--float" in args else "scene"
+    style = next((a[2:] for a in args if a in ("--stage", "--float", "--scene")), None) or best_style()
     text = "Preview: the auditor has notes. 620 g of CO2 so far today."
     if launch(text, 2, "gentle", scene, style):
-        print(f"Playing '{scene}' ({style}) in the corner of this window.")
+        where = "along the bottom" if style == "stage" else "in the corner"
+        print(f"Playing '{scene}' ({style}) {where} of this window.")
     else:
         print("No display here (SSH or a headless machine), so no pop-up; the text messages still work.")

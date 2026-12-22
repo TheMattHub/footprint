@@ -72,3 +72,12 @@ Personal messages never needed any of this: each colleague's own plugin reads th
 ## Constraints kept
 
 Standard library only; Python 3.8+. The hook prints at most one `systemMessage` line and never fails; pop-up and roast are detached and swallow their own errors. Zero tokens by default. Shipped and generated lines roast usage, never people.
+
+## 5. The "stage" style and zero-token commands (built 2026-12-22)
+
+- **Why.** The first pop-ups were flat boxes on top of the screen. `stage` makes the IDE window the set: full width, see-through water and smoke, trees at different depths, the auditor climbing up from the status bar.
+- **How.** `stage.ops()` is a pure function of time that lists sprites to draw; `gdi.py` draws them through `ctypes` (AlphaBlend and UpdateLayeredWindow, the per-pixel transparency Tk lacks). Still standard library only. The window is click-through and sits just above the IDE in the window order, not on top of everything.
+- **Which window.** The hook walks up its parent processes to the one that owns a window; the project name in the title picks between several.
+- **Cost.** 30 frames a second; 1 to 4 s of CPU per play, water being the dearest.
+- **Commands.** `/footprint` used to cost a model turn that re-read the whole conversation to repeat a receipt. A `UserPromptExpansion` hook now answers and blocks the expansion; if it fails, the command expands as before. `disable-model-invocation` keeps the description out of every session (82 tokens, measured), so Claude cannot run the command on its own.
+- **One scene, once.** `last-milestone.json` says whether a pop-up is playing; the extension then leaves its panel alone.

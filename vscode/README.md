@@ -23,8 +23,10 @@ makes no network calls.
 1. Install the Footprint plugin and let it run once (see the
    [main README](https://github.com/TheMattHub/footprint#install-personal)).
 2. Install this extension.
-3. Optional: if you also turned on the plugin's desktop pop-ups, run `/footprint fancy editor` in
-   Claude Code, so the scene plays here and not in a separate window as well.
+
+The extension needs the plugin; the plugin works without it. If the plugin's own pop-ups are on
+(`/footprint fancy on`), they play the scene and the panel stays where it is. To have the scene in the
+panel instead, run `/footprint fancy editor` or `fancy off`.
 
 ## Settings
 

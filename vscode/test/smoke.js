@@ -99,6 +99,13 @@ api.onMilestone(); // same file again: nothing new
 windowState({ focused: true });
 assert.strictEqual(posted.length, 0);
 
+// The plugin's pop-up plays the scene: the panel is not pushed forward, it only shows the last frame.
+milestone({ time: now(0) + ".5", text: "On stage.", tier: 2, mode: "gentle", scene: "lake", popup: true });
+api.onMilestone();
+assert.strictEqual(posted.pop().play, false);
+assert.strictEqual(shown.length, 1);
+assert.ok(api.bar.text.includes("On stage."));
+
 // Another window already played it (shared state): this one stays quiet.
 milestone({ time: now(0), text: "Seen elsewhere.", tier: 2, mode: "gentle", scene: "glacier" });
 store.played = now(0);

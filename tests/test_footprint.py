@@ -333,7 +333,7 @@ class TestFancy(Env):
             db.close()
             calls = []
             stdin = mock.patch("sys.stdin", io.StringIO(json.dumps({"transcript_path": self.transcript})))
-            with stdin, mock.patch.object(popup, "launch", lambda *a, **k: calls.append(a)), \
+            with stdin, mock.patch.object(popup, "launch", lambda *a, **k: calls.append(a) or True), \
                     mock.patch("sys.stdout", io.StringIO()) as out:
                 cli.main(["hook"])
             self.assertIn("systemMessage", out.getvalue())
@@ -341,6 +341,7 @@ class TestFancy(Env):
             with open(os.path.join(os.environ["FOOTPRINT_HOME"], "last-milestone.json"), encoding="utf-8") as f:
                 last = json.load(f)  # written either way, for the VS Code extension
             self.assertIn(last["scene"], popup.SCENES)
+            self.assertEqual(last["popup"], bool(fancy))  # tells the extension not to play it again
             self.assertIn(last["text"], json.loads(out.getvalue())["systemMessage"])
 
     def test_popup_follows_the_ide_window(self):
@@ -351,10 +352,75 @@ class TestFancy(Env):
         self.assertEqual(popup.placement(None, 364, 254, 1920, 1080), (1920, 1532, 754))
         self.assertEqual(popup.placement([0, 0, 300, 200], 364, 254, 1920, 1080), (1920, 1532, 754))
 
+    def test_stage_scenes_fill_the_window_and_move(self):
+        from footprint import popup, stage
+        self.assertEqual(set(stage.DRAW), set(popup.SCENES))
+        for scene in popup.SCENES:
+            for w, u in ((1920, 1.0), (2880, 1.5), (500, 1.0)):
+                frames = [stage.ops(scene, s, w, int(420 * u), u, "A line.", 3, "evil", (300, 80)) for s in (0, 2, 5, 9)]
+                for name, x, y, ow, oh, alpha in (o for f in frames for o in f):
+                    self.assertTrue(ow > 0 and oh > 0 and 0 < alpha <= 1, (scene, name))
+                    if name != "bubble":
+                        sw, sh, data = stage.pixels(name)
+                        self.assertEqual(len(data), sw * sh * 4)
+                self.assertNotEqual(frames[1], frames[2], scene)
+                self.assertGreater(max(o[1] + o[3] for o in frames[1]), w * 0.8, scene)
+
+    def test_stage_says_the_whole_line_before_leaving(self):
+        from footprint import stage
+        text = "word " * 40
+        self.assertEqual(stage.typed(text, 0.5), 0)
+        self.assertEqual(stage.typed(text, stage.duration(text) - 3), len(text))
+
+    def test_only_the_newest_popup_stays(self):
+        from footprint import popup
+        os.makedirs(os.environ["FOOTPRINT_HOME"], exist_ok=True)
+        current = popup.claim()
+        self.assertTrue(current())
+        with open(os.path.join(os.environ["FOOTPRINT_HOME"], "popup.pid"), "w") as f:
+            f.write("1")
+        self.assertFalse(current())
+
+    @unittest.skipUnless(sys.platform.startswith("win"), "Windows drawing")
+    def test_gdi_blends_with_real_transparency(self):
+        from footprint import gdi
+        gdi.host_window("no such project")  # walks processes and windows without failing
+        back = gdi.Bitmap(4, 4)
+        dot = gdi.Bitmap(1, 1, bytes((0, 0, 200, 200)))
+        self.addCleanup(back.free)
+        self.addCleanup(dot.free)
+        self.assertTrue(gdi.msimg32.AlphaBlend(back.dc, 0, 0, 2, 4, dot.dc, 0, 0, 1, 1, gdi.BlendFunction(0, 0, 128, 1)))
+        gdi.gdi32.GdiFlush()
+        px = gdi.ctypes.string_at(back.bits, 16)
+        self.assertAlmostEqual(px[3], 100, delta=2)
+        self.assertEqual(px[12:], b"\0" * 4)
+
     def test_no_display_no_popup(self):
         from footprint import popup
         with mock.patch.object(popup, "can_show", lambda: False):
             self.assertFalse(popup.launch("x", 1, "gentle"))
+
+
+class TestAnswer(Env):
+    def answer(self, **data):
+        with mock.patch("sys.stdin", io.StringIO(json.dumps(data))), mock.patch("sys.stdout", io.StringIO()) as out:
+            cli.main(["answer"])
+        return out.getvalue()
+
+    def test_command_is_answered_without_the_model(self):
+        out = json.loads(self.answer(command_name="footprint:footprint", command_args="week"))
+        self.assertEqual(out["decision"], "block")
+        self.assertIn("last 7 days", out["reason"])
+        out = json.loads(self.answer(command_name="footprint:footprint", command_args="mode loud"))
+        self.assertIn("gentle", out["reason"])  # a usage error is an answer too
+
+    def test_other_commands_and_errors_pass_through(self):
+        self.assertEqual(self.answer(command_name="other:thing", command_args=""), "")
+        with mock.patch.dict(cli.COMMANDS, {"receipt": mock.Mock(side_effect=OSError)}):
+            self.assertEqual(self.answer(command_name="footprint:footprint", command_args="week"), "")
+
+    def test_windows_paths_survive(self):
+        self.assertEqual(cli.split_args(r'team "C:\My Files\s.csv" --k 5'), ["team", r"C:\My Files\s.csv", "--k", "5"])
 
 
 class TestRoast(Env):

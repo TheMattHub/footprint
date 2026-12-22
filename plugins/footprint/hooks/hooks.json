@@ -7,6 +7,14 @@
           { "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/bin/fp\" hook", "timeout": 30 }
         ]
       }
+    ],
+    "UserPromptExpansion": [
+      {
+        "matcher": "footprint:footprint",
+        "hooks": [
+          { "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/bin/fp\" answer", "timeout": 120 }
+        ]
+      }
     ]
   }
 }

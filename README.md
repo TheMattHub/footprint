@@ -8,7 +8,7 @@ An environmental receipt for your AI coding tokens. Footprint estimates the ener
 Today: 💧 11.6 L of water · 🌳 620 g CO2 ▂▃▅▇ · The glaciers are watching.
 ```
 
-- **Zero model tokens.** Arithmetic runs in a local script; messages are pre-written. The model is touched only by `/footprint` when you run it, and by live roasts if you turn them on.
+- **Zero model tokens.** Arithmetic runs in a local script; messages are pre-written. In Claude Code even the `/footprint` commands are answered by a hook, before the model is called. Only live roasts spend tokens, if you turn them on.
 - **Local only.** Reads the token counters each tool already writes to its own folder (`~/.claude/projects`, `~/.codex/sessions`, `~/.gemini/tmp`). Stores counters, never prompts. No network calls.
 - **Honest numbers.** Every figure is an estimate with a low–high range. No model vendor publishes per-token energy data, so the ranges are wide on purpose.
 - **Team edition.** An anonymous team page from the claude.ai spend export (Team and Enterprise), or live from the Enterprise Analytics API, with a privacy floor that refuses to show any group smaller than 5 people.
@@ -90,13 +90,24 @@ Milestone messages appear after a response once your day crosses another 200 Wh 
 
 Both are off by default.
 
-**Fancy mode** (`/footprint fancy scene`, `fancy float`, `fancy editor`, `fancy off`) adds a pop-up to each milestone: a few seconds of pixel art in the bottom-right corner of the window you are working in (on Windows; the main screen elsewhere), with the auditor's face and the line. A tree grows and burns to its roots, the lake drains into a data centre, a mountain loses its snow, a squirrel runs past with a leaking battery, or a polar bear's ice floe melts until it has to swim. `scene` plays in a small framed window; `float` has no background, so the pieces move over whatever is on your screen (Windows and macOS; elsewhere it falls back to `scene`). Try one with `/footprint popup tree --float` (scenes: `tree`, `lake`, `glacier`, `squirrel`, `bear`). It costs zero tokens: the scenes are drawn by code. It closes by itself after about ten seconds, or on a click, and does nothing over SSH or without a display. Tested on Windows, where it takes no keyboard focus; macOS and Linux are untested, so tell us how it behaves there. It needs Python's tkinter, which most installs include (on Linux, `sudo apt install python3-tk`).
+**Fancy mode** (`/footprint fancy on`) plays a few seconds of pixel art at each milestone, with the auditor speaking the line. A forest grows and burns, a lake drains into a data centre, a mountain range loses its snow, a squirrel runs past with a leaking battery, or a polar bear's floe melts until it has to swim. It costs zero tokens: the scenes are drawn by code.
+
+![The stage style: a polar bear drifts across the bottom of the editor](docs/stage.gif)
+
+| Style | What you see | Where it works |
+| --- | --- | --- |
+| `fancy stage` | The scene fills the bottom of your IDE or terminal window, edge to edge. The code shows through the water and smoke, and clicks go through to the editor. Point at the speech bubble to see what is under it. | Windows |
+| `fancy float` | A small scene without a background, in the corner of the window. Click to close. | Windows, macOS |
+| `fancy scene` | The same in a small frame. Click to close. | Windows, macOS, Linux |
+| `fancy editor` | No pop-up: the VS Code extension plays the scene in its panel. | VS Code |
+
+`fancy on` picks the richest style your system can draw, `fancy off` stops it, and `/footprint popup bear --stage` previews one (scenes: `tree`, `lake`, `glacier`, `squirrel`, `bear`). `stage` finds the window Claude Code runs in, stays behind anything that covers it, and waits up to five minutes for you to come back to it. Pop-ups end by themselves after about ten seconds, take no keyboard focus, and stay away during presentations and full-screen games on Windows, over SSH and without a display. macOS and Linux are untested, so tell us how it behaves there. `float` and `scene` need Python's tkinter, which most installs include (on Linux, `sudo apt install python3-tk`).
 
 **Live roasts** (`/footprint roast on`) replace the hand-written lines with fresh ones from the smallest Claude model, written about today's numbers. This is the one feature that spends tokens: about 1,300 per roast, well under 1 mL of water, and each roast says what it cost and is counted in your footprint. Each roast is written in the background after a milestone and shown at the next one, so it never slows a reply. Footprint's prompt holds only today's numbers and the tone, never your prompts, code or file names. Like any Claude Code call, it also carries Claude Code's own session context (your account email and basic environment info) to Anthropic. It needs the `claude` command; lines that break the pack rules below are dropped, and the hand-written packs take over.
 
 ### VS Code extension
 
-The [vscode/](vscode/) folder holds an extension that shows Footprint inside the editor: today's water and CO2 in the status bar, and the scene and the auditor's line in a Footprint panel at each milestone, without taking the keyboard from you. It only reads the two files the plugin writes to `~/.footprint`, so it adds no tokens and no network calls. If you also use desktop pop-ups, run `/footprint fancy editor` so the scene plays in the panel only. Until it is on the Marketplace, build it with `cd vscode && npx @vscode/vsce package` and install the `.vsix` with **Extensions: Install from VSIX...**.
+The [vscode/](vscode/) folder holds an extension that shows Footprint inside the editor: today's water and CO2 in the status bar, and the scene and the auditor's line in a Footprint panel at each milestone, without taking the keyboard from you. It only reads the two files the plugin writes to `~/.footprint`, so it adds no tokens and no network calls. It needs the plugin, which does the counting; the plugin does not need it. The two never play the same scene twice: when a pop-up plays, the panel stays where it is. Until it is on the Marketplace, build it with `cd vscode && npx @vscode/vsce package` and install the `.vsix` with **Extensions: Install from VSIX...**.
 
 ## Team edition
 
