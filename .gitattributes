@@ -1,2 +1,4 @@
 # Keep LF everywhere: scripts/fp is a bash script and breaks with CRLF on Windows checkouts.
 * text=auto eol=lf
+# cmd.exe misreads batch files with LF endings.
+*.cmd text eol=crlf

@@ -13,7 +13,12 @@ claude plugin marketplace add TheMattHub/footprint
 claude plugin install footprint@footprint
 ```
 
+In Codex: `codex plugin marketplace add TheMattHub/footprint`, then `codex plugin add footprint@footprint`.
+In Gemini CLI: `gemini extensions install https://github.com/TheMattHub/footprint`.
+
 ## Try it
+
+In Claude Code (in Codex type `footprint`, in Gemini CLI `/footprint`):
 
 - `/footprint:footprint` prints today's receipt; add `week` or `month` for longer periods.
 - `/footprint:footprint statusline` adds today's water and CO2 to your status line.
@@ -25,7 +30,8 @@ claude plugin install footprint@footprint
 - **A `Stop` hook** runs after each reply. It reads the token counters in the logs your tools already keep
   (`~/.claude/projects`, `~/.codex/sessions`, `~/.gemini/tmp`), adds them to a ledger in `~/.footprint`, and
   may show you a message. The message never reaches the model.
-- **A `UserPromptExpansion` hook** answers this plugin's own command, so a receipt costs no model tokens.
+- **A `UserPromptExpansion` hook** answers this plugin's own command, so a receipt costs no model tokens. In
+  Codex and Gemini CLI a hook that sees each prompt does this; it ignores and never stores other prompts.
 - **It stores** message ids, session ids, days, model names, token counts, your settings and a one-way hash
   of each log file's path. It never stores prompts, code or project names. If something fails, the Python error goes to
   `~/.footprint/error.log`, which can name a file.

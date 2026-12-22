@@ -2,9 +2,9 @@ name: tests
 on:
   push:
     branches: [main]
-    paths: ["plugins/**", "tests/**", "tools/**", "vscode/**", ".github/workflows/**"]
+    paths: ["plugins/**", "tests/**", "tools/**", "vscode/**", "hooks/**", "commands/**", "gemini-extension.json", ".github/workflows/**"]
   pull_request:
-    paths: ["plugins/**", "tests/**", "tools/**", "vscode/**", ".github/workflows/**"]
+    paths: ["plugins/**", "tests/**", "tools/**", "vscode/**", "hooks/**", "commands/**", "gemini-extension.json", ".github/workflows/**"]
 jobs:
   test:
     strategy:
@@ -22,3 +22,23 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: python -m unittest discover tests
         shell: bash
+  # Install Footprint in the real Codex CLI and Gemini CLI, against a fake model server: no accounts, no tokens.
+  codex-and-gemini:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install -g @openai/codex@0.179.0 @google/gemini-cli@0.74.1
+      - run: python tests/real_clis.py
+        env:
+          PYTHONIOENCODING: utf-8

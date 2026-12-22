@@ -107,8 +107,8 @@ assert.strictEqual(shown.length, 1);
 assert.ok(api.bar.text.includes("On stage."));
 
 // Another window already played it (shared state): this one stays quiet.
-milestone({ time: now(0), text: "Seen elsewhere.", tier: 2, mode: "gentle", scene: "glacier" });
-store.played = now(0);
+store.played = now(0); // read once: the clock may tick between two reads
+milestone({ time: store.played, text: "Seen elsewhere.", tier: 2, mode: "gentle", scene: "glacier" });
 api.onMilestone();
 assert.strictEqual(posted.length, 0);
 

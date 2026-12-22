@@ -1,0 +1,29 @@
+{
+  "description": "Footprint in Gemini CLI: count tokens after each response, and answer /footprint before the model is called.",
+  "hooks": {
+    "AfterAgent": [
+      {
+        "hooks": [
+          {
+            "name": "footprint",
+            "type": "command",
+            "command": "node \"${extensionPath}/plugins/footprint/scripts/fp.js\" hook gemini",
+            "timeout": 30000
+          }
+        ]
+      }
+    ],
+    "BeforeAgent": [
+      {
+        "hooks": [
+          {
+            "name": "footprint",
+            "type": "command",
+            "command": "node \"${extensionPath}/plugins/footprint/scripts/fp.js\" prompt gemini",
+            "timeout": 30000
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "description": "Footprint in Codex: count tokens after each response, and answer a typed `footprint` command before the model is called.",
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${PLUGIN_ROOT}/scripts/fp\" hook codex",
+            "commandWindows": "cmd /d /c \"${PLUGIN_ROOT}\\scripts\\fp.cmd\" hook codex",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${PLUGIN_ROOT}/scripts/fp\" prompt codex",
+            "commandWindows": "cmd /d /c \"${PLUGIN_ROOT}\\scripts\\fp.cmd\" prompt codex",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

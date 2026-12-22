@@ -7,6 +7,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import shlex
 import sys
 import traceback
@@ -126,11 +127,13 @@ def refresh(db, transcript_path=None, days=7):
 
 # Shown once, on the hook's first run: the extras are all off, and live roasts must be found to be chosen.
 INTRO = ("Footprint is on: it counts your tokens on this machine and costs zero model tokens. Extras, all off: "
-         "/footprint:footprint roast on (Claude writes fresh roasts, about 1,300 tokens each), "
+         "{cmd} roast on (Claude writes fresh roasts, about 1,300 tokens each), "
          "fancy on (pixel-art scenes, free), evil (a meaner auditor).")
+# How the user calls Footprint in each tool. Each tool's hook names itself; Claude Code's does not.
+TYPED = {"claude": "/footprint:footprint", "codex": "footprint", "gemini": "/footprint"}
 
 
-def cmd_hook(_args):
+def cmd_hook(args):
     from . import advice, roast
     if os.environ.get(roast.INNER):
         return  # the live roast's own claude call: no ingest, no message, no recursion
@@ -147,7 +150,8 @@ def cmd_hook(_args):
         write_status(status_text(db, factors, cfg, s))
         if muted(cfg):
             return
-        intro = None if ledger.kv_get(db, "intro_shown") else INTRO
+        intro = None if ledger.kv_get(db, "intro_shown") else INTRO.format(
+            cmd=TYPED.get((args or ["claude"])[0], TYPED["claude"]))
         if intro:
             ledger.kv_set(db, "intro_shown", date.today().isoformat())
         n = milestone_count(s["impact"]["wh"]["central"] / max(1, cfg["step_wh"]))
@@ -192,6 +196,20 @@ def split_args(text):
     return list(lex)
 
 
+def captured(data, argv):
+    """What the command prints, run in the folder the user typed it in."""
+    if os.path.isdir(data.get("cwd") or ""):
+        os.chdir(data["cwd"])
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        try:
+            main(argv)
+        except SystemExit as e:  # a usage message, not a failure of the hook
+            if isinstance(e.code, str):
+                print(e.code)
+    return out.getvalue().strip("\n") or "Done."
+
+
 def cmd_answer(_args):
     """Answer a typed /footprint command from the UserPromptExpansion hook. Blocking the expansion
     shows our output to the user and never calls the model, which would otherwise re-read the whole
@@ -199,17 +217,43 @@ def cmd_answer(_args):
     data = json.loads(sys.stdin.read())
     if data.get("command_name") != "footprint:footprint":
         return
-    if os.path.isdir(data.get("cwd") or ""):
-        os.chdir(data["cwd"])
-    out = io.StringIO()
-    with contextlib.redirect_stdout(out):
-        try:
-            main(split_args(data.get("command_args") or ""))
-        except SystemExit as e:  # a usage message, not a failure of the hook
-            if isinstance(e.code, str):
-                print(e.code)
-    print(json.dumps({"decision": "block", "reason": out.getvalue().strip("\n") or "Done.",
+    print(json.dumps({"decision": "block", "reason": captured(data, split_args(data.get("command_args") or "")),
                       "hookSpecificOutput": {"hookEventName": "UserPromptExpansion", "suppressOriginalPrompt": True}}))
+
+
+# A prompt that is a Footprint command and nothing else: "footprint report the bug" is for the model.
+TYPED_COMMAND = re.compile(
+    r"footprint(\s+(today|week|month|help|report(\s+--open)?|(mode\s+)?(gentle|evil)|mute(\s+--(week|forever))?|unmute"
+    r"|fancy(\s+(on|off|editor|stage|glass|float|scene))?"
+    r"|popup(\s+(tree|lake|glacier|squirrel|bear|papers))?(\s+--(stage|glass|float|scene))?"
+    r"|(tips|roast)(\s+(on|off))?|statusline|team\s+(--api|\S+\.csv|\"[^\"]+\.csv\")(\s+--.*)?))?", re.I)
+
+
+def cmd_prompt(args):
+    """Answer a Footprint command typed in Codex ("footprint week") or Gemini CLI ("/footprint week")
+    from the hook that sees each prompt first. Blocking the prompt shows our output to the user and never
+    calls the model. For any other prompt, and on any error, we print nothing and the prompt goes through."""
+    data = json.loads(sys.stdin.read())
+    text = (data.get("prompt") or "").strip()
+    tool = (args or ["codex"])[0]
+    # In Gemini CLI a leading slash is our own /footprint command, so whatever follows is meant for us.
+    if not ((tool == "gemini" and re.match(r"/footprint(\s|$)", text)) or TYPED_COMMAND.fullmatch(text)):
+        return
+    try:
+        argv = split_args(text)[1:]
+    except ValueError:  # a quote left open
+        argv = text.split()[1:]
+    argv = [a.lower() for a in argv[:1]] + (argv[1:] if argv[:1] and argv[0].lower() == "team" else [a.lower() for a in argv[1:]])
+    if argv[:1] in (["statusline"], ["setup-statusline"]):
+        name = {"codex": "Codex", "gemini": "Gemini CLI"}.get(tool, "This tool")
+        reason = f"{name} has no status line a plugin can write to. Type {TYPED.get(tool, 'footprint')} for today's receipt."
+    else:
+        try:
+            reason = captured(data, argv)
+        except FileNotFoundError as e:  # a spend export that is not there
+            reason = f"{e.strerror}: {e.filename}"
+    # Both tools print the reason after a label, so a receipt starts on a line of its own.
+    print(json.dumps({"decision": "block", "reason": ("\n" if "\n" in reason else "") + reason}))
 
 
 def cmd_receipt(args):
@@ -284,6 +328,8 @@ def cmd_mute(args):
 def cmd_fancy(args):
     from . import popup
     choice = (args or ["on"])[0]
+    if choice not in ("on", "off", "stage", "glass", "float", "scene", "editor"):
+        sys.exit("fancy must be on, off, stage, glass, float, scene or editor")
     style = {"on": popup.best_style(), "stage": "stage", "glass": "glass", "scene": "scene", "float": "float", "editor": "editor"}.get(choice)
     _set_config(fancy=style or False)
     print({"stage": "Fancy mode on: scenes now play along the bottom of your IDE window. Still zero tokens."
@@ -362,7 +408,7 @@ def cmd_team(args):
 
 
 COMMANDS = {
-    "hook": cmd_hook, "answer": cmd_answer, "receipt": cmd_receipt, "report": cmd_report, "mode": cmd_mode,
+    "hook": cmd_hook, "answer": cmd_answer, "prompt": cmd_prompt, "receipt": cmd_receipt, "report": cmd_report, "mode": cmd_mode,
     "mute": cmd_mute, "unmute": cmd_unmute, "setup-statusline": cmd_setup_statusline, "team": cmd_team,
     "fancy": cmd_fancy, "popup": cmd_popup, "tips": cmd_tips, "roast": cmd_roast, "roast-prepare": cmd_roast_prepare,
 }
@@ -404,8 +450,10 @@ def main(argv=None):
     if cmd is None:
         print(HELP)
         return
-    if argv[0] in ("hook", "answer"):
+    if argv[0] in ("hook", "answer", "prompt"):
         try:
+            if hasattr(sys.stdin, "reconfigure"):  # the same for what the tools send: always UTF-8
+                sys.stdin.reconfigure(encoding="utf-8", errors="replace")
             cmd(argv[1:])
         except Exception:  # never break the user's session
             log_error()

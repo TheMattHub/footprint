@@ -118,7 +118,7 @@ def _claude(obj, _state):
 def _codex(obj, state):
     """Codex CLI rollout line. Tokens are on event_msg/token_count; the model is on an earlier
     turn_context line, so it is carried in `state` (persisted per file between reads).
-    OpenAI counts cached input inside input_tokens and reasoning inside output_tokens.
+    OpenAI counts cached input and cache writes inside input_tokens, and reasoning inside output_tokens.
     Ids are the latest session_meta id plus the running total. A forked session's file starts with
     its own session_meta, then the parent's, then replays the parent's steps (same totals, new
     timestamps): keying on the parent's id counts those steps once."""
@@ -138,9 +138,10 @@ def _codex(obj, state):
         if not last.get("total_tokens"):
             return None
         inp, cached = int(last.get("input_tokens") or 0), int(last.get("cached_input_tokens") or 0)
+        written = int(last.get("cache_write_input_tokens") or 0)  # since GPT-5.6; absent in older logs
         return (f"codex:{state.get('session') or state['file']}:{total}", _local_day(obj.get("timestamp")),
-                state.get("model") or "unknown", max(0, inp - cached), int(last.get("output_tokens") or 0),
-                0, cached)
+                state.get("model") or "unknown", max(0, inp - cached - written), int(last.get("output_tokens") or 0),
+                written, cached)
     return None
 
 
