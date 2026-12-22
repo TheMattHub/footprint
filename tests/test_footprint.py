@@ -469,6 +469,9 @@ class TestFancy(Env):
             self.assertEqual(pick_window(windows, procs, 31, "footprint"), "claude")  # Git Bash cut the chain
             self.assertEqual(pick_window(windows, procs, 22, "footprint"), "code")  # VS Code opened from the app
             self.assertIsNone(pick_window(no_claude, procs, 14, "footprint"))  # app hidden: not the desktop
+            nested = {**procs, 20: (12, "Code.exe")}  # both own windows: the nearest parent wins
+            self.assertEqual(pick_window([("claude", 10, "footprint - Claude", chrome),
+                                          ("code", 20, "notes - Code", chrome)], nested, 22, "footprint"), "code")
         with mock.patch.dict(os.environ, {"CLAUDE_CODE_ENTRYPOINT": "cli"}):
             self.assertEqual(pick_window(windows, procs, 22, "footprint"), "code")
             self.assertEqual(pick_window(windows, procs, 22), "other")  # no project name: the front one
