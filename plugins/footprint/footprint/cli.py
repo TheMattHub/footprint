@@ -102,14 +102,15 @@ def write_status(text):
         f.write(text)
 
 
-def write_milestone(text, tier, mode, scene, popup):
+def write_milestone(text, tier, mode, scene, popup, style=None):
     """The last milestone, for displays such as the VS Code extension. Replaced atomically, so a
-    watcher never reads half a file. popup: a pop-up already plays the scene, so nobody else should."""
+    watcher never reads half a file. popup: a pop-up already plays the scene, so nobody else should.
+    style: the user's fancy style; "editor" asks the app they work in to play it (hooks/register.js)."""
     path = os.path.join(ledger.home(), "last-milestone.json")
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump({"time": datetime.now().isoformat(timespec="seconds"), "text": text, "tier": tier,
-                   "mode": mode, "scene": scene, "popup": popup}, f)
+                   "mode": mode, "scene": scene, "popup": popup, "style": style or None}, f)
     os.replace(tmp, path)
 
 
@@ -179,7 +180,7 @@ def cmd_hook(_args):
         # "editor" and off start none, and the VS Code extension, if installed, plays the scene instead.
         started = cfg["fancy"] in ("stage", "glass", "scene", "float") and popup.launch(
             text, day_tier(n), cfg["mode"], scene, style=cfg["fancy"])
-        write_milestone(text, day_tier(n), cfg["mode"], scene, bool(started))
+        write_milestone(text, day_tier(n), cfg["mode"], scene, bool(started), cfg["fancy"])
     if msg and cfg["roast"]:
         roast.launch(cfg["mode"], day_tier(n))  # written now, shown at the next milestone
 
@@ -293,7 +294,8 @@ def cmd_fancy(args):
                     "screen in memory while it plays, never to disk. Still zero tokens.",
            "scene": "Fancy mode on: milestones now arrive with a framed scene. Still zero tokens.",
            "float": "Fancy mode on: scenes now float over your screen, no frame. Still zero tokens.",
-           "editor": "Fancy mode on: scenes play inside VS Code (needs the Footprint extension). Still zero tokens."}.get(
+           "editor": "Fancy mode on: scenes play inside the Claude app's Code tab, or in VS Code with the Footprint "
+                     "extension. Still zero tokens."}.get(
         style, "Fancy mode off. Text only, like a civilised auditor."))
 
 
@@ -376,7 +378,7 @@ HELP = """footprint: the environmental receipt for your tokens
                                milestones also play a pixel-art scene (zero tokens): stage plays
                                along the bottom of the IDE window (Windows; new on macOS), glass
                                also bends the text under water (Windows), float plays in the corner,
-                               scene in a frame; editor leaves it to the VS Code extension
+                               scene in a frame; editor plays it in the Claude app or VS Code
   popup [tree|lake|glacier|squirrel|bear|papers] [--stage|--glass|--float|--scene]   preview one
   tips on|off                  the auditor says when a long chat is worth a /clear (on)
   roast on|off                 live roasts: Claude writes each line (opt-in, ~1,300 tokens each)

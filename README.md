@@ -102,11 +102,15 @@ Both are off by default.
 | `fancy glass` | `stage`, and the water bends the text under it while the air shimmers over the fire. To do this it copies that strip of the screen in memory while it plays (never to disk). The scene does not show up in screenshots or shared screens. | Windows |
 | `fancy float` | A small scene without a background, in the corner of the window. Click to close. | Windows, macOS |
 | `fancy scene` | The same in a small frame. Click to close. | Windows, macOS, Linux |
-| `fancy editor` | No pop-up: the VS Code extension plays the scene in its panel. | VS Code |
+| `fancy editor` | No pop-up: the scene plays inside the app you work in, above the prompt in the Claude app or in the VS Code extension's panel. | Claude app, VS Code |
 
 `fancy on` picks the richest style your system can draw, `fancy off` stops it, and `/footprint popup bear --stage` previews one (scenes: `tree`, `lake`, `glacier`, `squirrel`, `bear`). `stage` finds the window Claude Code runs in, stays behind anything that covers it, and waits up to five minutes for you to come back to it. Pop-ups end by themselves after about ten seconds, take no keyboard focus, and stay away during presentations and full-screen games on Windows, over SSH and without a display. On macOS and Linux only the automated tests have run, so tell us how it looks there. `float` and `scene` need Python's tkinter, which most installs include (on Linux, `sudo apt install python3-tk`).
 
 **Live roasts** (`/footprint roast on`) replace the hand-written lines with fresh ones from the smallest Claude model, written about today's numbers. This is the one feature that spends tokens: about 1,300 per roast, well under 1 mL of water, and each roast says what it cost and is counted in your footprint. Each roast is written in the background after a milestone and shown at the next one, so it never slows a reply. Footprint's prompt holds only today's numbers and the tone, never your prompts, code or file names. Like any Claude Code call, it also carries Claude Code's own session context (your account email and basic environment info) to Anthropic. It needs the `claude` command; lines that break the pack rules below are dropped, and the hand-written packs take over.
+
+### Claude desktop app
+
+In the Code tab of the Claude desktop app, the plugin shows today's water and CO2 above the prompt, so you need no status line there. With `/footprint fancy editor`, the milestone scene plays in the same place for a few seconds. Nothing extra to install: it is a small [mod](https://code.claude.com/docs/en/plugins/mods/overview) inside the plugin, which only reads the files the plugin writes to `~/.footprint`, so it adds no tokens and no network calls. It needs a local session and Claude Code 2.1.286 or later in the app. New and tested only against a fake app so far, so tell us how it looks. Chat and Cowork are not covered.
 
 ### VS Code extension
 
@@ -168,8 +172,9 @@ Ideas from [claude-carbon](https://github.com/gwittebolle/claude-carbon) (MIT), 
 python3 -m unittest discover tests      # standard library only
 claude --plugin-dir plugins/footprint   # try local changes
 python3 tools/banner.py                 # rebuild docs/banner.svg after editing the scene
-python3 tools/scenes.py                 # rebuild vscode/media after editing popup.py
+python3 tools/scenes.py                 # rebuild the media folders after editing popup.py
 node vscode/test/smoke.js               # the extension against a fake VS Code
+node tests/app_mod.mjs                  # the Claude app display against a fake app
 ```
 
 Contributions welcome: see [CONTRIBUTING.md](CONTRIBUTING.md) for what fits, and [SECURITY.md](SECURITY.md) for what runs on your machine. Questions and tone-pack ideas go to [Discussions](https://github.com/TheMattHub/footprint/discussions).

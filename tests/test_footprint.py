@@ -342,6 +342,7 @@ class TestFancy(Env):
                 last = json.load(f)  # written either way, for the VS Code extension
             self.assertIn(last["scene"], popup.SCENES)
             self.assertEqual(last["popup"], bool(fancy))  # tells the extension not to play it again
+            self.assertEqual(last["style"], fancy or None)
             self.assertIn(last["text"], json.loads(out.getvalue())["systemMessage"])
 
     def test_popup_follows_the_ide_window(self):
@@ -668,9 +669,20 @@ class TestBanner(unittest.TestCase):
         self.assertNotIn("<script", built)
 
     def test_extension_scenes_match_popup(self):
-        """vscode/media must be what tools/scenes.py renders from popup.py, so the art has one source."""
+        """Both media folders must be what tools/scenes.py renders from popup.py, so the art has one source."""
         r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "scenes.py"), "--check"],
                            capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+
+class TestApp(unittest.TestCase):
+    def test_mod(self):
+        """hooks/register.js against a fake host: the line above the prompt, one play per milestone."""
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node not installed")
+        r = subprocess.run([node, os.path.join(ROOT, "tests", "app_mod.mjs")], capture_output=True, text=True,
+                           encoding="utf-8", timeout=60)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
 

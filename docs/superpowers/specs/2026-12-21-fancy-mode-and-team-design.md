@@ -89,3 +89,11 @@ Standard library only; Python 3.8+. The hook prints at most one `systemMessage` 
 - **Glass.** Refraction needs the pixels behind the overlay. A thread copies them (75 ms of waiting per copy, no CPU time); the overlay is excluded from its own copy with SetWindowDisplayAffinity, which also hides it from screenshots. Opt-in for both reasons.
 - **macOS.** `quartz.py` draws the same scenes with CoreGraphics. No Mac at hand: GitHub's runner checks that a window opens and the pixels are right. `fancy on` stays with `float` there until someone has watched it.
 - **Held: a tree that wilts through the day.** Charming, but always running, and not what the plugin is for. If wanted: opt-in, in the VS Code panel, redrawn only when the numbers change, with a choice of species.
+
+## 7. In the Claude app (built 2026-12-22)
+
+- **Why.** People may stop using IDEs. Matteo chose: the Claude app's Code tab first, then a standalone tray companion. This reverses "a second workflow" as the reason against a mod in section 1.
+- **How.** `hooks/register.js` draws the day's line in the band above the prompt and reads only `~/.footprint`. It draws on the desktop surface alone; the terminal has the status line and VS Code the extension.
+- **When it looks.** At the end of each turn and once a minute. It does not hook `classic.Stop`, because Claude Code's built-in guard skips that hook for user-installed mods on Team and Enterprise.
+- **Scenes.** The app draws a PNG as a still, so `tools/scenes.py` also writes SVGs whose layers switch on over time. They play only in the `editor` style; other styles have their own pop-up.
+- **Not checked.** No one has watched it in the real app yet.
