@@ -10,6 +10,7 @@ import os
 import re
 import shlex
 import sys
+import time
 import traceback
 import webbrowser
 from datetime import date, datetime, timedelta
@@ -32,6 +33,26 @@ def log_error():
 
 def config(db):
     return {**DEFAULT_CONFIG, **ledger.kv_get(db, "config", {})}
+
+
+def scene_style(cfg):
+    """The style scenes play in, or False. "auto" is what a new user starts with: the best style, in small doses."""
+    from . import popup
+    return popup.best_style() if cfg["fancy"] == "auto" else cfg["fancy"]
+
+
+AUTO_A_DAY, AUTO_GAP_S = 3, 30 * 60
+
+
+def auto_dose(db):
+    """Whether one more scene fits the limits for people who never chose scenes; if so, it is counted."""
+    now, today = time.time(), date.today().isoformat()
+    st = ledger.kv_get(db, "auto_scenes", {})
+    n = st.get("n", 0) if st.get("day") == today else 0
+    if n >= AUTO_A_DAY or 0 <= now - st.get("at", 0) < AUTO_GAP_S:
+        return False
+    ledger.kv_set(db, "auto_scenes", {"day": today, "n": n + 1, "at": now})
+    return True
 
 
 def muted(cfg):
@@ -66,8 +87,6 @@ def face(mode, n):
 
 
 def status_text(db, factors, cfg, s):
-    if muted(cfg):
-        return "🌍 thirsty tokens: muted"
     v = s["values"]
     days = ledger.daily(db, 7)
     week = []
@@ -76,8 +95,8 @@ def status_text(db, factors, cfg, s):
         week.append(report.summarize(days.get(d, {}), factors)["impact"]["wh"]["central"])
     top = max(week) or 1
     spark = (" " + "".join(SPARK[min(7, int(x / top * 7.999))] if x else " " for x in week).lstrip()) if any(week) else ""
-    st = ledger.kv_get(db, "quip", {})
-    if st.get("day") != date.today().isoformat() or st.get("mode") != cfg["mode"]:
+    st = {"text": ""} if muted(cfg) else ledger.kv_get(db, "quip", {})  # muted: the numbers stay, the jokes go
+    if not muted(cfg) and (st.get("day") != date.today().isoformat() or st.get("mode") != cfg["mode"]):
         bags = ledger.kv_get(db, "bags", {})
         st = {"day": date.today().isoformat(), "mode": cfg["mode"],
               "text": messages.pick(f"{cfg['mode']}/quip", bags) or ""}
@@ -126,17 +145,22 @@ def refresh(db, transcript_path=None, days=7):
         ledger.ingest_file(db, transcript_path)
 
 
-# Shown once, on the hook's first run: the extras are all off, and live roasts must be found to be chosen.
-INTRO = """The auditor has moved in. They count your tokens on this machine, spend none, and speak up a few times a day. Extras are off until you ask:
-  {cmd}scenes preview    see a pixel-art scene, free (scenes on: one at each milestone)
+# Shown once, on the hook's first run: it says how to stop the scenes, and live roasts must be found to be chosen.
+INTRO = """The auditor has moved in. They count your tokens on this machine, spend none, and speak up a few times a day.
+{scenes}
   {cmd}auditor evil    a meaner auditor (gentle: back to manners, mute: silence)
   {cmd}auditor roast on    Claude writes fresh roasts, about 1,300 tokens each"""
+# New users get scenes, unless nothing can draw them here; then they are told how to look for them.
+INTRO_SCENES = f"""Pixel-art scenes come with them, free, at most {AUTO_A_DAY} a day. One is playing now.
+  {{cmd}}scenes off    no more scenes (scenes on: at every milestone; scenes glass: water that bends your code, Windows)"""
+INTRO_NO_SCENES = "  {cmd}scenes preview    see a pixel-art scene, free (scenes on: one at each milestone)"
+WELCOME = "I am the auditor. I count your tokens, and this lake counts on you. Enough already? {cmd}scenes off"
 # What the user types before a command's name in each tool. Each tool's hook names itself; Claude Code's does not.
 TYPED = {"claude": "/thirsty-tokens:", "codex": "thirsty ", "gemini": "/thirsty:"}
 
 
 def cmd_hook(args):
-    from . import advice, roast, watch
+    from . import advice, popup, roast, watch
     if os.environ.get(roast.INNER):
         return  # the live roast's own claude call: no ingest, no message, no recursion
     try:
@@ -152,14 +176,19 @@ def cmd_hook(args):
         write_status(status_text(db, factors, cfg, s))
         if muted(cfg):
             return
-        intro = None if ledger.kv_get(db, "intro_shown") else INTRO.format(
-            cmd=TYPED.get((args or ["claude"])[0], TYPED["claude"]))
-        if intro:
+        intro, welcome, cmd = None, False, TYPED.get((args or ["claude"])[0], TYPED["claude"])
+        if not ledger.kv_get(db, "intro_shown"):
+            chosen = ledger.kv_get(db, "config", {})
+            if "fancy" not in chosen and popup.can_play():  # new here, and has not said no
+                ledger.kv_set(db, "config", {**chosen, "fancy": "auto"})
+                cfg = config(db)
+                welcome = auto_dose(db)
+            intro = INTRO.format(cmd=cmd, scenes=(INTRO_SCENES if welcome else INTRO_NO_SCENES).format(cmd=cmd))
             ledger.kv_set(db, "intro_shown", date.today().isoformat())
         n = milestone_count(s["impact"]["wh"]["central"] / max(1, cfg["step_wh"]))
         ms = ledger.kv_get(db, "milestone", {})
         last = ms.get("n", 0) if ms.get("day") == date.today().isoformat() else 0
-        msg = tip = None
+        msg, tip, style = None, None, scene_style(cfg)
         bags = ledger.kv_get(db, "bags", {})
         if cfg["tips"]:
             try:
@@ -171,28 +200,32 @@ def cmd_hook(args):
         if n > last:
             ledger.kv_set(db, "milestone", {"day": date.today().isoformat(), "n": n})
             tier = day_tier(n) if cfg["mode"] == "evil" else None
-            if not tip and cfg["fancy"] in POPUPS and not watch.running():
+            if not tip and style in POPUPS and not watch.running():
                 # Its scene plays below; a companion started later today need not play it again.
                 ledger.kv_set(db, "watch_milestone", {"day": date.today().isoformat(), "n": n})
             msg = (cfg["roast"] and roast.take(db, cfg["mode"])) or messages.pick(
                 f"{cfg['mode']}/milestone", bags, s["values"], tier)
         if msg or tip:
             ledger.kv_set(db, "bags", bags)
+        # The welcome scene is today's first, so the message that may come with it has none of its own.
+        held = bool(msg or tip) and cfg["fancy"] == "auto" and (welcome or not auto_dose(db))
     db.close()
     lines = ([f"{face(cfg['mode'], n)} {msg}"] if msg else []) + ([f"{face(cfg['mode'], n)} {tip}"] if tip else []) + ([intro] if intro else [])
     if not lines:
         return
     print(json.dumps({"systemMessage": "\n".join(lines)}))
     sys.stdout.flush()  # the text first; the pop-up is extra and must never delay or replace it
+    if welcome:
+        popup.launch(WELCOME.format(cmd=cmd), 1, cfg["mode"], "lake", style=style)
     if msg or tip:
-        from . import popup
         # Both at once is rare, and only one can be played: the advice is the one worth acting on.
         text, scene = (tip, popup.ADVICE) if tip else (msg, popup.pick_scene(day_tier(n)))
         # "editor" and off start none, and the VS Code extension, if installed, plays the scene instead.
         # The companion sees milestones by itself, but not advice.
-        started = (not tip and watch.running()) or cfg["fancy"] in POPUPS and popup.launch(
-            text, day_tier(n), cfg["mode"], scene, style=cfg["fancy"])
-        write_milestone(text, day_tier(n), cfg["mode"], scene, bool(started), cfg["fancy"])
+        # held: over the limit for scenes nobody asked for, so the other displays leave it out as well.
+        started = held or (not tip and watch.running()) or style in POPUPS and popup.launch(
+            text, day_tier(n), cfg["mode"], scene, style=style)
+        write_milestone(text, day_tier(n), cfg["mode"], scene, bool(started), style)
     if msg and cfg["roast"]:
         roast.launch(cfg["mode"], day_tier(n))  # written now, shown at the next milestone
 
@@ -392,9 +425,9 @@ def cmd_report(args):
 def _set_config(**kw):
     db = ledger.connect()
     with db:
+        # Only what the user chose: "fancy" missing means they have not said anything about scenes yet.
+        ledger.kv_set(db, "config", {**ledger.kv_get(db, "config", {}), **kw})
         cfg = config(db)
-        cfg.update(kw)
-        ledger.kv_set(db, "config", {k: cfg[k] for k in DEFAULT_CONFIG})
         ledger.kv_set(db, "quip", {})  # pick a quip matching the new mode
     db.close()
     return cfg
@@ -546,7 +579,7 @@ def cmd_auditor(args):
              + f". Tips: {on_off(cfg['tips'])}. Live roasts: {on_off(cfg['roast'])}.")
     menu(args, state, {k: [k] for k in ("gentle", "evil", "mute", "unmute", "tips", "roast")},
          """  gentle, evil      the tone
-  mute, unmute      silence the messages for today; mute --week or --forever for longer
+  mute, unmute      no jokes or scenes today, numbers stay; or mute --week, --forever
   tips on, off      a hint when a long chat is worth a /clear
   roast on, off     Claude writes each line, about 1,300 tokens each""")
 
@@ -562,8 +595,10 @@ def cmd_scenes(args):
             sys.exit(f"There is no scene or style '{wrong[0]}' to preview. Scenes: {', '.join(popup.DRAW)}. Styles: {', '.join(styles)}.")
     options = {k: ["fancy", k] for k in ("on", "off", "editor") + styles}
     options["preview"] = ["popup"]
-    menu(args, f"Milestone scenes: {read_config()['fancy'] or 'off'}.", options,
-         """  on, off           on picks the best style for this computer
+    cfg = read_config()
+    state = f"{popup.best_style()}, at most {AUTO_A_DAY} a day until you choose" if cfg["fancy"] == "auto" else cfg["fancy"] or "off"
+    menu(args, f"Milestone scenes: {state}.", options,
+         """  on, off           on: at every milestone, in the best style here
   stage             along the bottom of the window (Windows; new on macOS)
   glass             stage, and the water bends the text under it (Windows)
   float             in the corner, no background
