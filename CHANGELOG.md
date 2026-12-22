@@ -5,7 +5,7 @@ The plugin and the VS Code extension have their own version numbers. The extensi
 
 ## Plugin 0.9.2 (unreleased)
 
-- On Windows, a scene that comes while you are away from the computer waits until you are back (up to three
+- On Windows, a scene that comes while you are away from the computer, or its screen is locked, waits until you are back (up to three
   hours) instead of playing to an empty chair.
 
 ## Plugin 0.9.1 (unreleased)
