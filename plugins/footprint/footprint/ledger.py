@@ -34,7 +34,9 @@ def connect():
         CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT);
         """
     )
-    if db.execute("PRAGMA user_version").fetchone()[0] < 1:
+    # Not only once: a session still running 0.4.0 writes plain paths again after the clean-up.
+    if (db.execute("PRAGMA user_version").fetchone()[0] < 1
+            or db.execute("SELECT 1 FROM files WHERE instr(path, '/') OR instr(path, '\\') LIMIT 1").fetchone()):
         _hash_old_paths(db)
     return db
 
@@ -46,9 +48,11 @@ def path_key(path):
 def _hash_old_paths(db):
     """Ledgers written before 0.4.1 hold plain log paths. Replace them, keeping the read offsets."""
     is_key = re.compile(r"[0-9a-f]{64}").fullmatch
+    db.execute("PRAGMA busy_timeout = 1000")  # a busy ledger can wait for the next run; the hook cannot
     try:
         with db:
             db.execute("BEGIN IMMEDIATE")  # another hook may be migrating the same ledger
+            db.execute("PRAGMA user_version = 0")  # so that a failed VACUUM is tried again
             for (p,) in db.execute("SELECT path FROM files").fetchall():
                 if not is_key(p):
                     db.execute("UPDATE OR REPLACE files SET path=? WHERE path=?", (path_key(p), p))
@@ -59,6 +63,8 @@ def _hash_old_paths(db):
         db.execute("PRAGMA user_version = 1")
     except sqlite3.OperationalError:
         pass  # the ledger is busy: the next run finishes the job
+    finally:
+        db.execute("PRAGMA busy_timeout = 10000")
 
 
 def kv_get(db, k, default=None):

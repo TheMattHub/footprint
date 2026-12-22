@@ -5,9 +5,11 @@ import json
 import os
 import re
 import shutil
+import sqlite3
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from datetime import datetime, timezone
 from unittest import mock
@@ -127,6 +129,32 @@ class TestNoPathsStored(Env):
             ledger.ingest_file(db, path)
         self.assertEqual(ledger.totals(db, "0000-01-01")["gpt-5.5"]["output"], 15)
         db.close()
+        self.assertNotIn(b"secret-client", self.ledger_bytes())
+
+        # A session still running 0.4.0 writes the plain path again: the next run cleans that too.
+        with mock.patch.object(ledger, "path_key", lambda p: p):
+            db = sqlite3.connect(os.path.join(ledger.home(), "ledger.sqlite"))
+            with db:
+                ledger.ingest_file(db, path)
+            db.close()
+        self.assertIn(b"secret-client", self.ledger_bytes())
+        db = ledger.connect()
+        self.assertEqual(ledger.totals(db, "0000-01-01")["gpt-5.5"]["output"], 15)
+        db.close()
+        self.assertNotIn(b"secret-client", self.ledger_bytes())
+
+    def test_busy_ledger_does_not_hold_up_the_hook(self):
+        ledger.connect().close()
+        path = os.path.join(ledger.home(), "ledger.sqlite")
+        db = sqlite3.connect(path)
+        with db:
+            db.execute("INSERT INTO files VALUES ('/secret-client/a.jsonl', 1, 1)")
+        db.execute("BEGIN IMMEDIATE")
+        start = time.monotonic()
+        ledger.connect().close()
+        self.assertLess(time.monotonic() - start, 5)
+        db.close()
+        ledger.connect().close()
         self.assertNotIn(b"secret-client", self.ledger_bytes())
 
 
