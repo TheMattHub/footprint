@@ -11,6 +11,10 @@ The plugin and the VS Code extension have their own version numbers. The extensi
 - `auditor`, `scenes` and `display` typed alone show the current settings and the options, and change nothing.
 - The old forms, such as `/thirsty-tokens:thirsty evil`, still work.
 
+## Plugin 0.7.3 (unreleased)
+
+- The companion says hello with a Windows notification, so its icon behind the `^` arrow is not missed.
+
 ## Plugin 0.7.2 (unreleased)
 
 - In Claude Code 2.1.326 and later, the command's answer no longer appears under "Prompt blocked by a hook".

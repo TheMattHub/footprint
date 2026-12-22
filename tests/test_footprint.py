@@ -757,6 +757,10 @@ class TestWatch(Env):
         self.assertTrue(watch.running())  # the second one did not take the first one's lock
         t.tick()
         self.assertTrue(t.added)  # Windows took the icon
+        self.assertTrue(t.greeted)  # and the notification
+        with mock.patch.object(t, "greet") as again:
+            t.tick()
+        again.assert_not_called()
         self.assertTrue(t.state.text.startswith("Today:"))
         self.assertTrue(t.data().tip.startswith("Thirsty Tokens\nToday:"))
         with mock.patch("sys.stdout", io.StringIO()):
