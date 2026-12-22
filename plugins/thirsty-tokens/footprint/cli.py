@@ -187,10 +187,10 @@ def cmd_hook(args):
             chosen = ledger.kv_get(db, "config", {})
             # Versions before 0.2.6 left no intro_shown, but did leave a milestone or, in the settings, step_wh.
             old = "step_wh" in chosen or ledger.kv_get(db, "milestone")
-            if "fancy" not in chosen and not old and popup.can_play() and not watch.running():
+            if "fancy" not in chosen and not old and popup.can_play():
                 ledger.kv_set(db, "config", {**chosen, "fancy": "auto"})
                 cfg = config(db)
-                welcome = auto_dose(db)
+                welcome = not watch.running() and auto_dose(db)
             scenes = INTRO_SCENES if cfg["fancy"] == "auto" else INTRO_NO_SCENES
             intro = INTRO.format(cmd=cmd, scenes=scenes.format(
                 cmd=cmd, when="One is playing now." if welcome else "The first comes at a milestone."))

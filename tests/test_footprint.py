@@ -764,6 +764,14 @@ class TestFancy(Env):
             f.writelines(assistant_line(f"x{i}", out=100_000, cr=500_000) for i in range(9))
         self.assertTrue(w.look())
 
+    def test_a_new_user_with_the_companion_open_gets_the_limits(self):
+        from footprint import watch
+        with mock.patch.object(watch, "running", return_value=True):
+            msg, plays = self.first_hook()
+        self.assertEqual(plays, [])
+        self.assertIn("The first comes at a milestone", msg)
+        self.assertIn("at most 3 a day", cli.captured({}, ["scenes"]))
+
     def test_the_hook_does_not_use_up_the_companions_scene(self):
         from footprint import watch
         db = ledger.connect()
