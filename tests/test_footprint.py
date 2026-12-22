@@ -367,7 +367,7 @@ class TestHook(Env):
 
     def test_other_prompts_go_through(self):
         for text in ("", "hello", "thirsty report shows the wrong total, fix it", "thirsty team page is broken",
-                     "thirstyness", "/thirsty is a folder, list it", "thirsty fancy tree", "/thirstyness", "thirsty hook", "what is my thirsty today"):
+                     "thirstier", "/thirsty is a folder, list it", "thirsty fancy tree", "/thirstier", "thirsty hook", "what is my footprint today", "I am thirsty", "thirsty work, this refactor"):
             self.assertIsNone(self.prompt(text), text)
         self.assertEqual(self.run_fp("prompt", "codex", stdin="not json").stdout, "")
 

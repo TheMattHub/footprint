@@ -10,7 +10,7 @@ Report vulnerabilities privately: Security tab, "Report a vulnerability". Please
   - The team edition with `--api` reads the Enterprise Analytics API with a key from the `FOOTPRINT_ANALYTICS_KEY` environment variable. The key is never stored.
 - **Untrusted input.** Log lines are parsed as JSON and only numeric counters and model names are kept; a malformed line is skipped. The team page escapes everything it prints. Generated roast lines are filtered before display.
 - **Pop-ups** (`fancy`) start a local window. `float` and `scene` read no input except a click to close. `stage` (Windows) lists process ids and window titles to find the window Claude Code runs in, and reads the mouse position to fade the speech bubble; it stores none of this and lets every click through. Only the opt-in `glass` style reads the screen: it copies the strip behind the scene a few times a second, in memory, to bend the picture, and never saves or sends it.
-- **The `/thirsty` command** is answered by a `UserPromptExpansion` hook that runs only for that command.
+- **The `/thirsty-tokens:thirsty` command** is answered by a `UserPromptExpansion` hook that runs only for that command.
 - **The Claude app display** (`hooks/register.js`) reads the same two files as the VS Code extension below, plus its own pictures. It makes no network calls, and keeps one thing, the time of the last scene it played, in Claude Code's plugin store.
 - **The VS Code extension** reads two files in `~/.footprint` (the status line and the last milestone) and makes no network calls. Its panel is a webview with a strict content security policy: no remote content, scripts only from the extension. Its folder setting accepts only a local absolute path and cannot be set by a workspace.
 

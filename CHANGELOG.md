@@ -5,12 +5,15 @@ The plugin and the VS Code extension have their own version numbers. The extensi
 
 ## Plugin 0.6.0 (unreleased)
 
-- Footprint is now called Thirsty Tokens. The command is `/thirsty` in Claude Code and Gemini CLI, and
-  `thirsty` in Codex. Your counts and settings stay where they are, in `~/.footprint`, and carry over.
-- If you installed Footprint, remove it first, or both will count and speak:
-  `claude plugin uninstall footprint@footprint`, then `claude plugin marketplace remove footprint`.
+- Footprint is now called Thirsty Tokens. The command is `/thirsty-tokens:thirsty` in Claude Code (type
+  `/thirsty` and press Tab), `/thirsty` in Gemini CLI and `thirsty` in Codex. Your counts and settings stay
+  where they are, in `~/.footprint`, and carry over.
+- Remove the old plugin before you install this one: see
+  [Coming from Footprint](README.md#coming-from-footprint).
+- The folder is now `plugins/thirsty-tokens`: scripts and scheduled jobs that call `plugins/footprint` must
+  change.
 - The Claude desktop app shows today's numbers above the prompt, and the milestone scene if you turn it on
-  with `/thirsty fancy editor`.
+  with `/thirsty-tokens:thirsty fancy editor`.
 
 ## Plugin 0.5.0 (unreleased)
 

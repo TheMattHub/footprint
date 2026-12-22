@@ -8,6 +8,8 @@ Needs Python 3.8+ and bash (Git Bash on Windows). No other dependencies.
 
 ## Install
 
+If you have it under its old name, Footprint, [remove that first](https://github.com/TheMattHub/footprint#coming-from-footprint).
+
 ```
 claude plugin marketplace add TheMattHub/footprint
 claude plugin install thirsty-tokens@thirsty-tokens
