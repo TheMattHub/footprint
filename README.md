@@ -110,7 +110,7 @@ Both are off by default.
 
 ### Claude desktop app
 
-In the Code tab of the Claude desktop app, the plugin shows today's water and CO2 above the prompt, so you need no status line there. With `/footprint fancy editor`, the milestone scene plays in the same place for a few seconds. Nothing extra to install: it is a small [mod](https://code.claude.com/docs/en/plugins/mods/overview) inside the plugin, which only reads the files the plugin writes to `~/.footprint`, so it adds no tokens and no network calls. It needs a local session and Claude Code 2.1.286 or later in the app. New and tested only against a fake app so far, so tell us how it looks. Chat and Cowork are not covered.
+In the Code tab of the Claude desktop app, the plugin shows today's water and CO2 above the prompt, so you need no status line there. With `/footprint fancy editor`, the milestone scene plays in the same place for a few seconds. Nothing extra to install: it is a small [mod](https://code.claude.com/docs/en/plugins/mods/overview) inside the plugin, which only reads the files the plugin writes to `~/.footprint`, so it adds no tokens and no network calls. It needs a local session and Claude Code 2.1.286 or later in the app. The line has been seen working in the app on Windows; the scene there and the Mac app are untested, so tell us how they look. Chat and Cowork are not covered.
 
 ### VS Code extension
 

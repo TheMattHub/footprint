@@ -13,10 +13,10 @@ const milestone = (more) => JSON.stringify({ time: "2026-12-22T10:00:01", text: 
   mode: "gentle", scene: "bear", popup: false, style: "editor", ...more });
 
 let loads = 0;
-async function host(files, store = {}) {
+async function host(files, store = {}, env = { HOME: "/home/me" }, home = "/home/me/.footprint/") {
   // A new query gives a fresh copy of the module, as each session has. From text, so any Node reads it as a module.
   const mod = await import("data:text/javascript," + encodeURIComponent(SOURCE + `\n// ${++loads}`));
-  const hooks = {}, timers = [];
+  const hooks = {}, timers = [], reads = [];
   let now = NOW, redraws = 0;
   const timer = (ms, fn, every) => {
     const t = { at: now + ms, fn, every, cancel: () => timers.splice(timers.indexOf(t), 1) };
@@ -26,11 +26,12 @@ async function host(files, store = {}) {
   const element = (type) => (props) => ({ type, props });
   const $ = {
     plugin: { root: PLUGIN },
-    env: { get: async (k) => ({ HOME: "/home/me" })[k] },
+    env: { get: async (k) => env[k] },
     store: { get: async (k) => store[k], set: async (k, v) => { store[k] = v; } },
     fs: { read: async (p) => {
+      reads.push(p);
       if (p.startsWith(PLUGIN)) return fs.readFileSync(p, "utf8");
-      const name = p.replace("/home/me/.footprint/", "");
+      const name = p.replace(home, "");
       if (!(name in files)) throw new Error("ENOENT");
       return files[name];
     } },
@@ -41,6 +42,8 @@ async function host(files, store = {}) {
   const flat = (n) => (n && n.type ? [n, ...(n.props.children || []).flatMap(flat)] : []);
   return {
     store,
+    reads,
+    timers,
     redraws: () => redraws,
     async draw(surface = "desktop", props = {}) {
       const nodes = flat(await hooks["ui.render"]($, { surface, props }, async () => null));
@@ -108,6 +111,7 @@ async function quiet(before, after, store) {
   const d = await q.draw();
   assert.equal(d.svgs.length, 0);
   assert.deepEqual(d.texts, [LINE]);
+  return q;
 }
 await quiet(null, milestone(), h.store);
 await quiet(milestone(), null);
@@ -115,7 +119,67 @@ await quiet(null, milestone({ popup: true }));
 await quiet(null, milestone({ style: null }));
 await quiet(null, milestone({ style: "stage" }));
 await quiet(null, milestone({ time: "2026-12-22T09:00:00" }));
-await quiet(null, milestone({ scene: "../secret" }));
+h = await quiet(null, milestone({ scene: "../secret" }));
+assert.ok(!h.reads.some((p) => p.includes("secret")));
 await quiet(null, "{half a fi");
+
+// The scene belongs to the chat whose reply reached the milestone: another chat's minute look leaves it alone.
+files = { [TODAY]: LINE };
+const store = {}, active = await host(files, store), other = await host(files, store);
+await active.draw();
+await other.draw();
+files[MILESTONE] = milestone();
+await other.advance(60000);
+assert.equal((await other.draw()).svgs.length, 0);
+await active.turn();
+await active.advance(1000);
+assert.equal((await active.draw()).svgs.length, 2);
+
+// A slow hook is caught by the later looks, 4 and 12 s after the reply.
+for (const [before, more] of [[3000, 1000], [11000, 1000]]) {
+  files = { [TODAY]: LINE };
+  h = await host(files);
+  await h.draw();
+  await h.turn();
+  await h.advance(before);
+  files[MILESTONE] = milestone();
+  await h.advance(more);
+  assert.equal((await h.draw()).svgs.length, 2);
+}
+
+// A newer scene is not cut short by the end of the one it replaced.
+files = { [TODAY]: LINE, [MILESTONE]: milestone({ time: "2026-12-22T09:59:00" }) };
+h = await host(files);
+await h.draw();
+for (const [time, text] of [["2026-12-22T10:00:01", "First."], ["2026-12-22T10:00:09", "Second."]]) {
+  files[MILESTONE] = milestone({ time, text });
+  await h.turn();
+  await h.advance(8000);
+}
+assert.deepEqual((await h.draw()).texts, ["Second.", LINE]);
+
+// A file caught while the hook writes it does not blank the line.
+files = { [TODAY]: LINE };
+h = await host(files);
+await h.draw();
+files[TODAY] = "";
+await h.advance(60000);
+assert.deepEqual((await h.draw()).texts, [LINE]);
+
+// No timers in the terminal or VS Code, nor for a subagent's reply.
+h = await host({ [TODAY]: LINE });
+await h.draw("terminal");
+await h.turn();
+assert.equal(h.timers.length, 0);
+await h.draw();
+const idle = h.timers.length;
+await h.turn({ agentId: "a1" });
+assert.equal(h.timers.length, idle);
+
+// Where the files are: Windows, then the override.
+h = await host({ [TODAY]: LINE }, {}, { USERPROFILE: "C:\\Users\\me", HOME: "/c/me" }, "C:\\Users\\me/.footprint/");
+assert.deepEqual((await h.draw()).texts, [LINE]);
+h = await host({ [TODAY]: LINE }, {}, { FOOTPRINT_HOME: "/data", USERPROFILE: "C:\\Users\\me" }, "/data/");
+assert.deepEqual((await h.draw()).texts, [LINE]);
 
 console.log("ok");

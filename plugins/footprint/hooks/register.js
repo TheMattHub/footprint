@@ -17,7 +17,7 @@ async function readText($, path) {
   try {
     return (await $.fs.read(path)).trim()
   } catch {
-    return '' // not written yet
+    return null // not written yet
   }
 }
 
@@ -28,18 +28,21 @@ async function folder($) {
   return user ? user + '/.footprint' : null
 }
 
-async function refresh($) {
+async function refresh($, afterTurn) {
   const home = await folder($)
   if (!home) return
   // Local date, as Python's date.today() names the file.
   const d = new Date(await $.clock.now())
   const day = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
   const text = await readText($, `${home}/statusline-${day}.txt`)
-  const now = text.startsWith('Today:') ? text : '' // the other text says that Footprint is muted
-  if (now !== line) {
+  const now = text && text.startsWith('Today:') ? text : '' // the other text says that Footprint is muted
+  // An empty file is one the hook is writing right now: keep the line until the next look.
+  if (text !== '' && now !== line) {
     line = now
     $.ui.invalidate('ui.render')
   }
+  // The minute look leaves milestones alone, so a scene plays in the chat whose reply reached it.
+  if (seen !== null && !afterTurn) return
   let m = null
   try {
     m = JSON.parse(await readText($, `${home}/last-milestone.json`))
@@ -57,7 +60,7 @@ async function play($, m) {
   if (m.popup || m.style !== 'editor' || !SCENES.includes(m.scene)) return
   const age = (await $.clock.now()) - new Date(m.time).getTime()
   if (!(age < FRESH_MS)) return
-  // Every open chat sees the file; the first one plays it.
+  // A chat that replies a little later sees the same milestone; only the first one plays it.
   if ((await $.store.get('played')) === m.time) return
   await $.store.set('played', m.time)
   const tier = [1, 2, 3].includes(m.tier) ? m.tier : 1
@@ -82,7 +85,7 @@ export function register(on) {
   on('turn.complete', async ($, e, next) => {
     // The Stop hook writes the files around now; look again until it has surely finished.
     if (started && e.agentId === undefined) {
-      for (const ms of [1000, 4000, 12000]) $.clock.after(ms, () => refresh($))
+      for (const ms of [1000, 4000, 12000]) $.clock.after(ms, () => refresh($, true))
     }
     return next(e)
   })

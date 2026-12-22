@@ -96,4 +96,4 @@ Standard library only; Python 3.8+. The hook prints at most one `systemMessage` 
 - **How.** `hooks/register.js` draws the day's line in the band above the prompt and reads only `~/.footprint`. It draws on the desktop surface alone; the terminal has the status line and VS Code the extension.
 - **When it looks.** At the end of each turn and once a minute. It does not hook `classic.Stop`, because Claude Code's built-in guard skips that hook for user-installed mods on Team and Enterprise.
 - **Scenes.** The app draws a PNG as a still, so `tools/scenes.py` also writes SVGs whose layers switch on over time. They play only in the `editor` style; other styles have their own pop-up.
-- **Not checked.** No one has watched it in the real app yet.
+- **Not checked.** The line has been seen in the real app on Windows; the scene has not, and nothing has been tried in the Mac app.
