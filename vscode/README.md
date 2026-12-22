@@ -8,7 +8,7 @@ counting: it reads the logs of Claude Code, Codex CLI and Gemini CLI on your mac
 small files to `~/.footprint`. The extension reads those files. It spends no tokens, runs no model and
 makes no network calls.
 
-![Thirsty Tokens in VS Code: a polar bear on a melting floe in the panel, with the auditor's line beside it and in the status bar](https://raw.githubusercontent.com/TheMattHub/footprint/main/docs/vscode.png)
+![Thirsty Tokens in VS Code: a cross rubber duck in an empty bath in the panel, with the auditor's line beside it and in the status bar](https://raw.githubusercontent.com/TheMattHub/footprint/main/docs/vscode.png)
 
 ## What you get
 

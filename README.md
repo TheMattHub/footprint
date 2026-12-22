@@ -113,7 +113,7 @@ Milestone messages appear after a response when your day crosses 200 Wh, 500 Wh,
 
 Both are off by default.
 
-**Fancy mode** (`/thirsty-tokens:scenes on`) plays a few seconds of pixel art at each milestone, with the auditor speaking the line. A forest grows and burns, a lake drains into a data centre, a mountain range loses its snow, a squirrel runs past with a leaking battery, or a polar bear's floe melts until it has to swim, or a rubber duck watches its bath go to a server. It costs zero tokens: the scenes are drawn by code.
+**Fancy mode** (`/thirsty-tokens:scenes on`) plays a few seconds of pixel art at each milestone, with the auditor speaking the line. A forest grows and burns, a lake drains into a data centre, a mountain range loses its snow, a squirrel runs past with a leaking battery, a polar bear's floe melts until it has to swim, or a rubber duck watches its bath go to a server. It costs zero tokens: the scenes are drawn by code.
 
 ![The stage style: a polar bear drifts across the bottom of the editor](docs/stage.gif)
 

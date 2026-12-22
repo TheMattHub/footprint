@@ -92,10 +92,27 @@ const view = {
   onDidDispose: () => {},
 };
 api.auditor.resolveWebviewView(view);
+assert.strictEqual(posted.length, 0); // nothing is sent before the page listens
 assert.match(view.webview.html, /default-src 'none'/);
 assert.doesNotMatch(view.webview.html, /unsafe-(inline|eval)/);
 onMessage({ ready: true });
 assert.deepStrictEqual(posted.pop(), { scene: "squirrel", tier: 1, mode: "gentle", text: "First one.", play: true });
+
+// With the status bar off, the panel still gets the numbers.
+config.statusBar = false;
+infos.length = 0;
+api.refreshBar();
+assert.strictEqual(infos.length, 1);
+config.statusBar = true;
+api.refreshBar();
+
+// A scene asked for while the page loads is not replaced by the stored milestone.
+api.auditor.resolveWebviewView(view);
+api.auditor.preview();
+assert.strictEqual(posted.length, 0);
+onMessage({ ready: true });
+assert.match(posted.pop().text, /preview/);
+assert.strictEqual(posted.length, 0);
 
 // The panel shows today's numbers, plays a scene on request, and links to the set-up steps.
 assert.deepStrictEqual(infos.pop(), { line: "Today: 💧 4.2 L of water · 🌳 310 g CO2 ▂▆ · A quip.", setup: false });

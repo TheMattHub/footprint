@@ -312,7 +312,7 @@ def verdict(s, pts, mode):
     v, top = s["values"], max(pts, key=lambda p: p[2])
     end = ("You drank none of them." if mode == "evil" else "The servers say thank you.")
     text = f"{v['water_l']} L of water in 30 days, or {v['bottles']} bottles. {end}"
-    if top[2]:
+    if top[2] >= 0.05:  # else it reads "with 0.0 L"
         day = date.fromisoformat(top[0])
         text += f" Your thirstiest day was {day.day} {day:%B}, with {top[2]:,.1f} L."
     return text

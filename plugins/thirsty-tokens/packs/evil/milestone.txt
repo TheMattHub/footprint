@@ -24,7 +24,7 @@ Another milestone. The cooling fans just sighed in your direction.
 {water_l} L. A duck read your stats and switched to a different pond.
 {km_car} km driven, emissions-wise. Without even honking. Coward.
 {kwh} kWh today. A lightbulb asked what it ever did to you.
-{espressos} espressos of water. Each one gave its all for a regex.
+{espressos} espressos of water. Each one was spent on a regex.
 {co2_g} g CO2e. Leaves are rustling. It sounds like judgement.
 {tree_days} tree-days. The forest will remember this.
 {bottles} bottles of water. And you still forgot to drink one yourself.
