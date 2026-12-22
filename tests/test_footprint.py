@@ -184,8 +184,10 @@ class TestManifests(unittest.TestCase):
             code = f.read()
         self.assertEqual(set(re.findall(r"\bon\(\s*['\"`]([^'\"`]+)", code)), {"turn.complete", "ui.render", "command.run"})
         # Of all typed commands, only our own.
-        self.assertEqual(re.findall(r"'command\.run',([^}]*})", code), [" { command: COMMAND }"])
-        self.assertIn("const COMMAND = 'thirsty-tokens:thirsty'\n", code)
+        self.assertEqual(re.findall(r"['\"`]command\.run['\"`],([^}]*})", code), [" { command: COMMANDS }"])
+        names = re.search(r"const COMMANDS = \[(.*?)\]", code, re.S).group(1)
+        self.assertEqual(set(re.findall(r"'([^']+)'", names)),
+                         {"thirsty-tokens:" + name[:-3] for name in os.listdir(os.path.join(PLUGIN, "commands"))})
 
 
 class TestSources(Env):
@@ -859,6 +861,19 @@ class TestAnswerLauncher(Env):
         r = subprocess.run(argv, input=ask, capture_output=True, text=True, encoding="utf-8", timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("THIRSTY TOKENS", json.loads(r.stdout)["reason"])
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "only here does the browser inherit our output")
+    def test_an_open_browser_does_not_hold_the_answer(self):
+        browser = os.path.join(self.tmp.name, "browser")
+        with open(browser, "w") as f:
+            f.write("#!/bin/sh\necho noise\necho noise >&2\nsleep 5\n")
+        os.chmod(browser, 0o755)
+        ask = json.dumps({"command_name": "thirsty-tokens:thirsty", "command_args": "report --open"})
+        start = time.time()
+        r = subprocess.run(["bash", os.path.join(PLUGIN, "scripts", "fp"), "answer"], input=ask, capture_output=True,
+                           text=True, encoding="utf-8", timeout=60, env=dict(os.environ, BROWSER=browser + " %s &"))
+        self.assertLess(time.time() - start, 4)
+        self.assertIn("report.html", json.loads(r.stdout)["reason"])
 
 
 class TestRoast(Env):

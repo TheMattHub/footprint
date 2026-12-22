@@ -3,7 +3,7 @@
 // extension). The display only reads what the Stop hook writes to ~/.footprint; the command runs the
 // plugin's own launcher. No tokens and no network calls.
 
-const COMMAND = 'thirsty-tokens:thirsty'
+const COMMANDS = ['thirsty-tokens:thirsty'] // ours, and no others; `fp answer` knows the same names
 const FRESH_MS = 5 * 60 * 1000 // a milestone older than this is not played any more
 const SHOW_MS = 12 * 1000 // the scene runs 5 s; the rest is for reading the line
 const SCENES = ['papers', 'tree', 'lake', 'glacier', 'squirrel', 'bear']
@@ -89,13 +89,13 @@ async function canAnswer($) {
   return major !== 2 ? major > 2 : minor !== 1 ? minor > 1 : patch >= 326
 }
 
-async function answer($, args) {
+async function answer($, name, args) {
   const root = $.plugin.root
   // On Windows a bare "bash" can be WSL's, so use the launcher that needs none.
   const cmd = await $.env.get('ComSpec')
   const run = cmd ? [cmd, '/d', '/c', `${root}\\scripts\\fp.cmd`, 'answer'] : ['bash', `${root}/scripts/fp`, 'answer']
   // The arguments travel as data, never on a command line. ASCII only: Windows reads pipes in its own code page.
-  const stdin = JSON.stringify({ command_name: COMMAND, command_args: args })
+  const stdin = JSON.stringify({ command_name: name, command_args: args })
     .replace(/[\u0080-\uffff]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'))
   const { exitCode, stdout } = await $.process.run(run, { stdin, timeoutMs: 120 * 1000 })
   const text = exitCode === 0 && JSON.parse(stdout).reason
@@ -107,10 +107,10 @@ async function answer($, args) {
 export function register(on) {
   // The same answer as the UserPromptExpansion hook's, without its "blocked by a hook" heading. If anything
   // fails here, the command goes on to that hook.
-  on('command.run', { command: COMMAND }, async ($, e, next) => {
+  on('command.run', { command: COMMANDS }, async ($, e, next) => {
     let text
     try {
-      if (await canAnswer($)) text = await answer($, e.args)
+      if (await canAnswer($)) text = await answer($, e.command, e.args)
     } catch {
       // the hook answers
     }
