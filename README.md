@@ -114,7 +114,7 @@ In the Code tab of the Claude desktop app, the plugin shows today's water and CO
 
 ### VS Code extension
 
-The [vscode/](vscode/) folder holds an extension that shows Footprint inside the editor: today's water and CO2 in the status bar, and the scene and the auditor's line in a Footprint panel at each milestone, without taking the keyboard from you. It only reads the two files the plugin writes to `~/.footprint`, so it adds no tokens and no network calls. It needs the plugin, which does the counting; the plugin does not need it. The two never play the same scene twice: when a pop-up plays, the panel stays where it is. Until it is on the Marketplace, build it with `cd vscode && npx @vscode/vsce package` and install the `.vsix` with **Extensions: Install from VSIX...**.
+The [vscode/](vscode/) folder holds an extension that shows Footprint inside the editor (it is called Thirsty Tokens): today's water and CO2 in the status bar, and the scene and the auditor's line in its own panel at each milestone, without taking the keyboard from you. It only reads the two files the plugin writes to `~/.footprint`, so it adds no tokens and no network calls. It needs the plugin, which does the counting; the plugin does not need it. The two never play the same scene twice: when a pop-up plays, the panel stays where it is. Until it is on the Marketplace, build it with `cd vscode && npx @vscode/vsce package` and install the `.vsix` with **Extensions: Install from VSIX...**.
 
 ## Team edition
 
@@ -156,7 +156,7 @@ These are estimates, not measurements. Factor sources: [Couch](https://www.simon
 
 ## Privacy
 
-- Personal data never leaves your machine; `~/.footprint/` holds token counters per message id, nothing else.
+- Personal data never leaves your machine; `~/.footprint/` holds token counters per message id, session ids, your settings and a one-way hash of each log file's path: never prompts, code or project names. (An `error.log` there, written only when something fails, can name a file.)
 - The team edition reads emails and IDs (from the export or the API) only to count people in memory; they are never written. Any breakdown with a group under 5 people is dropped, in the API, any day, product and model group under 5 people is left out of every number, and fewer than 5 people overall is refused. The API key is read from the environment and never stored.
 - Nothing ranks or compares people. Evil mode never appears on team pages.
 
