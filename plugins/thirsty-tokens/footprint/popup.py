@@ -416,7 +416,7 @@ def show(text, tier=1, mode="gentle", scene=None, style="scene", anchor=None, hw
             from . import stage
             return stage.play(text, tier, mode, scene, hwnd, current=claim(), glass=style == "glass")
         except Exception:
-            pass  # the simpler style below still works
+            log_error()  # the simpler style below still works
     import tkinter as tk
     from tkinter import font as tkfont
 
@@ -498,13 +498,18 @@ def show(text, tier=1, mode="gentle", scene=None, style="scene", anchor=None, hw
     root.mainloop()
 
 
+def log_error():
+    from .cli import log_error  # cli loads this module, so not at the top
+    log_error()
+
+
 def main(args):
     """`popup '<json>'` from the hook, or `popup [scene]` to preview one by hand."""
     if args and args[0].startswith("{"):
         try:
             show(**json.loads(args[0]))
         except Exception:
-            pass  # a pop-up that cannot open just does not appear
+            log_error()  # a pop-up that cannot open just does not appear
         return
     scene = next((a for a in args if a in DRAW), None) or random.choice(SCENES)
     style = next((a[2:] for a in args if a in ("--stage", "--glass", "--float", "--scene")), None) or best_style()

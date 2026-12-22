@@ -164,6 +164,8 @@ def cmd_hook(args):
                 tip = advice.advise(db, data.get("transcript_path"), cfg["mode"], bags, factors)
             except Exception:  # advice must not cost the user the milestone
                 log_error()
+        if n < last:  # an update changed the factors or the steps: don't stay silent until n catches up
+            ledger.kv_set(db, "milestone", {"day": date.today().isoformat(), "n": n})
         if n > last:
             ledger.kv_set(db, "milestone", {"day": date.today().isoformat(), "n": n})
             tier = day_tier(n) if cfg["mode"] == "evil" else None

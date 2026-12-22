@@ -36,7 +36,7 @@ class Watch:
 
     def __init__(self):
         self.day = self.text = None
-        self.n, self.tier, self.mode, self.muted = 0, 1, "gentle", False
+        self.tier, self.mode, self.muted = 1, "gentle", False
 
     def look(self):
         """Count new usage and refresh the status line. Returns the line for a new milestone, or None.
@@ -50,8 +50,12 @@ class Watch:
                 s = cli.today_summary(db, factors)
                 text = cli.status_text(db, factors, cfg, s)
                 n = cli.milestone_count(s["impact"]["wh"]["central"] / max(1, cfg["step_wh"]))
-                # What was passed before the companion started is old news; a new day starts from zero.
-                before = n if self.day is None else self.n if self.day == today else 0
+                # Kept in the ledger: a companion started again must not skip what was passed meanwhile, as the
+                # hook leaves those scenes to it. Started for the first time today, it plays one to say hello.
+                seen = ledger.kv_get(db, "watch_milestone", {})
+                before = seen.get("n", 0) if seen.get("day") == today else 0
+                if (seen.get("day"), before) != (today, n):
+                    ledger.kv_set(db, "watch_milestone", {"day": today, "n": n})
                 self.mode, self.muted, self.tier = cfg["mode"], cli.muted(cfg), cli.day_tier(n)
                 if n > before and not self.muted:
                     bags = ledger.kv_get(db, "bags", {})
@@ -62,7 +66,7 @@ class Watch:
             db.close()
         if (today, text) != (self.day, self.text):
             cli.write_status(text)
-        self.day, self.text, self.n = today, text, n
+        self.day, self.text = today, text
         return line
 
     def play(self, line):
