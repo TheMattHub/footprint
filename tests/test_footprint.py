@@ -268,7 +268,8 @@ class TestImpact(unittest.TestCase):
         names = {"claude-opus-4-5-20251101": "opus", "gpt-5.2-codex": "gpt-codex", "gpt-6.3-astra": "gpt-astra",
                  "gpt-6-sol": "gpt-6-sol", "gpt-6.1-terra": "gpt-6-terra", "gpt-6-luna": "gpt-6-luna", "gpt-5.6-sol": "gpt", "codex-auto-review": "gpt-codex",
                  "gpt-5.5": "gpt", "gpt-5.6-luna": "gpt-small", "gpt-5-mini": "gpt-small",
-                 "gemini-3.1-pro-preview": "gemini-pro", "gemini-3.8-flash": "gemini-flash", "llama3.1:8b": None}
+                 "gemini-3.1-pro-preview": "gemini-pro", "gemini-3.8-flash": "gemini-flash", "llama3.1:8b": None,
+                 "gpt-oss:20b": None, "openai/gpt-oss-120b": None}
         for model, fam in names.items():
             self.assertEqual(core.model_family(model), fam, model)
         for fam, _ in core.FAMILIES:

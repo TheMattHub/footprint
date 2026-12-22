@@ -31,6 +31,8 @@ FAMILIES = (
 def model_family(model):
     """'claude-opus-4-5-20251101' -> 'opus'. Unknown models return None and are not estimated."""
     m = (model or "").lower()
+    if "gpt-oss" in m:  # OpenAI's open-weight models run on anyone's hardware: no list price to scale by
+        return None
     for fam, parts in FAMILIES:
         if all(p in m for p in parts):
             return fam

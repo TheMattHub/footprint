@@ -52,7 +52,7 @@ Scripts and scheduled jobs that call `plugins/footprint` must now call `plugins/
 | Codex CLI | yes | yes | no; type `thirsty` |
 | Gemini CLI | yes | yes | no; type `/thirsty` |
 | Claude, ChatGPT and Gemini apps | no (no local logs; see below) | no | no |
-| Local models (Ollama, LM Studio) | no (no token logs) | no | no |
+| Local models (Ollama, LM Studio) | only through Claude Code or Codex; tokens only | no | no |
 
 There is one ledger for all tools. Each time any hook or command runs, it reads whatever any tool has written since the last run, so Codex and Gemini use also shows up in Claude Code's status line and receipts without installing anything there. Installing it there adds the auditor's messages and the commands inside those tools.
 
@@ -88,7 +88,7 @@ On Windows, write `python` instead of `python3`.
 
 ### Chat apps and local models
 
-The Claude, ChatGPT and Gemini apps keep no token counts on your machine, so Thirsty Tokens cannot see them. Team owners can use the team edition below with the Claude Team spend export; individuals can try [AI Wattch](https://github.com/AIWattch/AI-Wattch), a browser extension. Local models run on your own electricity and write no token logs; a plug-in power meter gives a truer number than any estimate.
+The Claude, ChatGPT and Gemini apps keep no token counts on your machine, so Thirsty Tokens cannot see them. Team owners can use the team edition below with the Claude Team spend export; individuals can try [AI Wattch](https://github.com/AIWattch/AI-Wattch), a browser extension. Local models are not read directly yet. If you run one through Claude Code or Codex, its tokens are counted from that tool's log, but water and CO2 are not estimated: the model runs on your own electricity, and a plug-in power meter gives a truer number than any estimate.
 
 ## Use
 
@@ -173,7 +173,7 @@ Energy = Σ tokens × Wh per million tokens, by token type (input, output incl. 
 | Cache write | 125 / 250 / 490 |
 | Cache read | 10 / 20 / 39 |
 
-High is Simon P. Couch's deliberately pessimistic Claude Code estimate; central is his non-pessimistic case; low is half of central, in line with Microsoft Research's lower quartile. Model families scale by list-price ratio to Opus 4.5, the model the energy figures were built on: Opus 1, Sonnet 0.6, Haiku 0.2, Fable 1.6; GPT-6 Astra 1.6, Sol 0.4, Terra 0.2 and Luna 0.02, GPT-5.x 1.1, Codex models 0.46, Gemini Pro 0.44, Gemini Flash 0.15. Across vendors a price ratio is a weak proxy for energy, so treat GPT and Gemini figures as rougher still. Unknown models are counted but not estimated. Water covers data-centre cooling plus power generation.
+High is Simon P. Couch's deliberately pessimistic Claude Code estimate; central is his non-pessimistic case; low is half of central, in line with Microsoft Research's lower quartile. Model families scale by list-price ratio to Opus 4.5, the model the energy figures were built on: Opus 1, Sonnet 0.6, Haiku 0.2, Fable 1.6; GPT-6 Astra 1.6, Sol 0.4, Terra 0.2 and Luna 0.02, GPT-5.x 1.1, Codex models 0.46, Gemini Pro 0.44, Gemini Flash 0.15. Across vendors a price ratio is a weak proxy for energy, so treat GPT and Gemini figures as rougher still. Unknown models, and open-weight ones such as gpt-oss, are counted but not estimated. Water covers data-centre cooling plus power generation.
 
 These are estimates, not measurements. Factor sources: [Couch](https://www.simonpcouch.com/blog/2026-01-20-cc-impact/), [Microsoft Research](https://www.microsoft.com/en-us/research/?p=1150769), [Google](https://cloud.google.com/blog/products/infrastructure/measuring-the-environmental-impact-of-ai-inference), [centrail via TechBytes](https://techbytes.app/posts/how-to-estimate-claude-codes-carbon-footprint/), [US EPA](https://www.epa.gov/energy/greenhouse-gas-equivalencies-calculator-calculations-and-references).
 
