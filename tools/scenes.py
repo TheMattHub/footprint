@@ -19,6 +19,7 @@ sys.path.insert(0, os.path.join(ROOT, "plugins", "footprint"))
 from footprint import popup  # noqa: E402
 
 MEDIA = os.path.join(ROOT, "vscode", "media")
+PLUGIN_ICON = "icon-plugin.png"  # Claude's plugin directory wants 512 px or more, inside the plugin
 FRAMES = int(popup.PLAY_S * popup.FPS)
 
 
@@ -93,7 +94,15 @@ def render():
             files[f"face-{mode}-{tier}.png"] = (png([f], [1], {popup.KEY}), digest([f], [1]))
     icon = big(face(2, "gentle"), 9, 128)
     files["icon.png"] = (png([icon], [1], {popup.KEY}), digest([icon], [1]))
+    icon = big(face(2, "gentle"), 36, 512)
+    files[PLUGIN_ICON] = (png([icon], [1], {popup.KEY}), digest([icon], [1]))
     return files
+
+
+def target(name):
+    if name == PLUGIN_ICON:
+        return os.path.join(ROOT, "plugins", "footprint", ".claude-plugin", "icon.png")
+    return os.path.join(MEDIA, name)
 
 
 def digest(frames, delays):
@@ -116,17 +125,17 @@ def main(args):
                 have = json.load(f)
         except OSError:
             have = None
-        ok = have == want and all(os.path.exists(os.path.join(MEDIA, n)) for n in files)
+        ok = have == want and all(os.path.exists(target(n)) for n in files)
         print("vscode/media is up to date." if ok else "vscode/media is stale: run python tools/scenes.py")
         return 0 if ok else 1
     os.makedirs(MEDIA, exist_ok=True)
     for name, (data, _) in files.items():
-        with open(os.path.join(MEDIA, name), "wb") as f:
+        with open(target(name), "wb") as f:
             f.write(data)
     with open(path, "w", encoding="utf-8", newline="") as f:
         json.dump(want, f, indent=1)
         f.write("\n")
-    print(f"Wrote {len(files)} images and scenes.json to vscode/media.")
+    print(f"Wrote {len(files)} images and scenes.json to vscode/media and the plugin folder.")
     return 0
 
 

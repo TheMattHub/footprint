@@ -1,2 +1,2 @@
-# Keep LF everywhere: bin/fp is a bash script and breaks with CRLF on Windows checkouts.
+# Keep LF everywhere: scripts/fp is a bash script and breaks with CRLF on Windows checkouts.
 * text=auto eol=lf
