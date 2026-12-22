@@ -5,7 +5,7 @@ The plugin and the VS Code extension have their own version numbers. The extensi
 
 ## Plugin 0.6.1 (unreleased)
 
-- The command may run only the plugin's own launcher without asking. It used to allow any `bash` command, so
+- The command pre-approves only the plugin's own launcher. It used to pre-approve any `bash` command, so
   one added after the command's arguments could run too.
 
 ## Plugin 0.6.0 (unreleased)
