@@ -1,6 +1,6 @@
-# Footprint
+# Thirsty Tokens
 
-An environmental receipt for your AI coding tokens. Footprint estimates the energy, water and CO2e behind
+An environmental receipt for your AI coding tokens. Thirsty Tokens estimates the energy, water and CO2e behind
 your Claude Code, Codex CLI and Gemini CLI use, and shows it in your status line and as a short message at
 each milestone, in a gentle or (if you ask for it) evil tone. Every figure is an estimate with a wide range.
 
@@ -10,20 +10,20 @@ Needs Python 3.8+ and bash (Git Bash on Windows). No other dependencies.
 
 ```
 claude plugin marketplace add TheMattHub/footprint
-claude plugin install footprint@footprint
+claude plugin install thirsty-tokens@thirsty-tokens
 ```
 
-In Codex: `codex plugin marketplace add TheMattHub/footprint`, then `codex plugin add footprint@footprint`.
+In Codex: `codex plugin marketplace add TheMattHub/footprint`, then `codex plugin add thirsty-tokens@thirsty-tokens`.
 In Gemini CLI: `gemini extensions install https://github.com/TheMattHub/footprint`.
 
 ## Try it
 
-In Claude Code (in Codex type `footprint`, in Gemini CLI `/footprint`):
+In Claude Code (in Codex type `thirsty`, in Gemini CLI `/thirsty`):
 
-- `/footprint:footprint` prints today's receipt; add `week` or `month` for longer periods.
-- `/footprint:footprint statusline` adds today's water and CO2 to your status line.
-- `/footprint:footprint report --open` opens a 30-day report, made on your machine.
-- `/footprint:footprint mute` silences the messages; `evil`, `gentle` and `tips off` change them.
+- `/thirsty-tokens:thirsty` prints today's receipt; add `week` or `month` for longer periods.
+- `/thirsty-tokens:thirsty statusline` adds today's water and CO2 to your status line.
+- `/thirsty-tokens:thirsty report --open` opens a 30-day report, made on your machine.
+- `/thirsty-tokens:thirsty mute` silences the messages; `evil`, `gentle` and `tips off` change them.
 
 ## What it runs, reads and sends
 

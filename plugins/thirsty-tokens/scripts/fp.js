@@ -17,5 +17,5 @@ for (const py of process.platform === "win32" ? ["py", "python", "python3"] : ["
   }
 }
 if (["hook", "prompt"].includes(args[0])) process.exit(0); // never break a session over a missing Python
-console.error("footprint: Python 3.8+ not found");
+console.error("thirsty-tokens: Python 3.8+ not found");
 process.exit(1);

@@ -11,7 +11,7 @@ import random
 import sys
 
 # Sprites live in the plugin, so the pop-up scenes and this banner share one look.
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "plugins", "footprint"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "plugins", "thirsty-tokens"))
 from footprint.art import (BATT, BATT_PAL, BEAR, BEAR_PAL, BURNT_PAL, CLOUD, FLAME_A, FLAME_B,  # noqa: E402
                            FLAME_PAL, NUT, NUT_PAL, PINE, PINE_PAL, ROUND, ROUND_PAL, SQ, SQ_PAL, VBATT)
 

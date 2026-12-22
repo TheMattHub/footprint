@@ -22,7 +22,7 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: python -m unittest discover tests
         shell: bash
-  # Install Footprint in the real Codex CLI and Gemini CLI, against a fake model server: no accounts, no tokens.
+  # Install Thirsty Tokens in the real Codex CLI and Gemini CLI, against a fake model server: no accounts, no tokens.
   codex-and-gemini:
     strategy:
       fail-fast: false

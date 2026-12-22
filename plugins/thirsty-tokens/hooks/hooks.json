@@ -1,5 +1,5 @@
 {
-  "description": "Footprint: count tokens from local transcripts after each response; show milestone messages to the user only. The module shows today's numbers in the Claude app.",
+  "description": "Thirsty Tokens: count tokens from local transcripts after each response; show milestone messages to the user only. The module shows today's numbers in the Claude app.",
   "modules": ["./register.js"],
   "hooks": {
     "Stop": [
@@ -11,7 +11,7 @@
     ],
     "UserPromptExpansion": [
       {
-        "matcher": "footprint:footprint",
+        "matcher": "thirsty-tokens:thirsty",
         "hooks": [
           { "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/fp\" answer", "timeout": 120 }
         ]

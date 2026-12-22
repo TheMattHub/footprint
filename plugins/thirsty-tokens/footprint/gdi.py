@@ -210,7 +210,7 @@ class Overlay:
         # Electron IDEs end in a status bar: stand on it instead of covering it.
         self.inset = 22 if name.value.startswith("Chrome_WidgetWin") else 0
         # Layered, click-through, never focused, not in Alt+Tab. "Static" needs no window class of our own.
-        self.hwnd = user32.CreateWindowExW(0x80000 | 0x20 | 0x8000000 | 0x80, "Static", "Footprint", 0x80000000,
+        self.hwnd = user32.CreateWindowExW(0x80000 | 0x20 | 0x8000000 | 0x80, "Static", "Thirsty Tokens", 0x80000000,
                                            0, 0, 1, 1, None, None, None, None)
         if not self.hwnd:
             raise OSError("no window")

@@ -1,4 +1,4 @@
-# Evil milestones. Opt-in only (/footprint evil). Escalates through the day: [1] mild, [2] mean, [3] unhinged.
+# Evil milestones. Opt-in only (/thirsty evil). Escalates through the day: [1] mild, [2] mean, [3] unhinged.
 # Shipped rules: roast the usage, never identity, appearance or ability; no death or self-harm lines.
 # Your local copy (~/.footprint/packs/evil/milestone.txt) is yours to make harsher.
 Another {tokens_m} million tokens. A glacier just learned your name.

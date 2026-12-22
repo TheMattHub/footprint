@@ -1,4 +1,4 @@
-// Thirsty Tokens, Footprint for VS Code: a display for what the Footprint plugin writes to ~/.footprint.
+// Thirsty Tokens for VS Code: a display for what the plugin of the same name writes to ~/.footprint.
 // It reads two files and never runs the plugin, so it adds no tokens and no network calls.
 const vscode = require("vscode");
 const fs = require("fs");

@@ -1,6 +1,7 @@
 name: extension
 # Builds the VS Code extension. On a pull request the .vsix is a download on the run's page; on a
-# published release it is attached to the release. Nothing is sent to the Marketplace from here.
+# published release too. Do not attach it to the release: `gemini extensions install` downloads a release's
+# only file instead of the extension. Nothing is sent to the Marketplace from here.
 on:
   pull_request:
     paths: ["vscode/**", ".github/workflows/extension.yml"]
@@ -25,17 +26,3 @@ jobs:
           name: thirsty-tokens
           path: thirsty-tokens.vsix
           if-no-files-found: error
-  attach:
-    if: github.event_name == 'release'
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: thirsty-tokens
-      - run: gh release upload "$TAG" thirsty-tokens.vsix --clobber --repo "$GITHUB_REPOSITORY"
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name }}
