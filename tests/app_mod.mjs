@@ -16,6 +16,7 @@ let loads = 0;
 async function host(files, store = {}, env = { HOME: "/home/me" }, home = "/home/me/.footprint/") {
   // A new query gives a fresh copy of the module, as each session has. From text, so any Node reads it as a module.
   const mod = await import("data:text/javascript," + encodeURIComponent(SOURCE + `\n// ${++loads}`));
+  const this_ = { version: "2.1.355", ran: [], result: { exitCode: 0, stdout: JSON.stringify({ reason: "Done." }) } };
   const hooks = {}, timers = [], reads = [];
   let now = NOW, redraws = 0;
   const timer = (ms, fn, every) => {
@@ -27,6 +28,8 @@ async function host(files, store = {}, env = { HOME: "/home/me" }, home = "/home
   const $ = {
     plugin: { root: PLUGIN },
     env: { get: async (k) => env[k] },
+    session: { version: async () => ({ version: this_.version }) },
+    process: { run: async (argv, init) => { this_.ran.push({ argv, ...init }); return this_.result; } },
     store: { get: async (k) => store[k], set: async (k, v) => { store[k] = v; } },
     fs: { read: async (p) => {
       reads.push(p);
@@ -41,6 +44,8 @@ async function host(files, store = {}, env = { HOME: "/home/me" }, home = "/home
   mod.register((event, a, b) => { hooks[event] = b || a; });
   const flat = (n) => (n && n.type ? [n, ...(n.props.children || []).flatMap(flat)] : []);
   return {
+    host: this_,
+    command: (args) => hooks["command.run"]($, { command: "thirsty-tokens:thirsty", args }, async () => "the hook answers"),
     store,
     reads,
     timers,
@@ -181,5 +186,33 @@ h = await host({ [TODAY]: LINE }, {}, { USERPROFILE: "C:\\Users\\me", HOME: "/c/
 assert.deepEqual((await h.draw()).texts, [LINE]);
 h = await host({ [TODAY]: LINE }, {}, { FOOTPRINT_HOME: "/data", USERPROFILE: "C:\\Users\\me" }, "/data/");
 assert.deepEqual((await h.draw()).texts, [LINE]);
+
+// The typed command is answered here, for the user's eyes only; its arguments never reach a command line.
+h = await host({});
+assert.deepEqual(await h.command('team "ü & calc.csv"'), { text: "Done.", isTextDisplayOnly: true });
+let [ran] = h.host.ran;
+assert.deepEqual(ran.argv, ["bash", PLUGIN + "/scripts/fp", "answer"]);
+assert.deepEqual(JSON.parse(ran.stdin), { command_name: "thirsty-tokens:thirsty", command_args: 'team "ü & calc.csv"' });
+assert.ok(/^[\x20-\x7e]*$/.test(ran.stdin));
+h = await host({}, {}, { ComSpec: "C:\\Windows\\system32\\cmd.exe" });
+await h.command("");
+assert.deepEqual(h.host.ran[0].argv, ["C:\\Windows\\system32\\cmd.exe", "/d", "/c", PLUGIN + "\\scripts\\fp.cmd", "answer"]);
+for (const reason of ["RECEIPT\n  water   1 L", "C:\\Users\\me\\.footprint\\report.html"]) {
+  h.host.result = { exitCode: 0, stdout: JSON.stringify({ reason }) };
+  assert.equal((await h.command("")).text, "```\n" + reason + "\n```");
+}
+
+// Anything else goes on to the hook in hooks.json: an older Claude Code, no Python, a crash.
+for (const change of [{ version: "2.1.325" }, { version: "2.0.900" }, { result: { exitCode: 1, stdout: "" } },
+  { result: { exitCode: 0, stdout: "" } }, { result: null }]) {
+  h = await host({});
+  Object.assign(h.host, change);
+  assert.equal(await h.command("week"), "the hook answers");
+}
+for (const version of ["2.1.326", "2.2.0", "3.0.1"]) {
+  h = await host({});
+  h.host.version = version;
+  assert.equal((await h.command("week")).text, "Done.");
+}
 
 console.log("ok");

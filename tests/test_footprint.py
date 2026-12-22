@@ -759,7 +759,7 @@ class TestWatch(Env):
             self.assertTrue(wait(True))
             first = window()
             cli.main(["watch"])
-            self.assertIn("restarted", out.getvalue())
+            self.assertIn("already running", out.getvalue())
             self.assertNotEqual(window(), first)
             end = time.time() + 20  # the window comes just after the lock
             while "closed" not in out.getvalue() and time.time() < end:
@@ -842,6 +842,19 @@ class TestAnswer(Env):
 
     def test_windows_paths_survive(self):
         self.assertEqual(cli.split_args(r'team "C:\My Files\s.csv" --k 5'), ["team", r"C:\My Files\s.csv", "--k", "5"])
+
+
+class TestAnswerLauncher(Env):
+    def test_the_module_can_run_the_launcher(self):
+        # The command lines of hooks/register.js, for real, from a folder with a space.
+        copy = os.path.join(self.tmp.name, "with space", "thirsty")
+        shutil.copytree(PLUGIN, copy, ignore=shutil.ignore_patterns("__pycache__"))
+        argv = ([os.environ["ComSpec"], "/d", "/c", copy + "\\scripts\\fp.cmd", "answer"] if os.name == "nt"
+                else ["bash", copy + "/scripts/fp", "answer"])
+        ask = json.dumps({"command_name": "thirsty-tokens:thirsty", "command_args": 'today "ü & x"'})
+        r = subprocess.run(argv, input=ask, capture_output=True, text=True, encoding="utf-8", timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("THIRSTY TOKENS", json.loads(r.stdout)["reason"])
 
 
 class TestRoast(Env):
