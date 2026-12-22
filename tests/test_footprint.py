@@ -689,7 +689,7 @@ class TestFancy(Env):
         self.assertEqual(len(plays), 1)
         self.assertIn("/thirsty-tokens:scenes off", plays[0][0][0])
         self.assertEqual(plays[0][1]["style"], popup.best_style())
-        self.assertIn("at most 3 a day", cli.captured({}, ["scenes"]))
+        self.assertIn("at most 5 a day", cli.captured({}, ["scenes"]))
         # A milestone minutes later is text only, in every display.
         msg, plays = self.first_hook(*(assistant_line(f"m{i}", out=100_000, cr=500_000) for i in range(3)))
         self.assertTrue(msg)
@@ -706,10 +706,10 @@ class TestFancy(Env):
         self.addCleanup(db.close)
         with mock.patch.object(cli.time, "time") as now:
             got = []
-            for minutes in (0, 10, -10, 31, 62, 200):
+            for minutes in (0, 10, -10, 31, 62, 93, 124, 200):
                 now.return_value = 1e9 + minutes * 60
                 got.append(cli.auto_dose(db))
-        self.assertEqual(got, [True, False, False, True, True, False])
+        self.assertEqual(got, [True, False, False, True, True, True, True, False])
 
     def test_scenes_stay_off_for_who_said_no_and_for_existing_users(self):
         cli.captured({}, ["scenes", "off"])
@@ -742,7 +742,7 @@ class TestFancy(Env):
             msg, plays = self.first_hook()
         self.assertEqual(plays, [])
         self.assertIn("The first comes at a milestone", msg)
-        self.assertIn("at most 3 a day", cli.captured({}, ["scenes"]))
+        self.assertIn("at most 5 a day", cli.captured({}, ["scenes"]))
 
     def test_no_default_scenes_over_ssh(self):
         from footprint import popup
@@ -771,7 +771,7 @@ class TestFancy(Env):
             msg, plays = self.first_hook()
         self.assertEqual(plays, [])
         self.assertIn("The first comes at a milestone", msg)
-        self.assertIn("at most 3 a day", cli.captured({}, ["scenes"]))
+        self.assertIn("at most 5 a day", cli.captured({}, ["scenes"]))
 
     def test_the_hook_does_not_use_up_the_companions_scene(self):
         from footprint import watch

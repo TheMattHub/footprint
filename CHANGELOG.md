@@ -5,7 +5,7 @@ The plugin and the VS Code extension have their own version numbers. The extensi
 
 ## Plugin 0.11.0 (unreleased)
 
-- New users get the pixel-art scenes without asking: one after the first reply, then at most three a day and never
+- New users get the pixel-art scenes without asking: one after the first reply, then at most five a day and never
   two within half an hour. The first message and the first scene say how to turn them off. Nothing changes for
   existing users until they choose. `FOOTPRINT_SCENES=off` keeps them off for new users.
 - `mute` silences the jokes and the scenes, and today's numbers stay in the status line and the Claude app.

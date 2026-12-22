@@ -43,7 +43,8 @@ def scene_style(cfg):
     return cfg["fancy"]
 
 
-AUTO_A_DAY, AUTO_GAP_S = 3, 30 * 60
+# To make scenes rarer, raise the gap.
+AUTO_A_DAY, AUTO_GAP_S = 5, 30 * 60
 
 
 def auto_dose(db):
