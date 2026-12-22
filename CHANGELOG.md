@@ -3,6 +3,15 @@
 The plugin and the VS Code extension have their own version numbers. The extension's changes are in
 [vscode/CHANGELOG.md](vscode/CHANGELOG.md).
 
+## Plugin 0.12.0 (unreleased)
+
+- Claude Code projects: ask Claude for the project's footprint, in the main chat or a thread, and it posts the water
+  and CO2 of all the project's chats so far, with a line from the auditor. Cloud chats leave no log for the plugin to
+  read, so Claude looks the totals up. That costs tokens, about 1,000 a chat, and only when you ask. The plugin must be
+  on for your claude.ai account.
+- For this, every Claude Code chat now carries a one-sentence skill description, about 50 tokens.
+- In cloud chats, where there is nothing to count, the plugin no longer introduces itself each time.
+
 ## Plugin 0.11.0 (unreleased)
 
 - New users get the pixel-art scenes without asking: one after the first reply, then at most five a day and never

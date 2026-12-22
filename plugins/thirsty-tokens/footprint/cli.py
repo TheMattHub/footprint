@@ -179,6 +179,8 @@ def cmd_hook(args):
         refresh(db, data.get("transcript_path"))
         cfg = config(db)
         s = today_summary(db, factors)
+        if in_cloud() and not s["tokens"]:
+            return  # every cloud chat starts on a new machine: the first message would come in each one
         write_status(status_text(db, factors, cfg, s))
         if muted(cfg):
             return
@@ -382,6 +384,58 @@ def cmd_receipt(args):
     db.close()
     label = "today" if days == 1 else f"last {days} days"
     print(report.receipt(f"{label} · {date.today().isoformat()}", s, factors, bill=bill, signoff=signoff))
+    if in_cloud() and not s["tokens"]:
+        print("\nCloud chats keep no logs here. In a Claude Code project, ask Claude for the project's footprint.")
+
+
+def in_cloud():
+    """Cloud containers hold no logs: Claude itself runs elsewhere, so there is nothing here to count."""
+    return os.environ.get("CLAUDE_CODE_REMOTE") == "true"
+
+
+def small_or_large(band, small, large):
+    """A band in the large unit, or in the small one (a thousandth) while it is below 1, so that nothing rounds to 0."""
+    if band["central"] >= 1:
+        return core.fmt_band(band, large)
+    band = {k: x * 1000 for k, x in band.items()}
+    return core.fmt_band(band, small, 0 if band["central"] >= 10 else 2)
+
+
+def cmd_project(_args):
+    """A Claude Code project's total, from the counters Claude read for each chat (claude-skills/project).
+    One line per chat on stdin: model, input, output, cache write, cache read. Nothing is stored."""
+    if sys.stdin.isatty():
+        sys.exit("In a chat of a Claude Code project, ask Claude for the project's footprint.")
+    rows, chats = {}, 0
+    for line in sys.stdin.read().splitlines():
+        if not line.strip():
+            continue
+        try:
+            model, *counts = line.split()
+            counts = [int(c) for c in counts]
+            if len(counts) != len(core.TOKEN_TYPES) or min(counts) < 0:
+                raise ValueError
+        except ValueError:
+            sys.exit(f"Not 'model input output cache_write cache_read': {line.strip()}")
+        chats += 1
+        total = rows.setdefault(model, dict.fromkeys(core.TOKEN_TYPES, 0))
+        for kind, n in zip(core.TOKEN_TYPES, counts):
+            total[kind] += n
+    if not chats:
+        sys.exit("No chats to count.")
+    s = report.summarize(rows, core.load_factors())
+    imp, v = s["impact"], s["values"]
+    known = s["tokens"] > s["unknown_tokens"]
+    if known:
+        co2_kg = {k: x / 1000 for k, x in imp["co2_g"].items()}
+        print(f"This project so far: 💧 {small_or_large(imp['water_l'], 'mL', 'L')} of water · "
+              f"🌳 {small_or_large(co2_kg, 'g', 'kg')} CO2")
+    unknown = f", {s['unknown_tokens']:,} of them from models we cannot estimate" if s["unknown_tokens"] else ""
+    print(f"{chats} chat{'s' if chats != 1 else ''}, {v['tokens_m']} million tokens{unknown}. Estimates, not measurements.")
+    if known:
+        # Below 10 L the comparisons round to 0 or 1, so only the lines without a number.
+        line = messages.pick("gentle/project", {}, v, None if imp["water_l"]["central"] >= 10 else 1)
+        print(f"{FACES['gentle'][0]} {line}")
 
 
 def open_page(url):
@@ -638,7 +692,7 @@ COMMANDS = {
     "hook": cmd_hook, "answer": cmd_answer, "prompt": cmd_prompt, "receipt": cmd_receipt, "report": cmd_report, "mode": cmd_mode,
     "mute": cmd_mute, "unmute": cmd_unmute, "setup-statusline": cmd_setup_statusline, "team": cmd_team,
     "fancy": cmd_fancy, "popup": cmd_popup, "tips": cmd_tips, "roast": cmd_roast, "roast-prepare": cmd_roast_prepare,
-    "watch": cmd_watch,
+    "watch": cmd_watch, "project": cmd_project,
 }
 ALIASES = {"evil": ["mode", "evil"], "gentle": ["mode", "gentle"], "statusline": ["setup-statusline"],
            "today": ["receipt", "today"], "week": ["receipt", "week"], "month": ["receipt", "month"]}

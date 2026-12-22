@@ -60,6 +60,7 @@ class Env(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)  # cleanups run LIFO, after any the test registers
         # Every tool folder points into the temp dir, so no test ever reads the real ~/.claude etc.
         env = mock.patch.dict(os.environ, {
+            "CLAUDE_CODE_REMOTE": "",  # set in every cloud chat
             "CLAUDE_CODE_PROJECTS_SESSION": "",  # set when the tests run in a Claude Code project's thread
             "FOOTPRINT_HOME": os.path.join(self.tmp.name, "fp"),
             "FOOTPRINT_SCENES": "off",  # no welcome scene on the screen of whoever runs the tests
@@ -203,6 +204,18 @@ class TestManifests(unittest.TestCase):
         # Of all typed commands, only our own.
         self.assertEqual(re.findall(r"['\"`]command\.run['\"`],([^}]*})", code), [" { command: COMMANDS }"])
         self.assertEqual(re.findall("'([^']+)'", re.search(r"const COMMANDS = \[([^\]]*)\]\n", code).group(1)), ours)
+
+    def test_the_project_skill(self):
+        with open(os.path.join(PLUGIN, ".claude-plugin", "plugin.json"), encoding="utf-8") as f:
+            folder = json.load(f)["skills"]
+        # Not skills/, which Codex would load too: its description costs tokens and is no use there.
+        self.assertFalse(os.path.exists(os.path.join(PLUGIN, "skills")))
+        self.assertEqual(os.listdir(os.path.join(PLUGIN, folder)), ["project"])
+        with open(os.path.join(PLUGIN, folder, "project", "SKILL.md"), encoding="utf-8") as f:
+            text = f.read()
+        self.assertEqual(re.findall("^allowed-tools:.*", text, re.M),
+                         ['allowed-tools: Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/fp" *)'])
+        self.assertLess(len(re.search("^description: (.*)", text, re.M).group(1)), 200)  # sent with every chat
 
     def test_gemini_has_the_same_commands(self):
         root = os.path.join(os.path.dirname(os.path.dirname(PLUGIN)), "commands")
@@ -445,7 +458,7 @@ class TestPacks(unittest.TestCase):
 
     def test_every_line_renders_and_sizes(self):
         targets = {"gentle/milestone": 100, "evil/milestone": 100, "gentle/quip": 40,
-                   "evil/quip": 40, "gentle/signoff": 12, "evil/signoff": 12, "team/gentle": 60, "team/roast": 60}
+                   "evil/quip": 40, "gentle/signoff": 12, "gentle/project": 12, "evil/signoff": 12, "team/gentle": 60, "team/roast": 60}
         for name, n in targets.items():
             lines = messages.load(name)
             self.assertGreaterEqual(len(lines), n, name)
@@ -476,7 +489,7 @@ class TestHook(Env):
         env = dict(os.environ, CLAUDE_CONFIG_DIR=os.path.join(self.tmp.name, "claude"))
         # On Windows, CreateProcess searches System32 (WSL bash) before PATH; which() follows PATH.
         return subprocess.run([shutil.which("bash") or "bash", os.path.join(PLUGIN, "scripts", "fp"), *args], input=stdin,
-                              capture_output=True, text=True, env=env, timeout=60)
+                              capture_output=True, encoding="utf-8", env=env, timeout=60)
 
     def test_hook_milestone_and_statusline(self):
         with open(self.transcript, "w") as f:
@@ -504,6 +517,41 @@ class TestHook(Env):
         self.assertIn("1,300 tokens", msg)
         self.assertEqual(r.stdout.count("\n"), 1)  # still exactly one JSON line
         self.assertEqual(self.run_fp("hook", stdin="{}").stdout.strip(), "")
+
+    def test_cloud_chats_without_logs_stay_quiet(self):
+        # Each one is a new machine, so the first message would come in every chat.
+        with mock.patch.dict(os.environ, {"CLAUDE_CODE_REMOTE": "true"}):
+            r = self.run_fp("hook", stdin=json.dumps({"transcript_path": os.path.join(self.projects, "missing.jsonl")}))
+            self.assertEqual((r.returncode, r.stdout), (0, ""))
+            self.assertIn("ask Claude for the project's footprint", self.run_fp().stdout)
+            with open(self.transcript, "w") as f:
+                f.write(assistant_line("m1", out=100_000, cr=500_000))
+            self.assertIn("systemMessage", self.run_fp("hook", stdin="{}").stdout)
+
+    def test_project_total(self):
+        chats = "claude-opus-5-6 20 5000 100000 800000\n\nclaude-opus-5-6[1m] 10 5000 100000 800000\n"
+        r = self.run_fp("project", stdin=chats)
+        first, second, line = r.stdout.splitlines()
+        self.assertRegex(first, r"^This project so far: 💧 [\d.,]+ mL \(range .*\) of water · 🌳 [\d.,]+ g \(range .*\) CO2$")
+        self.assertEqual(second, "2 chats, 1.8 million tokens. Estimates, not measurements.")
+        self.assertEqual(line[0], "🧐")
+        # The same tokens cost the same, however they are split over chats.
+        self.assertEqual(self.run_fp("project", stdin="claude-opus-5-6 30 10000 200000 1600000").stdout.splitlines()[0], first)
+        self.assertFalse(os.path.exists(os.environ["FOOTPRINT_HOME"]))  # nothing is stored
+
+    def test_small_project_does_not_round_to_nothing(self):
+        for _ in range(5):
+            out = self.run_fp("project", stdin="claude-haiku-5-5 10 500 2000 9000").stdout
+            self.assertNotRegex(out, r"\b0(\.0+)? (mL|L|g|kg|bottles|espressos)\b")
+            self.assertRegex(out.splitlines()[0], "mL .* g ")
+            self.assertNotRegex(out.splitlines()[2], r"\d")
+
+    def test_project_total_with_unknown_models_and_bad_lines(self):
+        self.assertEqual(self.run_fp("project", stdin="mystery-1 1 2 3 4").stdout,
+                         "1 chat, 0.0 million tokens, 10 of them from models we cannot estimate. Estimates, not measurements.\n")
+        for bad in ("", "claude-opus-5-6 1 2 3", "claude-opus-5-6 1 2 3 x", "claude-opus-5-6 1 2 3 -4"):
+            r = self.run_fp("project", stdin=bad)
+            self.assertEqual((r.returncode, r.stdout), (1, ""), bad)
 
     def test_first_run_names_each_tools_own_command(self):
         for tool, cmd in (("codex", "\n  thirsty scenes preview"), ("gemini", "\n  /thirsty:scenes preview")):
