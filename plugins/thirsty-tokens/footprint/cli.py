@@ -446,7 +446,7 @@ def cmd_mute(args):
     until = (date.today() + timedelta(days=days - 1)).isoformat()
     _set_config(muted_until=until)
     print("Muted for good. The auditor packs a small box and leaves. `unmute` brings them back." if days > 365
-          else f"Muted until end of {until}. The trees will wait.")
+          else f"Muted until end of {until}: no jokes, no scenes. The numbers stay, and the trees will wait.")
 
 
 def cmd_fancy(args):
