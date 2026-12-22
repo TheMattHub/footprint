@@ -105,7 +105,7 @@ class Tray:
     def __init__(self, state, name):
         self.state, self.name = state, name
         self.hwnd = self.icon = self.drawn = None
-        self.added = self.failing = self.in_menu = False
+        self.added = self.failing = self.in_menu = self.greeted = False
         # Held until the process ends or close() is called.
         self.lock = kernel32.CreateMutexW(None, False, "Local\\" + name)
         if not self.lock or ctypes.get_last_error() == 183:  # another companion was faster
@@ -143,6 +143,18 @@ class Tray:
             shell32.Shell_NotifyIconW(NIM_ADD, d))
         if old:
             user32.DestroyIcon(old)
+        if self.added and not self.greeted:
+            self.greeted = self.greet()
+
+    def greet(self):
+        """Point at the icon once per start: Windows hides new ones behind the arrow."""
+        d = self.data()
+        d.flags |= 0x10
+        d.info_flags = 0x4  # with the auditor's face
+        d.info_title = "The auditor is on duty"
+        d.info = ("Click the face for today's numbers. It may be behind the ^ arrow near the clock: to keep it in view, "
+                  "drag it from there to beside the clock, next to the Wi-Fi and volume icons.")
+        return bool(shell32.Shell_NotifyIconW(NIM_MODIFY, ctypes.byref(d)))
 
     def tick(self):
         if not os.path.isdir(watch.ROOT):  # the plugin was removed under us

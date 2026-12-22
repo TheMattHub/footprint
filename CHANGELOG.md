@@ -3,6 +3,10 @@
 The plugin and the VS Code extension have their own version numbers. The extension's changes are in
 [vscode/CHANGELOG.md](vscode/CHANGELOG.md).
 
+## Plugin 0.7.3 (unreleased)
+
+- The companion says hello with a Windows notification, so its icon behind the `^` arrow is not missed.
+
 ## Plugin 0.7.2 (unreleased)
 
 - In Claude Code 2.1.326 and later, the command's answer no longer appears under "Prompt blocked by a hook".

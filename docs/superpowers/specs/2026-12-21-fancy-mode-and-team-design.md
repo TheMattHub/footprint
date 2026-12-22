@@ -104,7 +104,8 @@ Standard library only; Python 3.8+. The hook prints at most one `systemMessage` 
 - **How.** `watch.py` counts from the same logs as the hook, every 15 seconds; `tray.py` is the icon and its menu, in ctypes. One per data folder, held by a named mutex, which Windows releases if the process dies.
 - **No double scenes.** The companion keeps its own milestone count, so the hook still writes its message in the chat. While the mutex exists, the hook leaves the milestone scene to the companion; advice stays with the hook, which alone sees the chat.
 - **Left out on purpose.** Starting with Windows, an installer, macOS. Decide after living with it.
-- **Not checked.** The tests open the real icon on GitHub's Windows runner; nobody has looked at it yet.
+- **Seen on a real desktop (Windows 11, 2026-12-22).** Icon, tooltip and scene work. Windows put the icon behind the `^` arrow where it was missed at first, hence the notification at the start. It can be dragged out, but only to beside the clock.
+- **Not checked.** Whether it outlives the app it was started from.
 
 ## 9. Answering the command (changed 2026-12-22)
 
