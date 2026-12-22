@@ -174,8 +174,7 @@ def cmd_hook(args):
     except ValueError:
         data = {}
     factors = core.load_factors()
-    db = ledger.connect()
-    with db:
+    with contextlib.closing(ledger.connect()) as db, db:  # closed on every way out, also when muted
         refresh(db, data.get("transcript_path"))
         cfg = config(db)
         s = today_summary(db, factors)
@@ -220,7 +219,6 @@ def cmd_hook(args):
         # The welcome scene is today's first, so the message that may come with it has none of its own.
         companion = not tip and watch.running()  # it plays milestones itself, and counts them
         held = bool(style and (msg or tip)) and cfg["fancy"] == "auto" and not companion and (welcome or not auto_dose(db))
-    db.close()
     lines = ([f"{face(cfg['mode'], n)} {msg}"] if msg else []) + ([f"{face(cfg['mode'], n)} {tip}"] if tip else []) + ([intro] if intro else [])
     if not lines:
         return
