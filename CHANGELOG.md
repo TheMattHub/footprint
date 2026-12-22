@@ -3,10 +3,15 @@
 The plugin and the VS Code extension have their own version numbers. The extension's changes are in
 [vscode/CHANGELOG.md](vscode/CHANGELOG.md).
 
-## Plugin 0.6.1 (unreleased)
+## Plugin 0.7.1 (unreleased)
 
 - The command pre-approves only the plugin's own launcher. It used to pre-approve any `bash` command, so
   one added after the command's arguments could run too.
+
+## Plugin 0.7.0 (unreleased)
+
+- New on Windows: `/thirsty-tokens:thirsty watch` puts the auditor's face by the clock, with today's numbers
+  and the milestone scenes, whichever app you use and with no chat open.
 
 ## Plugin 0.6.0 (unreleased)
 
