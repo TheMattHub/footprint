@@ -1,5 +1,6 @@
 {
-  "description": "Footprint: count tokens from local transcripts after each response; show milestone messages to the user only.",
+  "description": "Footprint: count tokens from local transcripts after each response; show milestone messages to the user only. The module shows today's numbers in the Claude app.",
+  "modules": ["./register.js"],
   "hooks": {
     "Stop": [
       {
