@@ -170,6 +170,16 @@ class TestManifests(unittest.TestCase):
             seen.add((m["name"], m["version"]))
         self.assertEqual(len(seen), 1, seen)
 
+    def test_the_plugin_asks_for_no_more_access_than_it_uses(self):
+        with open(os.path.join(PLUGIN, "commands", "thirsty.md"), encoding="utf-8") as f:
+            allowed = [line.strip() for line in f if line.startswith("allowed-tools:")]
+        self.assertEqual(allowed, ['allowed-tools: Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/fp" *)'])
+        # No hook of ours may sit between Claude and its tools.
+        with open(os.path.join(PLUGIN, "hooks", "hooks.json"), encoding="utf-8") as f:
+            self.assertEqual(set(json.load(f)["hooks"]), {"Stop", "UserPromptExpansion"})
+        with open(os.path.join(PLUGIN, "hooks", "register.js"), encoding="utf-8") as f:
+            self.assertEqual(set(re.findall(r"\bon\(\s*['\"`]([^'\"`]+)", f.read())), {"turn.complete", "ui.render"})
+
 
 class TestSources(Env):
     def ingest_in_two_halves(self, path, lines):

@@ -34,6 +34,11 @@ In Claude Code (in Codex type `thirsty`, in Gemini CLI `/thirsty`):
   may show you a message. The message never reaches the model.
 - **A `UserPromptExpansion` hook** answers this plugin's own command, so a receipt costs no model tokens. In
   Codex and Gemini CLI a hook that sees each prompt does this; it ignores and never stores other prompts.
+- **A small module** (`hooks/register.js`) shows today's numbers and the milestone scene in the Claude desktop
+  app. Code of this kind could approve or rewrite tool calls, so Claude Code may warn about it. This one
+  never handles them: it acts only when a turn ends and when the app draws the space above the prompt. To check, run
+  `claude plugin validate` on the plugin's folder and read the `hooks:` line.
+- **The command** may run one program without asking: the plugin's own launcher, `scripts/fp`.
 - **It stores** message ids, session ids, days, model names, token counts, your settings and a one-way hash
   of each log file's path. It never stores prompts, code or project names. If something fails, the Python error goes to
   `~/.footprint/error.log`, which can name a file.
