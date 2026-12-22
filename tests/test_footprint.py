@@ -181,7 +181,11 @@ class TestManifests(unittest.TestCase):
         self.assertEqual(set(hooks["hooks"]), {"Stop", "UserPromptExpansion"})
         self.assertEqual(hooks["modules"], ["./register.js"])
         with open(os.path.join(PLUGIN, "hooks", "register.js"), encoding="utf-8") as f:
-            self.assertEqual(set(re.findall(r"\bon\(\s*['\"`]([^'\"`]+)", f.read())), {"turn.complete", "ui.render"})
+            code = f.read()
+        self.assertEqual(set(re.findall(r"\bon\(\s*['\"`]([^'\"`]+)", code)), {"turn.complete", "ui.render", "command.run"})
+        # Of all typed commands, only our own.
+        self.assertEqual(re.findall(r"'command\.run',([^}]*})", code), [" { command: COMMAND }"])
+        self.assertIn("const COMMAND = 'thirsty-tokens:thirsty'\n", code)
 
 
 class TestSources(Env):

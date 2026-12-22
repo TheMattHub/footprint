@@ -32,14 +32,14 @@ In Claude Code (in Codex type `thirsty`, in Gemini CLI `/thirsty`):
 - **A `Stop` hook** runs after each reply. It reads the token counters in the logs your tools already keep
   (`~/.claude/projects`, `~/.codex/sessions`, `~/.gemini/tmp`), adds them to a ledger in `~/.footprint`, and
   may show you a message. The message never reaches the model.
-- **A `UserPromptExpansion` hook** answers this plugin's own command when the module below cannot, so a receipt
-  costs no model tokens. In
-  Codex and Gemini CLI a hook that sees each prompt does this; it ignores and never stores other prompts.
-- **A small module** (`hooks/register.js`) shows today's numbers and the milestone scene in the Claude desktop
-  app, and answers the plugin's own command by running its launcher. Code of this kind could approve or rewrite tool calls, so Claude Code may warn about it. This one
-  never handles them: it handles three events, the end of a turn, the drawing of the space above the prompt and the plugin's own command, and
-  re-reads its files once a minute. To check, run
-  `claude plugin validate` on the plugin's folder and read the `hooks:` line.
+- **A small module** (`hooks/register.js`) answers this plugin's own command by running its launcher, so a
+  receipt costs no model tokens. In the Claude desktop app it also shows today's numbers and the milestone
+  scene. Code of this kind could approve or rewrite tool calls, so Claude Code may warn about it. This one
+  never handles them: it handles three events, the end of a turn, the drawing of the space above the prompt
+  and the plugin's own command, and re-reads its files once a minute. To check, run `claude plugin validate`
+  on the plugin's folder and read the `hooks:` line.
+- **A `UserPromptExpansion` hook** answers the command when the module cannot. In Codex and Gemini CLI a hook
+  that sees each prompt does this; it ignores and never stores other prompts.
 - **The command** pre-approves one program, the plugin's own launcher, `scripts/fp`.
 - **It stores** message ids, session ids, days, model names, token counts, your settings and a one-way hash
   of each log file's path. It never stores prompts, code or project names. If something fails, the Python error goes to
