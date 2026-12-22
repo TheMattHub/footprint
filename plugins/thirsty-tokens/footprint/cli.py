@@ -14,7 +14,7 @@ import traceback
 import webbrowser
 from datetime import date, datetime, timedelta
 
-from . import core, ledger, messages, report
+from . import core, ledger, messages, prices, report
 
 DEFAULT_CONFIG = {"mode": "gentle", "muted_until": None, "step_wh": 200, "fancy": False, "roast": False, "tips": True}
 SPARK = "▁▂▃▄▅▆▇█"
@@ -276,18 +276,26 @@ def cmd_prompt(args):
     print(json.dumps({"decision": "block", "reason": ("\n" if "\n" in reason else "") + reason}))
 
 
+def usage_since(db, since, factors):
+    """(summary, bill) of the days from `since` on."""
+    listed = prices.load_prices()
+    return (report.summarize(ledger.totals(db, since), factors),
+            prices.bill(ledger.billed(db, since, prices.thresholds(listed)), listed))
+
+
 def cmd_receipt(args):
     period = args[0] if args else "today"
     days = {"today": 1, "week": 7, "month": 30}.get(period, 1)
     factors = core.load_factors()
     db = ledger.connect()
     with db:
+        ledger.reread_for_billing(db)
         refresh(db, days=max(7, days))
     since = (date.today() - timedelta(days=days - 1)).isoformat()
-    s = report.summarize(ledger.totals(db, since), factors)
+    s, bill = usage_since(db, since, factors)
     db.close()
     label = "today" if days == 1 else f"last {days} days"
-    print(report.receipt(f"{label} · {date.today().isoformat()}", s, factors))
+    print(report.receipt(f"{label} · {date.today().isoformat()}", s, factors, bill=bill))
 
 
 def open_page(url):
@@ -308,6 +316,7 @@ def cmd_report(args):
     factors = core.load_factors()
     db = ledger.connect()
     with db:
+        ledger.reread_for_billing(db)
         refresh(db, days=30)
     days = ledger.daily(db, 30)
     pts = []
@@ -315,17 +324,19 @@ def cmd_report(args):
         d = (date.today() - timedelta(days=i)).isoformat()
         w = report.summarize(days.get(d, {}), factors)["impact"]["water_l"]
         pts.append((d, w["low"], w["central"], w["high"]))
-    s30 = report.summarize(ledger.totals(db, (date.today() - timedelta(days=29)).isoformat()), factors)
+    s30, bill = usage_since(db, (date.today() - timedelta(days=29)).isoformat(), factors)
+    cost = dict(bill["models"])
     db.close()
     def energy_cell(e):
         return "not estimated" if e is None else "{:,.2f} kWh".format(e["central"] / 1000)
-    rows = "".join(f"<tr><td>{report.html.escape(m)}</td><td>{n:,}</td><td>{energy_cell(e)}</td></tr>"
-                   for m, n, e in s30["per_model"])
-    body = (report.cards(s30)
+    rows = "".join(f"<tr><td>{report.html.escape(m)}</td><td>{n:,}</td><td>{energy_cell(e)}</td>"
+                   f"<td>{report.html.escape(prices.fmt(cost[m]))}</td></tr>"
+                   for m, n, e in s30["per_model"] if m in cost)
+    body = (report.cards(s30, bill)
             + "<h2>Water per day, last 30 days</h2>" + report.bar_chart(pts, "L")
-            + "<h2>By model</h2><table><tr><th>Model</th><th>Tokens</th><th>Energy (central)</th></tr>" + rows + "</table>"
+            + "<h2>By model</h2><table><tr><th>Model</th><th>Tokens</th><th>Energy (central)</th><th>API price</th></tr>" + rows + "</table>"
             + "<h2>Receipt</h2><pre class='receipt'>" + report.html.escape(
-                report.receipt(f"last 30 days · {date.today().isoformat()}", s30, factors)) + "</pre>")
+                report.receipt(f"last 30 days · {date.today().isoformat()}", s30, factors, bill=bill)) + "</pre>")
     path = os.path.join(ledger.home(), "report.html")
     with open(path, "w", encoding="utf-8") as f:
         f.write(report.page("Your AI footprint", "Last 30 days of your coding agents, computed on this machine", body, factors))

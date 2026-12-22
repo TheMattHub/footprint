@@ -30,6 +30,7 @@ def connect():
         CREATE TABLE IF NOT EXISTS msgs (id TEXT PRIMARY KEY, day TEXT, model TEXT,
             input INT, output INT, cache_write INT, cache_read INT);
         CREATE INDEX IF NOT EXISTS msgs_day ON msgs(day);
+        CREATE TABLE IF NOT EXISTS billing (id TEXT PRIMARY KEY, cache_write_1h INT, fast INT);
         CREATE TABLE IF NOT EXISTS files (path TEXT PRIMARY KEY, offset INT, mtime REAL);
         CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT);
         """
@@ -158,6 +159,16 @@ def _gemini(obj, _state):
             int(t.get("output") or 0) + int(t.get("thoughts") or 0), 0, cached)
 
 
+def _billing(obj):
+    """What changes a Claude message's price but not its token counts: how much of the cache write is
+    kept for an hour (dearer than five minutes), and fast mode. None for the usual case."""
+    u = obj["message"]["usage"]
+    split = u.get("cache_creation")
+    hour = int(split.get("ephemeral_1h_input_tokens") or 0) if isinstance(split, dict) else 0
+    fast = int(u.get("speed") == "fast")
+    return (hour, fast) if hour or fast else None
+
+
 def parse(obj, state):
     """Any tool's log line -> record or None. The line's own shape says which tool wrote it, so
     files need no classifying (Gemini subagent logs, for one, have no telltale name)."""
@@ -174,6 +185,22 @@ ON CONFLICT(id) DO UPDATE SET
   input=MAX(input, excluded.input), output=MAX(output, excluded.output),
   cache_write=MAX(cache_write, excluded.cache_write), cache_read=MAX(cache_read, excluded.cache_read)
 """
+
+
+# A table of its own, not columns of msgs: a session still running an older version keeps writing its
+# seven columns there.
+UPSERT_BILLING = """
+INSERT INTO billing VALUES (?,?,?)
+ON CONFLICT(id) DO UPDATE SET cache_write_1h=MAX(cache_write_1h, excluded.cache_write_1h), fast=MAX(fast, excluded.fast)
+"""
+
+
+def reread_for_billing(db):
+    """Once, before the first receipt with prices: logs read by older versions left no billing rows, so
+    have them read again. The upserts make that safe. Not in the hook, which must stay quick."""
+    if not kv_get(db, "billing_reread"):
+        db.execute("UPDATE files SET offset=0")
+        kv_set(db, "billing_reread", True)
 
 
 def ingest_file(db, path):
@@ -205,6 +232,12 @@ def ingest_file(db, path):
             rec = None
         if rec:
             db.execute(UPSERT, rec)
+            try:
+                extra = _billing(obj) if obj.get("type") == "assistant" else None
+            except (ValueError, TypeError, AttributeError, KeyError):
+                extra = None  # the tokens still count, at the usual price
+            if extra:
+                db.execute(UPSERT_BILLING, (rec[0],) + extra)
             n += 1
     if len(state) > 1:  # only Codex files carry state beyond their name
         kv_set(db, key, state)
@@ -238,6 +271,21 @@ def totals(db, since_day, until_day=None):
     ).fetchall()
     return {m: {"input": a or 0, "output": b or 0, "cache_write": c or 0, "cache_read": d or 0}
             for m, a, b, c, d in rows}
+
+
+def billed(db, since_day, thresholds):
+    """Rows (model, day, over, fast, tokens) for pricing. Some prices depend on the size of each request's
+    prompt; over is the highest of the thresholds it went past, or 0."""
+    size = "(input + cache_write + cache_read)"
+    over = "CASE " + "".join(f"WHEN {size} > {int(t)} THEN {int(t)} " for t in sorted(thresholds, reverse=True)) + "ELSE 0 END"
+    rows = db.execute(
+        f"SELECT model, day, {over if thresholds else 0} AS over_size, COALESCE(fast, 0) AS is_fast, SUM(input), SUM(output), "
+        "SUM(cache_write), SUM(cache_read), SUM(COALESCE(cache_write_1h, 0)) "
+        "FROM msgs LEFT JOIN billing USING (id) WHERE day >= ? GROUP BY model, day, over_size, is_fast",
+        (since_day,),
+    ).fetchall()
+    return [(m, day, o, bool(f), {"input": a, "output": b, "cache_write": c, "cache_read": d, "cache_write_1h": h})
+            for m, day, o, f, a, b, c, d, h in rows]
 
 
 def daily(db, days):
