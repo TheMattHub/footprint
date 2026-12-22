@@ -4,6 +4,6 @@ argument-hint: "[today|week|month|report --open|gentle|evil|mute [--week]|unmute
 allowed-tools: Bash(bash:*)
 disable-model-invocation: true
 ---
-!`bash "${CLAUDE_PLUGIN_ROOT}/bin/fp" $ARGUMENTS`
+!`bash "${CLAUDE_PLUGIN_ROOT}/scripts/fp" $ARGUMENTS`
 
 Show the command output above to the user exactly as printed, inside a code block. Do not recompute, interpret or comment on the numbers.

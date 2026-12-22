@@ -1,15 +1,18 @@
 """Local ledger: reads coding agents' own usage logs incrementally into SQLite.
 
 Design notes:
-- Only usage counters are stored (message id, day, model, four token counts). No prompts, no paths.
+- Only usage counters are stored (message id, day, model, four token counts). No prompts, no paths:
+  a log file is remembered by a hash of its path, because the path holds the project's name.
 - Logs are append-only JSONL; we keep a byte offset per file and read only new bytes.
 - Streamed responses repeat one message id on several lines; the upsert keeps the max of
   each counter, so re-reading or duplicates never double count.
 - A source is a root folder plus a line parser. Every parser maps its tool's log line onto the same
   record, so the rest of Footprint never knows which tool the tokens came from. Parsers never raise.
 """
+import hashlib
 import json
 import os
+import re
 import sqlite3
 import time
 from datetime import datetime, date, timedelta
@@ -31,7 +34,37 @@ def connect():
         CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT);
         """
     )
+    # Not only once: a session still running 0.4.0 writes plain paths again after the clean-up.
+    if (db.execute("PRAGMA user_version").fetchone()[0] < 1
+            or db.execute("SELECT 1 FROM files WHERE instr(path, '/') OR instr(path, '\\') LIMIT 1").fetchone()):
+        _hash_old_paths(db)
     return db
+
+
+def path_key(path):
+    return hashlib.sha256(path.encode("utf-8", "surrogatepass")).hexdigest()
+
+
+def _hash_old_paths(db):
+    """Ledgers written before 0.4.1 hold plain log paths. Replace them, keeping the read offsets."""
+    is_key = re.compile(r"[0-9a-f]{64}").fullmatch
+    db.execute("PRAGMA busy_timeout = 1000")  # a busy ledger can wait for the next run; the hook cannot
+    try:
+        with db:
+            db.execute("BEGIN IMMEDIATE")  # another hook may be migrating the same ledger
+            db.execute("PRAGMA user_version = 0")  # so that a failed VACUUM is tried again
+            for (p,) in db.execute("SELECT path FROM files").fetchall():
+                if not is_key(p):
+                    db.execute("UPDATE OR REPLACE files SET path=? WHERE path=?", (path_key(p), p))
+            for (k,) in db.execute("SELECT k FROM kv WHERE k LIKE 'state:%'").fetchall():
+                if not is_key(k[6:]):
+                    db.execute("UPDATE OR REPLACE kv SET k=? WHERE k=?", ("state:" + path_key(k[6:]), k))
+        db.execute("VACUUM")  # SQLite keeps replaced text in the file until it is rebuilt
+        db.execute("PRAGMA user_version = 1")
+    except sqlite3.OperationalError:
+        pass  # the ledger is busy: the next run finishes the job
+    finally:
+        db.execute("PRAGMA busy_timeout = 10000")
 
 
 def kv_get(db, k, default=None):
@@ -147,14 +180,15 @@ def ingest_file(db, path):
         st = os.stat(path)
     except OSError:
         return 0
-    row = db.execute("SELECT offset, mtime FROM files WHERE path=?", (path,)).fetchone()
+    pk = path_key(path)
+    row = db.execute("SELECT offset, mtime FROM files WHERE path=?", (pk,)).fetchone()
     offset, mtime = row if row else (0, 0)
     if row and st.st_mtime == mtime and st.st_size == offset:
         return 0
     if st.st_size < offset:  # truncated or replaced: start over, the upsert dedupes
         offset = 0
     # Codex names the model once, before its token lines; keep that between incremental reads.
-    key = "state:" + path
+    key = "state:" + pk
     state = (kv_get(db, key, {}) if offset else {}) or {}
     state.setdefault("file", os.path.splitext(os.path.basename(path))[0])
     n = 0
@@ -173,7 +207,7 @@ def ingest_file(db, path):
             n += 1
     if len(state) > 1:  # only Codex files carry state beyond their name
         kv_set(db, key, state)
-    db.execute("INSERT OR REPLACE INTO files VALUES (?,?,?)", (path, offset + end, st.st_mtime))
+    db.execute("INSERT OR REPLACE INTO files VALUES (?,?,?)", (pk, offset + end, st.st_mtime))
     return n
 
 

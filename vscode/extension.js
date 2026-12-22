@@ -1,4 +1,4 @@
-// Footprint for VS Code: a display for what the Footprint plugin writes to ~/.footprint.
+// Thirsty Tokens, Footprint for VS Code: a display for what the Footprint plugin writes to ~/.footprint.
 // It reads two files and never runs the plugin, so it adds no tokens and no network calls.
 const vscode = require("vscode");
 const fs = require("fs");
@@ -83,7 +83,7 @@ class AuditorView {
     // The panel has not been opened in this window, and opening it from here would take the
     // keyboard focus. Offer it instead; the scene waits and plays when the panel opens.
     this.pending = Object.assign({}, m, { play: true });
-    vscode.window.showInformationMessage(`Footprint: ${m.text}`, "Show the auditor").then((pick) => {
+    vscode.window.showInformationMessage(`Thirsty Tokens: ${m.text}`, "Show the auditor").then((pick) => {
       if (pick) vscode.commands.executeCommand(VIEW + ".focus");
     });
     return false;
@@ -105,9 +105,11 @@ function html(webview, media) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style nonce="${nonce}">
   body { margin: 0; padding: 8px 12px; color: var(--vscode-foreground); font: var(--vscode-font-size) var(--vscode-font-family); }
-  .wrap { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
-  #scene { width: 360px; max-width: 100%; aspect-ratio: 2 / 1; image-rendering: pixelated; }
-  .say { display: flex; align-items: flex-start; gap: 8px; flex: 1 1 220px; max-width: 520px; }
+  .wrap { display: flex; align-items: flex-end; gap: 12px; }
+  /* As wide as leaves room for the line beside it, and no taller than the panel. */
+  #scene { flex: none; width: min(360px, 100vw - 260px, 200vh - 32px); aspect-ratio: 2 / 1; image-rendering: pixelated; }
+  .say { display: flex; align-items: flex-start; gap: 8px; flex: 1 1 220px; min-width: 220px; max-width: 520px; }
+  @media (max-width: 420px) { .wrap { flex-direction: column; align-items: flex-start; } #scene { width: min(360px, 100%, max(80px, 200vh - 180px)); } .say { flex: none; min-width: 0; } }
   #face { width: 48px; height: 52px; image-rendering: pixelated; flex: none; }
   #text { background: var(--vscode-editorWidget-background); border: 1px solid var(--vscode-widget-border, transparent);
           border-radius: 6px; padding: 6px 10px; line-height: 1.4; }
@@ -217,7 +219,7 @@ function activate(context) {
     }),
     vscode.commands.registerCommand("footprint.replay", async () => {
       const m = readMilestone();
-      if (!m) return vscode.window.showInformationMessage("Footprint: no milestone yet.");
+      if (!m) return vscode.window.showInformationMessage("Thirsty Tokens: no milestone yet.");
       await vscode.commands.executeCommand(VIEW + ".focus");
       auditor.play(m);
     }),

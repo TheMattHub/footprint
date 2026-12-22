@@ -293,7 +293,7 @@ def cmd_fancy(args):
                     "screen in memory while it plays, never to disk. Still zero tokens.",
            "scene": "Fancy mode on: milestones now arrive with a framed scene. Still zero tokens.",
            "float": "Fancy mode on: scenes now float over your screen, no frame. Still zero tokens.",
-           "editor": "Fancy mode on: scenes play inside VS Code (needs the Footprint extension). Still zero tokens."}.get(
+           "editor": "Fancy mode on: scenes play inside VS Code (needs the Thirsty Tokens extension). Still zero tokens."}.get(
         style, "Fancy mode off. Text only, like a civilised auditor."))
 
 
