@@ -8,7 +8,7 @@ An environmental receipt for your AI coding tokens. Thirsty Tokens estimates the
 Today: 💧 11.6 L of water · 🌳 620 g CO2 ▂▃▅▇ · The glaciers are watching.
 ```
 
-- **Zero model tokens.** Arithmetic runs in a local script; messages are pre-written. In Claude Code even the plugin's commands are answered by the plugin itself, before the model is called. Only live roasts spend tokens, if you turn them on.
+- **Zero model tokens.** Arithmetic runs in a local script; messages are pre-written. In Claude Code even the plugin's commands are answered by the plugin itself, before the model is called. Three exceptions: live roasts, if you turn them on; a [project's total](#claude-code-projects), when you ask for it; and the one sentence, about 50 tokens, that tells Claude Code that total exists.
 - **Local only.** Reads the token counters each tool already writes to its own folder (`~/.claude/projects`, `~/.codex/sessions`, `~/.gemini/tmp`). Stores counters, never prompts. No network calls.
 - **Honest numbers.** Every figure is an estimate with a low–high range. No model vendor publishes per-token energy data, so the ranges are wide on purpose.
 - **Team edition.** An anonymous team page from the claude.ai spend export (Team and Enterprise), or live from the Enterprise Analytics API, with a privacy floor that refuses to show any group smaller than 5 people.
@@ -86,6 +86,20 @@ python3 ~/footprint/plugins/thirsty-tokens today      # receipt; also week, mont
 
 On Windows, write `python` instead of `python3`.
 
+### Claude Code projects
+
+The main chat of a [Claude Code project](https://code.claude.com/docs/en/claude-projects), and its cloud threads, run on Anthropic's machines. They load only the plugins of your claude.ai account, and they leave no token log where the plugin could read it, so there is no running line, no milestone and no scene. (A thread that runs on your own computer counts as usual.)
+
+What works there is asking. Turn the plugin on at [claude.ai/customize/plugins](https://claude.ai/customize/plugins), then ask in the project for "the project's footprint":
+
+```
+This project so far: 💧 36.9 L (range 6.3–164.2) of water · 🌳 2.0 kg (range 0.4–5.5) CO2
+13 chats, 180.7 million tokens. Estimates, not measurements.
+🧐 12.2 tree-days of CO2. The tree asks to be added to the project.
+```
+
+Claude looks up the totals that Claude Code keeps for each chat, and the plugin's script does the arithmetic. This costs about 1,000 tokens a chat, plus what Claude re-reads of the conversation you ask in. You can ask Claude to schedule it, once a day for example. The result is not added to the numbers on your computer.
+
 ### Chat apps and local models
 
 The Claude, ChatGPT and Gemini apps keep no token counts on your machine, so Thirsty Tokens cannot see them. Team owners can use the team edition below with the Claude Team spend export; individuals can try [AI Wattch](https://github.com/AIWattch/AI-Wattch), a browser extension. Local models are not read directly yet. If you run one through Claude Code or Codex, its tokens are counted from that tool's log, but water and CO2 are not estimated (unless its name looks like a hosted model's): it runs on your own electricity, and a plug-in power meter gives a truer number than any estimate.
@@ -156,7 +170,7 @@ It reads the last 30 complete days per person, product and model, with exact cac
 
 ## Tone packs
 
-More than 400 lines ship in `plugins/thirsty-tokens/packs/`: 100 gentle and 100 evil milestones, 40 + 40 daily status-line quips, 12 + 12 last lines for the receipt, 60 + 60 team lines. A shuffle bag shows every line once before any repeats. Evil escalates through the day in three tiers.
+More than 400 lines ship in `plugins/thirsty-tokens/packs/`: 100 gentle and 100 evil milestones, 40 + 40 daily status-line quips, 12 + 12 last lines for the receipt, 60 + 60 team lines, 12 for projects. A shuffle bag shows every line once before any repeats. Evil escalates through the day in three tiers.
 
 Shipped packs roast the usage, never the person: no identity, appearance or ability jokes, no death or self-harm lines. To make your own version harsher (or nicer), copy a pack to `~/.footprint/packs/<same path>` and edit it; your copy wins. Format: one line per message, `#` for comments, `[2]` or `[3]` prefix for evil tiers, placeholders like `{water_l}`, `{tree_days}`, `{espressos}` (see `footprint/core.py: values`).
 

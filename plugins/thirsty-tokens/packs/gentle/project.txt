@@ -1,0 +1,15 @@
+# The line under a project's total (the "project" skill). The numbers cover the project's whole life, so no "today".
+# Always gentle: a project can be shared. Placeholders as in milestone.txt.
+# Rule: tease the quantity, never the person. One line per message; '#' lines are comments.
+{bottles} bottles of water, and not one of them reached the meeting room.
+Many threads, one tap. It is still running.
+{espressos} espressos of cooling water. The threads did not share.
+The threads report to the coordinator. The water reports to me.
+{tree_days} tree-days of CO2. The tree asks to be added to the project.
+{tokens_m} million tokens. The cloud, it turns out, is mostly water.
+{km_car} km by car, CO2-wise, and the project has not left the building.
+{kwh} kWh. The to-do list is shorter; the meter is not.
+{showers} showers' worth of water. The project is no cleaner for it.
+Work happens in parallel. So does evaporation.
+{water_l} L so far. The rubber duck would like a word with the coordinator.
+Every thread closed its task. Nobody closed the tap.
