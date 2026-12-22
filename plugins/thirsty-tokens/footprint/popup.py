@@ -14,6 +14,7 @@ import os
 import random
 import subprocess
 import sys
+import time
 
 from . import ledger
 from .art import BATT_PAL, BEAR, BEAR_PAL, BURNT_PAL, FLAME_A, FLAME_B, FLAME_PAL, PAPER, PAPER_PAL, PINE, PINE_PAL, SQ, SQ_PAL, VBATT
@@ -375,6 +376,38 @@ def presenting():
         return False
 
 
+def idle_seconds():
+    """Seconds since the last key press or mouse move, or 0 where that cannot be read."""
+    if not sys.platform.startswith("win"):
+        return 0
+    try:
+        import ctypes
+
+        class LastInput(ctypes.Structure):
+            _fields_ = [("size", ctypes.c_uint32), ("time", ctypes.c_uint32)]
+        last = LastInput(ctypes.sizeof(LastInput))
+        if not ctypes.windll.user32.GetLastInputInfo(ctypes.byref(last)):
+            return 0
+        # Both are milliseconds since Windows started, in 32 bits that start again after 49 days.
+        return ((ctypes.windll.kernel32.GetTickCount() - last.time) & 0xFFFFFFFF) / 1000
+    except Exception:
+        return 0
+
+
+def wait_for_person(away=60, limit=3 * 3600):
+    """Hold the scene while nobody is at the computer: long replies end when people are elsewhere.
+    False when it should not play any more: a newer one came, nobody did, or a presentation is on."""
+    if idle_seconds() < away:
+        return True
+    current, end = claim(), time.time() + limit
+    while idle_seconds() >= 2:
+        if not current() or time.time() > end:
+            return False
+        time.sleep(1)
+    time.sleep(2)  # let them look up first
+    return current() and not presenting()
+
+
 def ide_window():
     """Handle of the IDE or terminal window for the "stage" style. Read before the pop-up detaches:
     its own chain of parent processes no longer leads there."""
@@ -393,6 +426,7 @@ def ide_window():
 
 def claim():
     """Make this process the newest pop-up; the returned check turns false when another one starts."""
+    os.makedirs(ledger.home(), exist_ok=True)
     path = os.path.join(ledger.home(), "popup.pid")
     with open(path, "w") as f:
         f.write(str(os.getpid()))
@@ -533,7 +567,9 @@ def main(args):
     """`popup '<json>'` from the hook, or `popup [scene]` to preview one by hand."""
     if args and args[0].startswith("{"):
         try:
-            show(**json.loads(args[0]))
+            spec = json.loads(args[0])
+            if wait_for_person():
+                show(**spec)
         except Exception:
             log_error()  # a pop-up that cannot open just does not appear
         return
