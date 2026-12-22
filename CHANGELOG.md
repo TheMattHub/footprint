@@ -8,6 +8,10 @@ The plugin and the VS Code extension have their own version numbers. The extensi
 - OpenAI's open-weight `gpt-oss` models no longer get GPT-5.5's water and CO2. Like other open models, their
   tokens are counted but not estimated. Past days are corrected too.
 
+## Plugin 0.7.3 (unreleased)
+
+- The companion says hello with a Windows notification, so its icon behind the `^` arrow is not missed.
+
 ## Plugin 0.7.2 (unreleased)
 
 - In Claude Code 2.1.326 and later, the command's answer no longer appears under "Prompt blocked by a hook".

@@ -88,7 +88,7 @@ On Windows, write `python` instead of `python3`.
 
 ### Chat apps and local models
 
-The Claude, ChatGPT and Gemini apps keep no token counts on your machine, so Thirsty Tokens cannot see them. Team owners can use the team edition below with the Claude Team spend export; individuals can try [AI Wattch](https://github.com/AIWattch/AI-Wattch), a browser extension. Local models are not read directly yet. If you run one through Claude Code or Codex, its tokens are counted from that tool's log, but water and CO2 are not estimated: the model runs on your own electricity, and a plug-in power meter gives a truer number than any estimate.
+The Claude, ChatGPT and Gemini apps keep no token counts on your machine, so Thirsty Tokens cannot see them. Team owners can use the team edition below with the Claude Team spend export; individuals can try [AI Wattch](https://github.com/AIWattch/AI-Wattch), a browser extension. Local models are not read directly yet. If you run one through Claude Code or Codex, its tokens are counted from that tool's log, but water and CO2 are not estimated (unless its name looks like a hosted model's): it runs on your own electricity, and a plug-in power meter gives a truer number than any estimate.
 
 ## Use
 
@@ -129,7 +129,7 @@ Both are off by default.
 
 ### By the clock (Windows)
 
-`/thirsty-tokens:thirsty watch` puts the auditor's face in the notification area, so you need no IDE and no open chat. Point at it for today's water and CO2; click it for the 30-day report, a scene, evil mode, mute and quit. Windows may first hide it behind the `^` arrow: drag it out to keep it in view. It counts every tool's logs every 15 seconds and costs zero tokens. At a milestone, the scene plays in the corner of the main screen; while it runs, fancy mode leaves milestone scenes to it, so nothing plays twice. `watch stop` closes it. It does not start with Windows, and after a plugin update, run `watch` again to restart it with the new version. New, so tell us how it looks.
+`/thirsty-tokens:thirsty watch` puts the auditor's face in the notification area, so you need no IDE and no open chat. Point at it for today's water and CO2; click it for the 30-day report, a scene, evil mode, mute and quit. Windows may first hide it behind the `^` arrow, so a notification points to it at each start. To keep it in view, drag it from there to beside the clock, next to the Wi-Fi and volume icons (not among the app buttons). It counts every tool's logs every 15 seconds and costs zero tokens. At a milestone, the scene plays in the corner of the main screen; while it runs, fancy mode leaves milestone scenes to it, so nothing plays twice. `watch stop` closes it. It does not start with Windows, and after a plugin update, run `watch` again to restart it with the new version. New, so tell us how it looks.
 
 ### Claude desktop app
 
