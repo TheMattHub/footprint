@@ -103,5 +103,6 @@ def main(args):
             except OSError:
                 if not extra:
                     raise
-        print(f"Companion {'restarted' if again else 'started'}: the auditor's face sits near the clock (maybe behind "
-              "the ^ arrow). Click it for today's numbers; `watch stop` closes it. It does not start with Windows.")
+        print(("The companion was already running, so it was restarted. The" if again else "Companion started. The")
+              + " auditor's face sits near the clock, maybe behind the ^ arrow. Click it for today's numbers; `watch stop` "
+              "closes it. It does not start with Windows.")

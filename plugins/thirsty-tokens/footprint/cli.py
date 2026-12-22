@@ -271,6 +271,20 @@ def cmd_receipt(args):
     print(report.receipt(f"{label} · {date.today().isoformat()}", s, factors))
 
 
+def open_page(url):
+    """On Linux the browser inherits our output, and whoever reads it would wait until the browser closes."""
+    null, saved = os.open(os.devnull, os.O_WRONLY), [(fd, os.dup(fd)) for fd in (1, 2)]
+    try:
+        for fd, _ in saved:
+            os.dup2(null, fd)
+        webbrowser.open(url)
+    finally:
+        for fd, old in saved:
+            os.dup2(old, fd)
+            os.close(old)
+        os.close(null)
+
+
 def cmd_report(args):
     factors = core.load_factors()
     db = ledger.connect()
@@ -297,7 +311,7 @@ def cmd_report(args):
         f.write(report.page("Your AI footprint", "Last 30 days of your coding agents, computed on this machine", body, factors))
     print(path)
     if "--open" in args:
-        webbrowser.open("file://" + path)
+        open_page("file://" + path)
 
 
 def _set_config(**kw):

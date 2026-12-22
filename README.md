@@ -8,7 +8,7 @@ An environmental receipt for your AI coding tokens. Thirsty Tokens estimates the
 Today: 💧 11.6 L of water · 🌳 620 g CO2 ▂▃▅▇ · The glaciers are watching.
 ```
 
-- **Zero model tokens.** Arithmetic runs in a local script; messages are pre-written. In Claude Code even the `/thirsty-tokens:thirsty` commands are answered by a hook, before the model is called. Only live roasts spend tokens, if you turn them on.
+- **Zero model tokens.** Arithmetic runs in a local script; messages are pre-written. In Claude Code even the `/thirsty-tokens:thirsty` commands are answered by the plugin itself, before the model is called. Only live roasts spend tokens, if you turn them on.
 - **Local only.** Reads the token counters each tool already writes to its own folder (`~/.claude/projects`, `~/.codex/sessions`, `~/.gemini/tmp`). Stores counters, never prompts. No network calls.
 - **Honest numbers.** Every figure is an estimate with a low–high range. No model vendor publishes per-token energy data, so the ranges are wide on purpose.
 - **Team edition.** An anonymous team page from the claude.ai spend export (Team and Enterprise), or live from the Enterprise Analytics API, with a privacy floor that refuses to show any group smaller than 5 people.

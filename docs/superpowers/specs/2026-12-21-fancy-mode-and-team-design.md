@@ -105,3 +105,9 @@ Standard library only; Python 3.8+. The hook prints at most one `systemMessage` 
 - **No double scenes.** The companion keeps its own milestone count, so the hook still writes its message in the chat. While the mutex exists, the hook leaves the milestone scene to the companion; advice stays with the hook, which alone sees the chat.
 - **Left out on purpose.** Starting with Windows, an installer, macOS. Decide after living with it.
 - **Not checked.** The tests open the real icon on GitHub's Windows runner; nobody has looked at it yet.
+
+## 9. Answering the command (changed 2026-12-22)
+
+- **Why.** Blocking the expansion costs no tokens, but Claude Code shows the answer under "Prompt blocked by a hook", which reads like an error.
+- **How.** `hooks/register.js` answers `command.run` for the plugin's own command with `isTextDisplayOnly`, so the text is drawn and never sent to the model. It gives `fp answer` the same input as the hook, on stdin. An older Claude Code, a missing Python or any error passes the command on to the hook, as before.
+- **Not checked.** Nobody has seen it in the real app yet.

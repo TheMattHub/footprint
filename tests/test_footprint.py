@@ -181,7 +181,13 @@ class TestManifests(unittest.TestCase):
         self.assertEqual(set(hooks["hooks"]), {"Stop", "UserPromptExpansion"})
         self.assertEqual(hooks["modules"], ["./register.js"])
         with open(os.path.join(PLUGIN, "hooks", "register.js"), encoding="utf-8") as f:
-            self.assertEqual(set(re.findall(r"\bon\(\s*['\"`]([^'\"`]+)", f.read())), {"turn.complete", "ui.render"})
+            code = f.read()
+        self.assertEqual(set(re.findall(r"\bon\(\s*['\"`]([^'\"`]+)", code)), {"turn.complete", "ui.render", "command.run"})
+        # Of all typed commands, only our own.
+        self.assertEqual(re.findall(r"['\"`]command\.run['\"`],([^}]*})", code), [" { command: COMMANDS }"])
+        names = re.search(r"const COMMANDS = \[(.*?)\]", code, re.S).group(1)
+        self.assertEqual(set(re.findall(r"'([^']+)'", names)),
+                         {"thirsty-tokens:" + name[:-3] for name in os.listdir(os.path.join(PLUGIN, "commands"))})
 
 
 class TestSources(Env):
@@ -759,7 +765,7 @@ class TestWatch(Env):
             self.assertTrue(wait(True))
             first = window()
             cli.main(["watch"])
-            self.assertIn("restarted", out.getvalue())
+            self.assertIn("already running", out.getvalue())
             self.assertNotEqual(window(), first)
             end = time.time() + 20  # the window comes just after the lock
             while "closed" not in out.getvalue() and time.time() < end:
@@ -842,6 +848,32 @@ class TestAnswer(Env):
 
     def test_windows_paths_survive(self):
         self.assertEqual(cli.split_args(r'team "C:\My Files\s.csv" --k 5'), ["team", r"C:\My Files\s.csv", "--k", "5"])
+
+
+class TestAnswerLauncher(Env):
+    def test_the_module_can_run_the_launcher(self):
+        # The command lines of hooks/register.js, for real, from a folder with a space.
+        copy = os.path.join(self.tmp.name, "with space", "thirsty")
+        shutil.copytree(PLUGIN, copy, ignore=shutil.ignore_patterns("__pycache__"))
+        argv = ([os.environ["ComSpec"], "/d", "/c", copy + "\\scripts\\fp.cmd", "answer"] if os.name == "nt"
+                else ["bash", copy + "/scripts/fp", "answer"])
+        ask = json.dumps({"command_name": "thirsty-tokens:thirsty", "command_args": 'today "ü & x"'})
+        r = subprocess.run(argv, input=ask, capture_output=True, text=True, encoding="utf-8", timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("THIRSTY TOKENS", json.loads(r.stdout)["reason"])
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "only here does the browser inherit our output")
+    def test_an_open_browser_does_not_hold_the_answer(self):
+        browser = os.path.join(self.tmp.name, "browser")
+        with open(browser, "w") as f:
+            f.write("#!/bin/sh\necho noise\necho noise >&2\nsleep 5\n")
+        os.chmod(browser, 0o755)
+        ask = json.dumps({"command_name": "thirsty-tokens:thirsty", "command_args": "report --open"})
+        start = time.time()
+        r = subprocess.run(["bash", os.path.join(PLUGIN, "scripts", "fp"), "answer"], input=ask, capture_output=True,
+                           text=True, encoding="utf-8", timeout=60, env=dict(os.environ, BROWSER=browser + " %s &"))
+        self.assertLess(time.time() - start, 4)
+        self.assertIn("report.html", json.loads(r.stdout)["reason"])
 
 
 class TestRoast(Env):

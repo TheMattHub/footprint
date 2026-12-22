@@ -3,6 +3,12 @@
 The plugin and the VS Code extension have their own version numbers. The extension's changes are in
 [vscode/CHANGELOG.md](vscode/CHANGELOG.md).
 
+## Plugin 0.7.2 (unreleased)
+
+- In Claude Code 2.1.326 and later, the command's answer no longer appears under "Prompt blocked by a hook".
+  It still costs zero model tokens.
+- `watch` says so when the companion was already running and it restarted it.
+
 ## Plugin 0.7.1 (unreleased)
 
 - The command pre-approves only the plugin's own launcher. It used to pre-approve any `bash` command, so
