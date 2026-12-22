@@ -1,4 +1,4 @@
-# Footprint for VS Code
+# Footprint AI Receipt for VS Code
 
 The water and CO2 of your AI coding tokens, in the status bar, and the auditor's pixel-art scenes in a
 panel when you pass a milestone.
@@ -7,6 +7,8 @@ This extension is a display. The [Footprint plugin](https://github.com/TheMattHu
 counting: it reads the logs of Claude Code, Codex CLI and Gemini CLI on your machine and writes two
 small files to `~/.footprint`. The extension reads those files. It spends no tokens, runs no model and
 makes no network calls.
+
+![Footprint in VS Code: a polar bear on a melting floe in the panel, with the auditor's line beside it and in the status bar](https://raw.githubusercontent.com/TheMattHub/footprint/main/docs/vscode.png)
 
 ## What you get
 

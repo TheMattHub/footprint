@@ -4,7 +4,7 @@
     "Stop": [
       {
         "hooks": [
-          { "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/bin/fp\" hook", "timeout": 30 }
+          { "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/fp\" hook", "timeout": 30 }
         ]
       }
     ],
@@ -12,7 +12,7 @@
       {
         "matcher": "footprint:footprint",
         "hooks": [
-          { "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/bin/fp\" answer", "timeout": 120 }
+          { "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/fp\" answer", "timeout": 120 }
         ]
       }
     ]

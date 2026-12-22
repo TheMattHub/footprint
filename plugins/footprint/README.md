@@ -1,0 +1,49 @@
+# Footprint
+
+An environmental receipt for your AI coding tokens. Footprint estimates the energy, water and CO2e behind
+your Claude Code, Codex CLI and Gemini CLI use, and shows it in your status line and as a short message at
+each milestone, in a gentle or (if you ask for it) evil tone. Every figure is an estimate with a wide range.
+
+Needs Python 3.8+ and bash (Git Bash on Windows). No other dependencies.
+
+## Install
+
+```
+claude plugin marketplace add TheMattHub/footprint
+claude plugin install footprint@footprint
+```
+
+## Try it
+
+- `/footprint:footprint` prints today's receipt; add `week` or `month` for longer periods.
+- `/footprint:footprint statusline` adds today's water and CO2 to your status line.
+- `/footprint:footprint report --open` opens a 30-day report, made on your machine.
+- `/footprint:footprint mute` silences the messages; `evil`, `gentle` and `tips off` change them.
+
+## What it runs, reads and sends
+
+- **A `Stop` hook** runs after each reply. It reads the token counters in the logs your tools already keep
+  (`~/.claude/projects`, `~/.codex/sessions`, `~/.gemini/tmp`), adds them to a ledger in `~/.footprint`, and
+  may show you a message. The message never reaches the model.
+- **A `UserPromptExpansion` hook** answers this plugin's own command, so a receipt costs no model tokens.
+- **It stores** message ids, session ids, days, model names, token counts, your settings and a one-way hash
+  of each log file's path. It never stores prompts, code or project names. If something fails, the Python error goes to
+  `~/.footprint/error.log`, which can name a file.
+- **It sends nothing by default.** Two features you must turn on use the network:
+  - `roast on` runs `claude -p` with today's numbers to write a fresh line, about 1,300 tokens each.
+  - `team --api` reads the Claude Enterprise Analytics API with a key the organization's owner provides. The
+    key is never stored.
+- **`fancy on`** opens a small pixel-art window at milestones. Only the `glass` style copies a strip of the
+  screen, in memory, to bend the picture; it is never saved or sent.
+- **`statusline`** edits `~/.claude/settings.json`, and only when you have no status line yet.
+
+## Remove it
+
+Uninstall the plugin, delete the `statusLine` entry from `~/.claude/settings.json` if you added it, and
+delete `~/.footprint`.
+
+## Help
+
+Method, sources and every option: [the full README](https://github.com/TheMattHub/footprint#readme).
+Problems and questions: [issues](https://github.com/TheMattHub/footprint/issues). Security reports:
+[the security page](https://github.com/TheMattHub/footprint/security). MIT licensed.

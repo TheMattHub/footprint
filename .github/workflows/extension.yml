@@ -1,0 +1,41 @@
+name: extension
+# Builds the VS Code extension. On a pull request the .vsix is a download on the run's page; on a
+# published release it is attached to the release. Nothing is sent to the Marketplace from here.
+on:
+  pull_request:
+    paths: ["vscode/**", ".github/workflows/extension.yml"]
+  release:
+    types: [published]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node test/smoke.js
+        working-directory: vscode
+      - run: npx --yes @vscode/vsce@4.1.1 package --out ../footprint-ai-receipt.vsix
+        working-directory: vscode
+      - uses: actions/upload-artifact@v4
+        with:
+          name: footprint-ai-receipt
+          path: footprint-ai-receipt.vsix
+          if-no-files-found: error
+  attach:
+    if: github.event_name == 'release'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: footprint-ai-receipt
+      - run: gh release upload "$TAG" footprint-ai-receipt.vsix --clobber --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}

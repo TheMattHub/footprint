@@ -1,8 +1,8 @@
 {
-  "name": "footprint",
-  "displayName": "Footprint",
+  "name": "footprint-ai-receipt",
+  "displayName": "Footprint AI Receipt",
   "description": "Water and CO2 of your AI coding tokens in the status bar, with the auditor's pixel-art scenes at each milestone. Shows what the Footprint plugin records; spends no tokens.",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "publisher": "thematthub",
   "license": "MIT",
   "icon": "media/icon.png",

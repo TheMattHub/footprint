@@ -89,6 +89,47 @@ class TestLedger(Env):
         self.assertEqual(ledger.totals(db, "0000-01-01")["claude-opus-4-5-20251101"]["output"], 1007)
 
 
+class TestNoPathsStored(Env):
+    def ledger_bytes(self):
+        with open(os.path.join(ledger.home(), "ledger.sqlite"), "rb") as f:
+            return f.read()
+
+    def test_log_paths_are_hashed(self):
+        path = os.path.join(self.tmp.name, "secret-client", "rollout-a.jsonl")
+        os.makedirs(os.path.dirname(path))
+        with open(path, "w") as f:
+            f.writelines(codex_lines("s", [(1000, 0, 10)]))
+        db = ledger.connect()
+        with db:
+            self.assertEqual(ledger.ingest_file(db, path), 1)
+        db.close()
+        self.assertNotIn(b"secret-client", self.ledger_bytes())
+
+    def test_old_ledger_is_cleaned_and_keeps_its_place(self):
+        path = os.path.join(self.tmp.name, "secret-client", "rollout-a.jsonl")
+        os.makedirs(os.path.dirname(path))
+        lines = codex_lines("s", [(1000, 0, 10)])
+        with open(path, "w") as f:
+            f.writelines(lines)
+        with mock.patch.object(ledger, "path_key", lambda p: p):  # as 0.4.0 wrote it
+            db = ledger.connect()
+            with db:
+                ledger.ingest_file(db, path)
+            db.execute("PRAGMA user_version = 0")
+            db.close()
+        self.assertIn(b"secret-client", self.ledger_bytes())
+
+        db = ledger.connect()
+        self.assertEqual(ledger.ingest_file(db, path), 0)  # nothing is read twice
+        with open(path, "a") as f:  # the model name came earlier: the per-file state must survive
+            f.writelines(codex_lines("s", [(1000, 0, 10), (500, 0, 5)])[-2:])
+        with db:
+            ledger.ingest_file(db, path)
+        self.assertEqual(ledger.totals(db, "0000-01-01")["gpt-5.5"]["output"], 15)
+        db.close()
+        self.assertNotIn(b"secret-client", self.ledger_bytes())
+
+
 class TestSources(Env):
     def ingest_in_two_halves(self, path, lines):
         db = ledger.connect()
@@ -215,7 +256,7 @@ class TestHook(Env):
     def run_fp(self, *args, stdin=""):
         env = dict(os.environ, CLAUDE_CONFIG_DIR=os.path.join(self.tmp.name, "claude"))
         # On Windows, CreateProcess searches System32 (WSL bash) before PATH; which() follows PATH.
-        return subprocess.run([shutil.which("bash") or "bash", os.path.join(PLUGIN, "bin", "fp"), *args], input=stdin,
+        return subprocess.run([shutil.which("bash") or "bash", os.path.join(PLUGIN, "scripts", "fp"), *args], input=stdin,
                               capture_output=True, text=True, env=env, timeout=60)
 
     def test_hook_milestone_and_statusline(self):
@@ -684,11 +725,13 @@ class TestExtension(unittest.TestCase):
                            timeout=60)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
-    def test_license_copy_matches(self):
-        """vsce packs vscode/LICENSE; it must stay the repo's licence."""
-        with open(os.path.join(ROOT, "LICENSE"), encoding="utf-8") as a, \
-                open(os.path.join(ROOT, "vscode", "LICENSE"), encoding="utf-8") as b:
-            self.assertEqual(a.read(), b.read())
+    def test_license_copies_match(self):
+        """vsce packs vscode/LICENSE and the plugin ships its own; both must stay the repo's licence."""
+        with open(os.path.join(ROOT, "LICENSE"), encoding="utf-8") as f:
+            want = f.read()
+        for folder in (os.path.join(ROOT, "vscode"), PLUGIN):
+            with open(os.path.join(folder, "LICENSE"), encoding="utf-8") as f:
+                self.assertEqual(f.read(), want, folder)
 
 
 if __name__ == "__main__":
