@@ -44,7 +44,7 @@ Codex details, checked against 26 real session files on this machine:
 - Compressed `.jsonl.zst` rollouts (an off-by-default Codex feature) are skipped: Python's standard library cannot read zstd before 3.14.
 
 **Update, 2026-12-22 (0.5.0).** Both tools now install Footprint themselves, checked with Codex 0.179.0 and Gemini CLI 0.74.1 (`tests/real_clis.py`):
-- Codex reads `.claude-plugin/marketplace.json` and prefers `.codex-plugin/plugin.json`, which points at `hooks/codex.json`. On Windows it runs `commandWindows` through `cmd` and escapes any quotes in it, which `cmd` does not understand; `cd /d` takes a path with spaces unquoted, hence that form and `scripts/fp.cmd`.
+- Codex reads `.claude-plugin/marketplace.json` and prefers `.codex-plugin/plugin.json`, which points at `hooks/codex.json`. On Windows it runs `commandWindows` in PowerShell, or in `cmd` when that is the shell, so the line must be valid in both: `cmd /d /c "…\scripts\fp.cmd"`.
 - Gemini CLI wants `gemini-extension.json`, `hooks/` and `commands/` in the repository's root. It runs hooks in PowerShell on Windows, hence `scripts/fp.js`. It disables an extension whose files changed after the install, so nothing, not even `__pycache__`, may be written there. Installing from GitHub takes the latest published release instead of `main`, and its single attached file if there is exactly one: never publish a release whose only attachment is the `.vsix`.
 - A typed command is answered by blocking the prompt (`UserPromptSubmit`, `BeforeAgent`), like `answer` in Claude Code: zero model tokens.
 - Codex writes `token_usage_record` next to `token_count`, with the same usage; the reader still ignores the former.

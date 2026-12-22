@@ -206,6 +206,8 @@ def captured(data, argv):
         except SystemExit as e:  # a usage message, not a failure of the hook
             if isinstance(e.code, str):
                 print(e.code)
+        except OSError as e:  # such as a spend export that is not there
+            print(e)
     return out.getvalue().strip("\n") or "Done."
 
 
@@ -238,7 +240,10 @@ def cmd_prompt(args):
     # In Gemini CLI a leading slash is our own /footprint command, so whatever follows is meant for us.
     if not ((tool == "gemini" and re.match(r"/footprint(\s|$)", text)) or TYPED_COMMAND.fullmatch(text)):
         return
-    argv = split_args(text)[1:]
+    try:
+        argv = split_args(text)[1:]
+    except ValueError:  # a quote left open
+        argv = text.split()[1:]
     argv = [a.lower() for a in argv[:1]] + (argv[1:] if argv[:1] and argv[0].lower() == "team" else [a.lower() for a in argv[1:]])
     if argv[:1] in (["statusline"], ["setup-statusline"]):
         name = {"codex": "Codex", "gemini": "Gemini CLI"}.get(tool, "This tool")
@@ -321,6 +326,8 @@ def cmd_mute(args):
 def cmd_fancy(args):
     from . import popup
     choice = (args or ["on"])[0]
+    if choice not in ("on", "off", "stage", "glass", "float", "scene", "editor"):
+        sys.exit("fancy must be on, off, stage, glass, float, scene or editor")
     style = {"on": popup.best_style(), "stage": "stage", "glass": "glass", "scene": "scene", "float": "float", "editor": "editor"}.get(choice)
     _set_config(fancy=style or False)
     print({"stage": "Fancy mode on: scenes now play along the bottom of your IDE window. Still zero tokens."

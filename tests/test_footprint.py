@@ -351,6 +351,9 @@ class TestHook(Env):
         self.assertIn("last 7 days", self.prompt("Footprint Week")["reason"])
         self.assertIn("Evil mode on", self.prompt("/footprint evil", "gemini")["reason"])
         self.assertIn("receipt [today|week|month]", self.prompt("/footprint what", "gemini")["reason"])
+        self.assertIn("receipt [today|week|month]", self.prompt("/footprint what's", "gemini")["reason"])
+        self.assertIn("fancy must be", self.prompt("/footprint fancy tree", "gemini")["reason"])
+        self.assertIn("missing.csv", self.prompt("footprint team missing.csv")["reason"])
 
     def test_prompts_are_read_as_utf8(self):
         with mock.patch.dict(os.environ, {"PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"}):
@@ -384,11 +387,15 @@ class TestHook(Env):
         self.assertIn("systemMessage", r.stdout, r.stderr)
         self.assertEqual([d for d, _, _ in os.walk(copy) if d.endswith("__pycache__")], [])
 
-    @unittest.skipUnless(os.name == "nt", "cmd.exe only")
-    def test_cmd_launcher(self):
-        r = subprocess.run(f'"{os.path.join(PLUGIN, "scripts", "fp.cmd")}" prompt codex', input='{"prompt": "footprint"}',
-                           shell=True, capture_output=True, text=True, encoding="utf-8", timeout=60)
-        self.assertIn("block", r.stdout, r.stderr)
+    @unittest.skipUnless(os.name == "nt", "Windows only")
+    def test_codex_command_works_in_powershell_and_cmd(self):
+        copy = os.path.join(self.tmp.name, "with space", "footprint")
+        shutil.copytree(PLUGIN, copy)
+        with open(os.path.join(PLUGIN, "hooks", "codex.json"), encoding="utf-8") as f:
+            line = json.load(f)["hooks"]["UserPromptSubmit"][0]["hooks"][0]["commandWindows"].replace("${PLUGIN_ROOT}", copy)
+        for shell in (["powershell", "-NoProfile", "-Command", line], f"cmd /c {line}"):
+            r = subprocess.run(shell, input='{"prompt": "footprint"}', capture_output=True, text=True, encoding="utf-8", timeout=60)
+            self.assertIn('"decision": "block"', r.stdout, (shell, r.stderr))
 
     @unittest.skipUnless(os.name == "nt", "Windows looks for programs in the current folder first")
     def test_launchers_ignore_a_python_in_the_project_folder(self):

@@ -1,5 +1,5 @@
 @echo off
-rem Launcher for Codex on Windows, which runs hooks through cmd. Same job as scripts/fp.
+rem Launcher for Codex on Windows, where bash may be missing. Same job as scripts/fp.
 setlocal
 rem Never start a py.exe that happens to lie in the project folder.
 set NoDefaultCurrentDirectoryInExePath=1
