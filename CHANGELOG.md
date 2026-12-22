@@ -11,6 +11,11 @@ The plugin and the VS Code extension have their own version numbers. The extensi
 - The first receipt after the update takes a little longer: it reads your recent Claude Code logs again for what
   older versions did not keep (one-hour cache writes and fast mode). Token counts do not change.
 
+## Plugin 0.8.1 (unreleased)
+
+- OpenAI's open-weight `gpt-oss` models no longer get GPT-5.5's water and CO2. Like other open models, their
+  tokens are counted but not estimated. Past days are corrected too.
+
 ## Plugin 0.8.0 (unreleased)
 
 - The one long command is now six short ones: `thirsty` (receipt), `report`, `auditor` (tone, mute, tips,
