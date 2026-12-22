@@ -11,6 +11,7 @@ process.env.FOOTPRINT_HOME = dir;
 const posted = [];
 const infos = [];
 const opened = [];
+const commands = {};
 const shown = [];
 const notes = [];
 const config = { home: "", statusBar: true, scenes: true };
@@ -32,7 +33,7 @@ const fake = {
     getConfiguration: () => ({ get: (k) => config[k] }),
     onDidChangeConfiguration: () => ({ dispose() {} }),
   },
-  commands: { registerCommand: () => ({ dispose() {} }), executeCommand: async () => {} },
+  commands: { registerCommand: (id, f) => { commands[id] = f; return { dispose() {} }; }, executeCommand: async () => {} },
 };
 const load = Module._load;
 Module._load = function (request, ...rest) {
@@ -158,7 +159,17 @@ assert.deepStrictEqual(known, picked);
 for (const s of known) assert.ok(fs.existsSync(path.join(media, s + ".png")), s);
 for (const m of ["gentle", "evil"]) for (const t of [1, 2, 3]) assert.ok(fs.existsSync(path.join(media, `face-${m}-${t}.png`)));
 
+// Replaying works for an old milestone too, even while the panel is still loading.
+(async () => {
+milestone({ time: "2020-01-01T10:00:00", text: "Ancient.", tier: 1, mode: "gentle", scene: "lake" });
+api.auditor.resolveWebviewView(view);
+await commands["footprint.replay"]();
+assert.strictEqual(posted.length, 0);
+onMessage({ ready: true });
+assert.deepStrictEqual(posted.pop(), { scene: "lake", tier: 1, mode: "gentle", text: "Ancient.", play: true });
+
 context.subscriptions.forEach((s) => s.dispose());
 fs.rmSync(dir, { recursive: true, force: true });
 console.log("smoke ok");
 process.exit(0); // the bar's 10-second flash timer would otherwise keep node alive
+})().catch((e) => { console.error(e); process.exit(1); });

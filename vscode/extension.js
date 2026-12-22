@@ -279,7 +279,7 @@ function activate(context) {
       const m = readMilestone();
       if (!m) return vscode.window.showInformationMessage("Thirsty Tokens: no milestone yet.");
       await vscode.commands.executeCommand(VIEW + ".focus");
-      auditor.play(m);
+      auditor.play({ ...m, time: null }); // asked for, so an old one is fine
     }),
   );
   return { auditor, onMilestone, refreshBar, bar }; // for the smoke test
