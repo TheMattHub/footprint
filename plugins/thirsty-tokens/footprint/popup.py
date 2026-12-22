@@ -362,10 +362,10 @@ def has_tk():
 
 
 def can_play():
-    """Whether scenes may be on for a new user: there is a display and something to draw with, nothing
-    full-screen is running, and nobody (a company, a test) has set FOOTPRINT_SCENES=off."""
-    return (os.environ.get("FOOTPRINT_SCENES", "").lower() != "off" and can_show()
-            and (sys.platform.startswith("win") or has_tk()) and not presenting())
+    """Whether scenes may be on for a new user: there is a display here, not at the other end of an
+    SSH connection, something to draw with, and nobody (a company, a test) has set FOOTPRINT_SCENES=off."""
+    return (os.environ.get("FOOTPRINT_SCENES", "").lower() != "off" and can_show() and not os.environ.get("SSH_CONNECTION")
+            and (sys.platform.startswith("win") or has_tk()))
 
 
 def active_window():

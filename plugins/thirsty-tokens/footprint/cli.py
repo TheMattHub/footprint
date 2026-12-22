@@ -38,18 +38,24 @@ def config(db):
 def scene_style(cfg):
     """The style scenes play in, or False. "auto" is what a new user starts with: the best style, in small doses."""
     from . import popup
-    return popup.best_style() if cfg["fancy"] == "auto" else cfg["fancy"]
+    if cfg["fancy"] == "auto":  # asked each time: the next session may be over SSH
+        return popup.best_style() if popup.can_play() else False
+    return cfg["fancy"]
 
 
 AUTO_A_DAY, AUTO_GAP_S = 3, 30 * 60
 
 
 def auto_dose(db):
-    """Whether one more scene fits the limits for people who never chose scenes; if so, it is counted."""
+    """Whether one more scene fits the limits for people who never chose scenes; if so, it is counted.
+    Only whoever is about to play the scene asks."""
+    from . import popup
+    if popup.presenting():  # it would not be seen, so it must not use up the day
+        return False
     now, today = time.time(), date.today().isoformat()
     st = ledger.kv_get(db, "auto_scenes", {})
     n = st.get("n", 0) if st.get("day") == today else 0
-    if n >= AUTO_A_DAY or 0 <= now - st.get("at", 0) < AUTO_GAP_S:
+    if n >= AUTO_A_DAY or abs(now - st.get("at", 0)) < AUTO_GAP_S:
         return False
     ledger.kv_set(db, "auto_scenes", {"day": today, "n": n + 1, "at": now})
     return True
@@ -151,7 +157,7 @@ INTRO = """The auditor has moved in. They count your tokens on this machine, spe
   {cmd}auditor evil    a meaner auditor (gentle: back to manners, mute: silence)
   {cmd}auditor roast on    Claude writes fresh roasts, about 1,300 tokens each"""
 # New users get scenes, unless nothing can draw them here; then they are told how to look for them.
-INTRO_SCENES = f"""Pixel-art scenes come with them, free, at most {AUTO_A_DAY} a day. One is playing now.
+INTRO_SCENES = f"""Pixel-art scenes come with them, free, at most {AUTO_A_DAY} a day. {{when}}
   {{cmd}}scenes off    no more scenes (scenes on: at every milestone; scenes glass: water that bends your code, Windows)"""
 INTRO_NO_SCENES = "  {cmd}scenes preview    see a pixel-art scene, free (scenes on: one at each milestone)"
 WELCOME = "I am the auditor. I count your tokens, and this lake counts on you. Enough already? {cmd}scenes off"
@@ -179,11 +185,15 @@ def cmd_hook(args):
         intro, welcome, cmd = None, False, TYPED.get((args or ["claude"])[0], TYPED["claude"])
         if not ledger.kv_get(db, "intro_shown"):
             chosen = ledger.kv_get(db, "config", {})
-            if "fancy" not in chosen and popup.can_play():  # new here, and has not said no
+            # Versions before 0.2.6 left no intro_shown, but did leave a milestone or, in the settings, step_wh.
+            old = "step_wh" in chosen or ledger.kv_get(db, "milestone")
+            if "fancy" not in chosen and not old and popup.can_play() and not watch.running():
                 ledger.kv_set(db, "config", {**chosen, "fancy": "auto"})
                 cfg = config(db)
                 welcome = auto_dose(db)
-            intro = INTRO.format(cmd=cmd, scenes=(INTRO_SCENES if welcome else INTRO_NO_SCENES).format(cmd=cmd))
+            scenes = INTRO_SCENES if cfg["fancy"] == "auto" else INTRO_NO_SCENES
+            intro = INTRO.format(cmd=cmd, scenes=scenes.format(
+                cmd=cmd, when="One is playing now." if welcome else "The first comes at a milestone."))
             ledger.kv_set(db, "intro_shown", date.today().isoformat())
         n = milestone_count(s["impact"]["wh"]["central"] / max(1, cfg["step_wh"]))
         ms = ledger.kv_get(db, "milestone", {})
@@ -208,7 +218,8 @@ def cmd_hook(args):
         if msg or tip:
             ledger.kv_set(db, "bags", bags)
         # The welcome scene is today's first, so the message that may come with it has none of its own.
-        held = bool(msg or tip) and cfg["fancy"] == "auto" and (welcome or not auto_dose(db))
+        companion = not tip and watch.running()  # it plays milestones itself, and counts them
+        held = bool(style and (msg or tip)) and cfg["fancy"] == "auto" and not companion and (welcome or not auto_dose(db))
     db.close()
     lines = ([f"{face(cfg['mode'], n)} {msg}"] if msg else []) + ([f"{face(cfg['mode'], n)} {tip}"] if tip else []) + ([intro] if intro else [])
     if not lines:
@@ -223,7 +234,7 @@ def cmd_hook(args):
         # "editor" and off start none, and the VS Code extension, if installed, plays the scene instead.
         # The companion sees milestones by itself, but not advice.
         # held: over the limit for scenes nobody asked for, so the other displays leave it out as well.
-        started = held or (not tip and watch.running()) or style in POPUPS and popup.launch(
+        started = held or companion or style in POPUPS and popup.launch(
             text, day_tier(n), cfg["mode"], scene, style=style)
         write_milestone(text, day_tier(n), cfg["mode"], scene, bool(started), style)
     if msg and cfg["roast"]:
@@ -429,6 +440,12 @@ def _set_config(**kw):
         ledger.kv_set(db, "config", {**ledger.kv_get(db, "config", {}), **kw})
         cfg = config(db)
         ledger.kv_set(db, "quip", {})  # pick a quip matching the new mode
+        try:  # now, not at the next reply: a joke that was just muted must go
+            if os.path.exists(os.path.join(ledger.home(), f"statusline-{date.today().isoformat()}.txt")):
+                factors = core.load_factors()
+                write_status(status_text(db, factors, cfg, today_summary(db, factors)))
+        except Exception:
+            log_error()
     db.close()
     return cfg
 
@@ -466,7 +483,8 @@ def cmd_fancy(args):
            "float": "Scenes on: they float over your screen, no frame. Still zero tokens.",
            "editor": "Scenes on: they play inside the Claude app's Code tab, or in VS Code with the Thirsty "
                      "Tokens extension. Still zero tokens."}.get(
-        style, "Scenes off. Text only, like a civilised auditor.")
+        style, "Scenes off. Text only, like a civilised auditor. (The companion by the clock and the VS Code panel "
+                 "still play theirs: close the one, or untick footprint.scenes in the other. mute silences the auditor everywhere.)")
           + (" Can't wait for one? Add preview instead of on." if style in POPUPS else ""))
 
 

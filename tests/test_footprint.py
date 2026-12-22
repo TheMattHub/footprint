@@ -705,10 +705,10 @@ class TestFancy(Env):
         self.addCleanup(db.close)
         with mock.patch.object(cli.time, "time") as now:
             got = []
-            for minutes in (0, 10, 31, 62, 200):
+            for minutes in (0, 10, -10, 31, 62, 200):
                 now.return_value = 1e9 + minutes * 60
                 got.append(cli.auto_dose(db))
-        self.assertEqual(got, [True, False, True, True, False])
+        self.assertEqual(got, [True, False, False, True, True, False])
 
     def test_scenes_stay_off_for_who_said_no_and_for_existing_users(self):
         cli.captured({}, ["scenes", "off"])
@@ -723,6 +723,79 @@ class TestFancy(Env):
         db.close()
         self.assertEqual(self.first_hook(), ("", []))
         self.assertIn("scenes: off", cli.captured({}, ["scenes"]))
+
+    def test_users_from_before_the_intro_are_not_new(self):
+        for key, value in (("config", {"mode": "evil", "muted_until": None, "step_wh": 200}),
+                           ("milestone", {"day": "2026-12-21", "n": 2})):
+            with mock.patch.dict(os.environ, FOOTPRINT_HOME=os.path.join(self.tmp.name, key)):
+                db = ledger.connect()
+                with db:
+                    ledger.kv_set(db, key, value)
+                db.close()
+                self.assertEqual(self.first_hook()[1], [])
+                self.assertIn("scenes: off", cli.captured({}, ["scenes"]))
+
+    def test_full_screen_at_the_first_reply_only_delays_scenes(self):
+        from footprint import popup
+        with mock.patch.object(popup, "presenting", return_value=True):
+            msg, plays = self.first_hook()
+        self.assertEqual(plays, [])
+        self.assertIn("The first comes at a milestone", msg)
+        self.assertIn("at most 3 a day", cli.captured({}, ["scenes"]))
+
+    def test_no_default_scenes_over_ssh(self):
+        from footprint import popup
+        with mock.patch.dict(os.environ, FOOTPRINT_SCENES="", SSH_CONNECTION="x"), \
+                mock.patch.object(popup, "can_show", return_value=True), mock.patch.object(popup, "has_tk", return_value=True):
+            self.assertFalse(popup.can_play())
+            del os.environ["SSH_CONNECTION"]
+            self.assertTrue(popup.can_play())
+
+    def test_the_companion_keeps_to_the_limits_too(self):
+        from footprint import popup, watch
+        self.first_hook()  # the welcome scene
+        w = watch.Watch()
+        with open(self.transcript, "a") as f:
+            f.writelines(assistant_line(f"w{i}", out=100_000, cr=500_000) for i in range(3))
+        with mock.patch.object(popup, "can_play", return_value=True):
+            self.assertIsNone(w.look())
+        cli.captured({}, ["scenes", "on"])
+        with open(self.transcript, "a") as f:
+            f.writelines(assistant_line(f"x{i}", out=100_000, cr=500_000) for i in range(9))
+        self.assertTrue(w.look())
+
+    def test_the_hook_does_not_use_up_the_companions_scene(self):
+        from footprint import watch
+        db = ledger.connect()
+        with db:
+            ledger.kv_set(db, "intro_shown", "2026-12-01")
+            ledger.kv_set(db, "config", {"fancy": "auto"})
+        db.close()
+        with mock.patch.object(watch, "running", return_value=True):
+            msg, plays = self.first_hook(*(assistant_line(f"m{i}", out=100_000, cr=500_000) for i in range(3)))
+        self.assertTrue(msg)
+        self.assertEqual(plays, [])
+        self.assertTrue(watch.Watch().look())
+
+    def test_a_full_screen_app_does_not_use_up_the_day(self):
+        from footprint import popup
+        db = ledger.connect()
+        self.addCleanup(db.close)
+        with mock.patch.object(popup, "presenting", return_value=True):
+            self.assertFalse(cli.auto_dose(db))
+        self.assertTrue(cli.auto_dose(db))
+
+    def test_mute_takes_the_joke_away_at_once(self):
+        self.first_hook()
+        path = os.path.join(ledger.home(), f"statusline-{cli.date.today().isoformat()}.txt")
+        def text():
+            with open(path, encoding="utf-8") as f:
+                return f.read()
+        self.assertEqual(text().count(" · "), 2)
+        cli.captured({}, ["mute"])
+        self.assertEqual(text().count(" · "), 1)
+        cli.captured({}, ["unmute"])
+        self.assertEqual(text().count(" · "), 2)
 
     def test_choosing_a_tone_first_does_not_decide_about_scenes(self):
         cli.captured({}, ["auditor", "evil"])
