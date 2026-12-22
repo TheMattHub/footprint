@@ -7,7 +7,7 @@ Design notes:
 - Streamed responses repeat one message id on several lines; the upsert keeps the max of
   each counter, so re-reading or duplicates never double count.
 - A source is a root folder plus a line parser. Every parser maps its tool's log line onto the same
-  record, so the rest of Footprint never knows which tool the tokens came from. Parsers never raise.
+  record, so the rest of Thirsty Tokens never knows which tool the tokens came from. Parsers never raise.
 """
 import hashlib
 import json

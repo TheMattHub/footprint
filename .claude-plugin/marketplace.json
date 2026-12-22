@@ -1,11 +1,11 @@
 {
-  "name": "footprint",
-  "description": "Footprint: an environmental receipt for your Claude tokens",
+  "name": "thirsty-tokens",
+  "description": "Thirsty Tokens: an environmental receipt for your Claude tokens",
   "owner": { "name": "Matteo" },
   "plugins": [
     {
-      "name": "footprint",
-      "source": "./plugins/footprint",
+      "name": "thirsty-tokens",
+      "source": "./plugins/thirsty-tokens",
       "description": "Estimated energy, water and CO2e of your AI coding (Claude Code, Codex CLI, Gemini CLI), in your status line, with gentle or evil commentary. Local only, zero model tokens by default."
     }
   ]

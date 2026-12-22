@@ -31,7 +31,7 @@ def receipt(title, s, factors, width=46):
     imp, v = s["impact"], s["values"]
     line = "-" * width
     rows = [
-        "FOOTPRINT".center(width), title.center(width), line,
+        "THIRSTY TOKENS".center(width), title.center(width), line,
         *(f"{t.replace('_', ' '):<22}{s['by_type'][t]:>24,}" for t in core.TOKEN_TYPES),
         line,
         f"{'energy':<10}{core.fmt_band({k: x / 1000 for k, x in imp['wh'].items()}, 'kWh', 2):>36}",
@@ -114,4 +114,4 @@ def page(title, subtitle, body, factors, refresh_s=None):
 {body}
 <p class="note">Estimates, not measurements: Anthropic publishes no energy data, so every number is a model with a wide range.
 Factors revision {html.escape(factors['revision'])}; water scope: {html.escape(factors['water_scope'])}.
-Generated {date.today().isoformat()} by Footprint.</p></body></html>"""
+Generated {date.today().isoformat()} by Thirsty Tokens.</p></body></html>"""

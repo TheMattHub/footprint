@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const PLUGIN = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "plugins", "footprint");
+const PLUGIN = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "plugins", "thirsty-tokens");
 const SOURCE = fs.readFileSync(path.join(PLUGIN, "hooks", "register.js"), "utf8");
 const NOW = new Date(2026, 11, 22, 10, 0, 0).getTime();
 const TODAY = "statusline-2026-12-22.txt", MILESTONE = "last-milestone.json";
@@ -72,11 +72,11 @@ assert.deepEqual((await h.draw("terminal")).texts, []);
 assert.deepEqual((await h.draw("vscode")).texts, []);
 assert.deepEqual((await h.draw("desktop", { hasSurvey: true })).texts, []);
 
-// Yesterday's line is not today's; a muted Footprint shows nothing; nothing redraws while nothing changes.
+// Yesterday's line is not today's; a muted Thirsty Tokens shows nothing; nothing redraws while nothing changes.
 let files = { "statusline-2026-12-21.txt": LINE };
 h = await host(files);
 assert.deepEqual((await h.draw()).texts, []);
-files[TODAY] = "🌍 footprint: muted";
+files[TODAY] = "🌍 thirsty tokens: muted";
 await h.advance(60000);
 assert.deepEqual((await h.draw()).texts, []);
 assert.equal(h.redraws(), 0);

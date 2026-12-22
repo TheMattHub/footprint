@@ -23,7 +23,7 @@ MODEL = "haiku"
 BANNED = re.compile(r"\b(die|dies|dead|death|suicide|kill\w*|drown\w*|murder\w*|starv\w*|famine)\b", re.I)
 
 SYSTEM = (
-    "You write one-line milestone messages for Footprint, a tool that shows developers the energy, "
+    "You write one-line milestone messages for Thirsty Tokens, a tool that shows developers the energy, "
     "water and CO2 behind their AI coding. Rules: one short sentence, at most 20 words, plain text, no "
     "quotes, no emoji, no hashtags. Use one or two of the numbers given, exactly as given. Roast the "
     "usage, never the person: no jokes about identity, looks, intelligence or ability. Nothing about "

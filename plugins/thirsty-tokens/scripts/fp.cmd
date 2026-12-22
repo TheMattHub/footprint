@@ -11,5 +11,5 @@ for %%P in (py python python3) do (
 )
 if "%~1"=="hook" exit /b 0
 if "%~1"=="prompt" exit /b 0
-echo footprint: Python 3.8+ not found>&2
+echo thirsty-tokens: Python 3.8+ not found>&2
 exit /b 1

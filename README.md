@@ -1,40 +1,56 @@
 <p align="center"><img src="docs/banner.svg" width="100%" alt="Pixel-art banner: a sunny valley where a pine is on fire, the lake drains through a pipe into an AI data centre, a squirrel carries a battery towards a petrol puddle, a polar bear sits on a melting ice floe, and in the status bar below, a green-visored auditor notes that the glaciers are watching."></p>
 
-# Footprint
+# Thirsty Tokens
 
-An environmental receipt for your AI coding tokens. Footprint estimates the energy, water and CO2e behind your Claude Code, Codex CLI and Gemini CLI use and puts it in your status line, with gentle (or, if you ask for it, evil) commentary.
+An environmental receipt for your AI coding tokens. Thirsty Tokens estimates the energy, water and CO2e behind your Claude Code, Codex CLI and Gemini CLI use and puts it in your status line, with gentle (or, if you ask for it, evil) commentary.
 
 ```
 Today: 💧 11.6 L of water · 🌳 620 g CO2 ▂▃▅▇ · The glaciers are watching.
 ```
 
-- **Zero model tokens.** Arithmetic runs in a local script; messages are pre-written. In Claude Code even the `/footprint` commands are answered by a hook, before the model is called. Only live roasts spend tokens, if you turn them on.
+- **Zero model tokens.** Arithmetic runs in a local script; messages are pre-written. In Claude Code even the `/thirsty-tokens:thirsty` commands are answered by a hook, before the model is called. Only live roasts spend tokens, if you turn them on.
 - **Local only.** Reads the token counters each tool already writes to its own folder (`~/.claude/projects`, `~/.codex/sessions`, `~/.gemini/tmp`). Stores counters, never prompts. No network calls.
 - **Honest numbers.** Every figure is an estimate with a low–high range. No model vendor publishes per-token energy data, so the ranges are wide on purpose.
 - **Team edition.** An anonymous team page from the claude.ai spend export (Team and Enterprise), or live from the Enterprise Analytics API, with a privacy floor that refuses to show any group smaller than 5 people.
 
 ## Install (personal)
 
+If you have it under its old name, Footprint, [remove that first](#coming-from-footprint).
+
 ```bash
 claude plugin marketplace add TheMattHub/footprint
-claude plugin install footprint@footprint
+claude plugin install thirsty-tokens@thirsty-tokens
 ```
 
 Then, once, inside Claude Code:
 
 ```
-/footprint statusline
+/thirsty-tokens:thirsty statusline
 ```
 
 Needs Python 3.8+ (standard library only) and bash (Git Bash on Windows, which Claude Code already uses).
+
+In Claude Code you can type `/thirsty` and press Tab to complete the command's full name.
+
+### Coming from Footprint
+
+Remove the old plugin before you install the new one. In Claude Code and Codex the new install fails otherwise; in Gemini CLI both would speak. Your counts and settings stay in `~/.footprint` and carry over.
+
+| Tool | Remove the old one |
+| --- | --- |
+| Claude Code | `claude plugin uninstall footprint@footprint`, then `claude plugin marketplace remove footprint` |
+| Codex CLI | `codex plugin remove footprint@footprint`, then `codex plugin marketplace remove footprint` |
+| Gemini CLI | `gemini extensions uninstall footprint` |
+
+Scripts and scheduled jobs that call `plugins/footprint` must now call `plugins/thirsty-tokens`.
 
 ### Works with
 
 | Tool | Usage counted | Auditor's messages | Status line |
 | --- | --- | --- | --- |
 | Claude Code | yes | yes | yes |
-| Codex CLI | yes | yes | no; type `footprint` |
-| Gemini CLI | yes | yes | no; type `/footprint` |
+| Codex CLI | yes | yes | no; type `thirsty` |
+| Gemini CLI | yes | yes | no; type `/thirsty` |
 | Claude, ChatGPT and Gemini apps | no (no local logs; see below) | no | no |
 | Local models (Ollama, LM Studio) | no (no token logs) | no | no |
 
@@ -44,10 +60,10 @@ There is one ledger for all tools. Each time any hook or command runs, it reads 
 
 ```bash
 codex plugin marketplace add TheMattHub/footprint
-codex plugin add footprint@footprint
+codex plugin add thirsty-tokens@thirsty-tokens
 ```
 
-Start Codex and trust the two hooks when it asks (or later, with `/hooks`). Then type `footprint`, without a slash, as your message: `footprint week`, `footprint evil`, `footprint report --open`. One hook counts tokens after each reply; the other recognizes these commands and answers before the model is called. Any other message goes through untouched.
+Start Codex and trust the two hooks when it asks (or later, with `/hooks`). Then type `thirsty`, without a slash, as your message: `thirsty week`, `thirsty evil`, `thirsty report --open`. One hook counts tokens after each reply; the other recognizes these commands and answers before the model is called. Any other message goes through untouched.
 
 ### Gemini CLI
 
@@ -55,47 +71,47 @@ Start Codex and trust the two hooks when it asks (or later, with `/hooks`). Then
 gemini extensions install https://github.com/TheMattHub/footprint
 ```
 
-Then use `/footprint`, `/footprint week`, `/footprint evil` and so on. Gemini CLI shows the answer under "Agent execution blocked", because blocking the prompt is how the hook answers without calling the model. The "This request failed" line after it is part of the same thing and harmless.
+Then use `/thirsty`, `/thirsty week`, `/thirsty evil` and so on. Gemini CLI shows the answer under "Agent execution blocked", because blocking the prompt is how the hook answers without calling the model. The "This request failed" line after it is part of the same thing and harmless.
 
-If you added Footprint's hook by hand before version 0.5, delete it from `~/.codex/hooks.json` or `~/.gemini/settings.json`, or every message may be handled twice.
+If you added the hook by hand before version 0.5, delete it from `~/.codex/hooks.json` or `~/.gemini/settings.json`, or every message may be handled twice.
 
-In both tools the messages are shown to you only, never to the model. [`tests/real_clis.py`](tests/real_clis.py) installs Footprint in the real Codex CLI and Gemini CLI on Windows, macOS and Linux and checks the counts against a fake model server. Reminders to start a new chat work in Claude Code only, and live roasts need the `claude` command.
+In both tools the messages are shown to you only, never to the model. [`tests/real_clis.py`](tests/real_clis.py) installs Thirsty Tokens in the real Codex CLI and Gemini CLI on Windows, macOS and Linux and checks the counts against a fake model server. Reminders to start a new chat work in Claude Code only, and live roasts need the `claude` command.
 
 ### Any other terminal
 
 ```bash
 git clone https://github.com/TheMattHub/footprint ~/footprint
-python3 ~/footprint/plugins/footprint today      # receipt; also week, month, report --open
+python3 ~/footprint/plugins/thirsty-tokens today      # receipt; also week, month, report --open
 ```
 
 On Windows, write `python` instead of `python3`.
 
 ### Chat apps and local models
 
-The Claude, ChatGPT and Gemini apps keep no token counts on your machine, so Footprint cannot see them. Team owners can use the team edition below with the Claude Team spend export; individuals can try [AI Wattch](https://github.com/AIWattch/AI-Wattch), a browser extension. Local models run on your own electricity and write no token logs; a plug-in power meter gives a truer number than any estimate.
+The Claude, ChatGPT and Gemini apps keep no token counts on your machine, so Thirsty Tokens cannot see them. Team owners can use the team edition below with the Claude Team spend export; individuals can try [AI Wattch](https://github.com/AIWattch/AI-Wattch), a browser extension. Local models run on your own electricity and write no token logs; a plug-in power meter gives a truer number than any estimate.
 
 ## Use
 
 | Command | What it does |
 | --- | --- |
-| `/footprint` or `/footprint today` | Receipt for today (also `week`, `month`) |
-| `/footprint report --open` | Local HTML report: 30 days, by model, receipt |
-| `/footprint evil` / `/footprint gentle` | Switch tone. Evil is opt-in and stays on your machine |
-| `/footprint mute` / `mute --week` / `unmute` | Silence the commentary |
-| `/footprint team <spend.csv> [--roast]` | Team page from the admin spend export (owners only) |
-| `/footprint team --api [--days 30]` | Team page live from the Enterprise Analytics API |
+| `/thirsty-tokens:thirsty` or `/thirsty-tokens:thirsty today` | Receipt for today (also `week`, `month`) |
+| `/thirsty-tokens:thirsty report --open` | Local HTML report: 30 days, by model, receipt |
+| `/thirsty-tokens:thirsty evil` / `/thirsty-tokens:thirsty gentle` | Switch tone. Evil is opt-in and stays on your machine |
+| `/thirsty-tokens:thirsty mute` / `mute --week` / `unmute` | Silence the commentary |
+| `/thirsty-tokens:thirsty team <spend.csv> [--roast]` | Team page from the admin spend export (owners only) |
+| `/thirsty-tokens:thirsty team --api [--days 30]` | Team page live from the Enterprise Analytics API |
 
-In Codex, type `footprint <command>` without the slash. In any terminal, run `python3 ~/footprint/plugins/footprint <command>` from a clone.
+In Codex, type `thirsty <command>` without the slash; in Gemini CLI, `/thirsty <command>`. In any terminal, run `python3 ~/footprint/plugins/thirsty-tokens <command>` from a clone.
 
 Milestone messages appear after a response when your day crosses 200 Wh, 500 Wh, 1 kWh and then every doubling (central estimate), so even a very heavy day brings about seven. They are shown to you and never enter the model's context. Each one comes from the auditor, whose face sours as the day gets heavier: 🧐 🤨 😤, or in evil mode 😠 😡 😈.
 
-**When to start a new chat.** An agent re-reads the whole conversation at every step, so a long chat makes everything in it dearer. When a Claude Code chat passes 150,000 tokens per step (then 300,000 and 600,000) and has grown to at least 2.5 times its starting size, the auditor says so, with both numbers, and suggests `/clear` if the task is done. At most three remarks per chat, computed on your machine for zero tokens. `/footprint tips off` stops them.
+**When to start a new chat.** An agent re-reads the whole conversation at every step, so a long chat makes everything in it dearer. When a Claude Code chat passes 150,000 tokens per step (then 300,000 and 600,000) and has grown to at least 2.5 times its starting size, the auditor says so, with both numbers, and suggests `/clear` if the task is done. At most three remarks per chat, computed on your machine for zero tokens. `/thirsty-tokens:thirsty tips off` stops them.
 
 ## Fancy mode and live roasts
 
 Both are off by default.
 
-**Fancy mode** (`/footprint fancy on`) plays a few seconds of pixel art at each milestone, with the auditor speaking the line. A forest grows and burns, a lake drains into a data centre, a mountain range loses its snow, a squirrel runs past with a leaking battery, or a polar bear's floe melts until it has to swim. It costs zero tokens: the scenes are drawn by code.
+**Fancy mode** (`/thirsty-tokens:thirsty fancy on`) plays a few seconds of pixel art at each milestone, with the auditor speaking the line. A forest grows and burns, a lake drains into a data centre, a mountain range loses its snow, a squirrel runs past with a leaking battery, or a polar bear's floe melts until it has to swim. It costs zero tokens: the scenes are drawn by code.
 
 ![The stage style: a polar bear drifts across the bottom of the editor](docs/stage.gif)
 
@@ -107,17 +123,17 @@ Both are off by default.
 | `fancy scene` | The same in a small frame. Click to close. | Windows, macOS, Linux |
 | `fancy editor` | No pop-up: the scene plays inside the app you work in, above the prompt in the Claude app or in the VS Code extension's panel. | Claude app, VS Code |
 
-`fancy on` picks the richest style your system can draw, `fancy off` stops it, and `/footprint popup bear --stage` previews one (scenes: `tree`, `lake`, `glacier`, `squirrel`, `bear`). `stage` finds the window Claude Code runs in, stays behind anything that covers it, and waits up to five minutes for you to come back to it. Pop-ups end by themselves after about ten seconds, take no keyboard focus, and stay away during presentations and full-screen games on Windows, over SSH and without a display. On macOS and Linux only the automated tests have run, so tell us how it looks there. `float` and `scene` need Python's tkinter, which most installs include (on Linux, `sudo apt install python3-tk`).
+`fancy on` picks the richest style your system can draw, `fancy off` stops it, and `/thirsty-tokens:thirsty popup bear --stage` previews one (scenes: `tree`, `lake`, `glacier`, `squirrel`, `bear`). `stage` finds the window Claude Code runs in, stays behind anything that covers it, and waits up to five minutes for you to come back to it. Pop-ups end by themselves after about ten seconds, take no keyboard focus, and stay away during presentations and full-screen games on Windows, over SSH and without a display. On macOS and Linux only the automated tests have run, so tell us how it looks there. `float` and `scene` need Python's tkinter, which most installs include (on Linux, `sudo apt install python3-tk`).
 
-**Live roasts** (`/footprint roast on`) replace the hand-written lines with fresh ones from the smallest Claude model, written about today's numbers. This is the one feature that spends tokens: about 1,300 per roast, well under 1 mL of water, and each roast says what it cost and is counted in your footprint. Each roast is written in the background after a milestone and shown at the next one, so it never slows a reply. Footprint's prompt holds only today's numbers and the tone, never your prompts, code or file names. Like any Claude Code call, it also carries Claude Code's own session context (your account email and basic environment info) to Anthropic. It needs the `claude` command; lines that break the pack rules below are dropped, and the hand-written packs take over.
+**Live roasts** (`/thirsty-tokens:thirsty roast on`) replace the hand-written lines with fresh ones from the smallest Claude model, written about today's numbers. This is the one feature that spends tokens: about 1,300 per roast, well under 1 mL of water, and each roast says what it cost and is counted in your footprint. Each roast is written in the background after a milestone and shown at the next one, so it never slows a reply. Thirsty Tokens' prompt holds only today's numbers and the tone, never your prompts, code or file names. Like any Claude Code call, it also carries Claude Code's own session context (your account email and basic environment info) to Anthropic. It needs the `claude` command; lines that break the pack rules below are dropped, and the hand-written packs take over.
 
 ### Claude desktop app
 
-In the Code tab of the Claude desktop app, the plugin shows today's water and CO2 above the prompt, so you need no status line there. With `/footprint fancy editor`, the milestone scene plays in the same place for a few seconds. Nothing extra to install: it is a small [mod](https://code.claude.com/docs/en/plugins/mods/overview) inside the plugin, which only reads the files the plugin writes to `~/.footprint`, so it adds no tokens and no network calls. It needs a local session and Claude Code 2.1.286 or later in the app. The line has been seen working in the app on Windows; the scene there and the Mac app are untested, so tell us how they look. Chat and Cowork are not covered.
+In the Code tab of the Claude desktop app, the plugin shows today's water and CO2 above the prompt, so you need no status line there. With `/thirsty-tokens:thirsty fancy editor`, the milestone scene plays in the same place for a few seconds. Nothing extra to install: it is a small [mod](https://code.claude.com/docs/en/plugins/mods/overview) inside the plugin, which only reads the files the plugin writes to `~/.footprint`, so it adds no tokens and no network calls. It needs a local session and Claude Code 2.1.286 or later in the app. The line has been seen working in the app on Windows; the scene there and the Mac app are untested, so tell us how they look. Chat and Cowork are not covered.
 
 ### VS Code extension
 
-The [vscode/](vscode/) folder holds an extension that shows Footprint inside the editor (it is called Thirsty Tokens): today's water and CO2 in the status bar, and the scene and the auditor's line in its own panel at each milestone, without taking the keyboard from you. It only reads the two files the plugin writes to `~/.footprint`, so it adds no tokens and no network calls. It needs the plugin, which does the counting; the plugin does not need it. The two never play the same scene twice: when a pop-up plays, the panel stays where it is. Until it is on the Marketplace, build it with `cd vscode && npx @vscode/vsce package` and install the `.vsix` with **Extensions: Install from VSIX...**.
+The [vscode/](vscode/) folder holds an extension that shows the same numbers inside the editor: today's water and CO2 in the status bar, and the scene and the auditor's line in its own panel at each milestone, without taking the keyboard from you. It only reads the two files the plugin writes to `~/.footprint`, so it adds no tokens and no network calls. It needs the plugin, which does the counting; the plugin does not need it. The two never play the same scene twice: when a pop-up plays, the panel stays where it is. Until it is on the Marketplace, build it with `cd vscode && npx @vscode/vsce package` and install the `.vsix` with **Extensions: Install from VSIX...**.
 
 ## Team edition
 
@@ -127,16 +143,16 @@ One anonymous page for the whole organization: total water, CO2e and energy, a l
 
 ```bash
 export FOOTPRINT_ANALYTICS_KEY=...   # read from the environment, never stored
-python3 ~/footprint/plugins/footprint team --api --days 30 --out /shared/footprint-team
+python3 ~/footprint/plugins/thirsty-tokens team --api --days 30 --out /shared/footprint-team
 ```
 
-It reads the last 30 complete days per person, product and model, with exact cache splits, so the estimate is tighter than from the export. It adds a water-per-day chart. Any day, product and model used by fewer than 5 people is left out of every number on the page (the totals are then a lower bound), so no small group can be singled out, not even by comparing one day's page with the next. The data refreshes about every 4 hours and lags about a day, so a daily schedule is enough: a cron line such as `0 7 * * * FOOTPRINT_ANALYTICS_KEY=... python3 ~/footprint/plugins/footprint team --api --out /shared/footprint-team`, or a Windows Task Scheduler task running the same command. The page reloads itself every hour when left open. Built from Anthropic's API reference and tested against synthetic responses; not yet run against a live Enterprise organization. The usage figures are complete on usage-based Enterprise plans.
+It reads the last 30 complete days per person, product and model, with exact cache splits, so the estimate is tighter than from the export. It adds a water-per-day chart. Any day, product and model used by fewer than 5 people is left out of every number on the page (the totals are then a lower bound), so no small group can be singled out, not even by comparing one day's page with the next. The data refreshes about every 4 hours and lags about a day, so a daily schedule is enough: a cron line such as `0 7 * * * FOOTPRINT_ANALYTICS_KEY=... python3 ~/footprint/plugins/thirsty-tokens team --api --out /shared/footprint-team`, or a Windows Task Scheduler task running the same command. The page reloads itself every hour when left open. Built from Anthropic's API reference and tested against synthetic responses; not yet run against a live Enterprise organization. The usage figures are complete on usage-based Enterprise plans.
 
-**Team (and Enterprise): from the spend export.** A Team plan has no usage API, so an Owner exports the spend report (claude.ai, Settings, Analytics, Export spend report) and runs `/footprint team spend.csv`. The export has no cache split, so a share of prompt tokens is assumed to be cache reads (see `csv_cache_read_share` in the factors). Each export adds a bar to the page's history. Export whole months: two overlapping exports (month-to-date on two different days) could be subtracted to reveal the days in between.
+**Team (and Enterprise): from the spend export.** A Team plan has no usage API, so an Owner exports the spend report (claude.ai, Settings, Analytics, Export spend report) and runs `/thirsty-tokens:thirsty team spend.csv`. The export has no cache split, so a share of prompt tokens is assumed to be cache reads (see `csv_cache_read_share` in the factors). Each export adds a bar to the page's history. Export whole months: two overlapping exports (month-to-date on two different days) could be subtracted to reveal the days in between.
 
 ## Tone packs
 
-400 lines ship in `plugins/footprint/packs/`: 100 gentle and 100 evil milestones, 40 + 40 daily status-line quips, 60 + 60 team lines. A shuffle bag shows every line once before any repeats. Evil escalates through the day in three tiers.
+400 lines ship in `plugins/thirsty-tokens/packs/`: 100 gentle and 100 evil milestones, 40 + 40 daily status-line quips, 60 + 60 team lines. A shuffle bag shows every line once before any repeats. Evil escalates through the day in three tiers.
 
 Shipped packs roast the usage, never the person: no identity, appearance or ability jokes, no death or self-harm lines. To make your own version harsher (or nicer), copy a pack to `~/.footprint/packs/<same path>` and edit it; your copy wins. Format: one line per message, `#` for comments, `[2]` or `[3]` prefix for evil tiers, placeholders like `{water_l}`, `{tree_days}`, `{espressos}` (see `footprint/core.py: values`).
 
@@ -144,7 +160,7 @@ Inside a company, send new lines to whoever maintains the repo. In public, open 
 
 ## Method
 
-Energy = Σ tokens × Wh per million tokens, by token type (input, output incl. thinking, cache write, cache read) and scaled by model family. CO2e and water = energy × grid intensity and water per kWh. Each number has low, central and high bands; low pairs with low throughout. All factors, with sources and reasoning, are in [`plugins/footprint/data/factors.json`](plugins/footprint/data/factors.json).
+Energy = Σ tokens × Wh per million tokens, by token type (input, output incl. thinking, cache write, cache read) and scaled by model family. CO2e and water = energy × grid intensity and water per kWh. Each number has low, central and high bands; low pairs with low throughout. All factors, with sources and reasoning, are in [`plugins/thirsty-tokens/data/factors.json`](plugins/thirsty-tokens/data/factors.json).
 
 | Token type | Wh per million tokens (low / central / high) |
 | --- | --- |
@@ -173,7 +189,7 @@ Ideas from [claude-carbon](https://github.com/gwittebolle/claude-carbon) (MIT), 
 
 ```bash
 python3 -m unittest discover tests      # standard library only
-claude --plugin-dir plugins/footprint   # try local changes
+claude --plugin-dir plugins/thirsty-tokens   # try local changes
 python3 tools/banner.py                 # rebuild docs/banner.svg after editing the scene
 python3 tools/scenes.py                 # rebuild the media folders after editing popup.py
 node vscode/test/smoke.js               # the extension against a fake VS Code
