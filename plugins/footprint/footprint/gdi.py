@@ -111,16 +111,16 @@ def host_window(folder=None):
 
     def look(hwnd, _):
         if user32.IsWindowVisible(hwnd):
-            title = ctypes.create_unicode_buffer(300)
+            title, kind = ctypes.create_unicode_buffer(300), ctypes.create_unicode_buffer(64)
             pid = wt.DWORD()
             if user32.GetWindowTextW(hwnd, title, 300):
                 user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
-                windows.append((hwnd, pid.value, title.value))
+                user32.GetClassNameW(hwnd, kind, 64)
+                windows.append((hwnd, pid.value, title.value, kind.value))
         return True
 
     user32.EnumWindows(ENUM(look), 0)
-    in_app = os.environ.get("CLAUDE_CODE_ENTRYPOINT") == "claude-desktop"
-    return stage.pick_window(windows, table, os.getpid(), folder, in_app) or user32.GetForegroundWindow()
+    return stage.pick_window(windows, table, os.getpid(), folder) or user32.GetForegroundWindow()
 
 
 # ---------------------------------------------------------------- drawing
