@@ -10,6 +10,7 @@ Windows, quartz.py on macOS. popup.py falls back to the "float" style elsewhere.
 """
 import functools
 import math
+import os
 import random
 import sys
 import time
@@ -484,6 +485,31 @@ def paper(w, h, u):
         off = min(3, abs(y - h // 2) // p)
         rows.append(row + edge * ((3 - off) * p) + none * (off * p))
     return b"".join(rows)
+
+
+# ---------------------------------------------------------------- which window (Windows)
+def pick_window(windows, processes, pid, folder=None):
+    """The window that process `pid` works in, or None. windows: (handle, pid, title, class), front to
+    back; processes: {pid: (parent pid, exe name)}. The nearest parent process with a window wins, and
+    `folder` (the project's name) in the title picks between the windows of one process.
+
+    Git Bash can cut that chain: a bash started from another bash hangs off a process that has already
+    ended. The Claude app says in the environment that it is the host, so its window is then found by
+    name. The class tells it from a console that runs the Claude Code command, also called claude.exe."""
+    def exe(p):
+        return processes.get(p, (0, ""))[1].lower()
+
+    chain = []
+    while pid in processes and pid not in chain:
+        chain.append(pid)
+        pid = processes[pid][0]
+    # Explorer starts most apps, but its windows are the desktop and folders, never a host.
+    found = [(chain.index(w[1]), w) for w in windows if w[1] in chain and exe(w[1]) != "explorer.exe"]
+    if not found and os.environ.get("CLAUDE_CODE_ENTRYPOINT") == "claude-desktop":
+        found = [(0, w) for w in windows if exe(w[1]) == "claude.exe" and w[3].startswith("Chrome_WidgetWin")]
+    if not found:
+        return None
+    return min(found, key=lambda f: (f[0], not (folder and folder in f[1][2])))[1][0]
 
 
 # ---------------------------------------------------------------- playing it

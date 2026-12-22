@@ -453,6 +453,30 @@ class TestFancy(Env):
         self.assertEqual(stage.typed(text, 0.5), 0)
         self.assertEqual(stage.typed(text, stage.duration(text) - 3), len(text))
 
+    def test_stage_finds_its_window_behind_another_app(self):
+        from footprint.stage import pick_window
+        # As measured on Windows 11: the app (10) owns the window, Claude Code (12) runs inside it.
+        procs = {1: (0, "explorer.exe"), 10: (1, "Claude.exe"), 11: (10, "Claude.exe"), 12: (11, "claude.exe"),
+                 13: (12, "bash.exe"), 14: (13, "python.exe"), 20: (1, "Code.exe"), 21: (20, "bash.exe"),
+                 22: (21, "python.exe"), 30: (999, "bash.exe"), 31: (30, "python.exe"), 50: (1, "claude.exe")}
+        chrome = "Chrome_WidgetWin_1"
+        windows = [("browser", 40, "News", chrome), ("other", 20, "notes - Code", chrome),
+                   ("code", 20, "footprint - Code", chrome), ("console", 50, "footprint", "ConsoleWindowClass"),
+                   ("claude", 10, "Fix a bug - Claude", chrome), ("desktop", 1, "Program Manager", "Progman")]
+        no_claude = [w for w in windows if w[0] != "claude"]
+        with mock.patch.dict(os.environ, {"CLAUDE_CODE_ENTRYPOINT": "claude-desktop"}):
+            self.assertEqual(pick_window(windows, procs, 14, "footprint"), "claude")
+            self.assertEqual(pick_window(windows, procs, 31, "footprint"), "claude")  # Git Bash cut the chain
+            self.assertEqual(pick_window(windows, procs, 22, "footprint"), "code")  # VS Code opened from the app
+            self.assertIsNone(pick_window(no_claude, procs, 14, "footprint"))  # app hidden: not the desktop
+            nested = {**procs, 20: (12, "Code.exe")}  # both own windows: the nearest parent wins
+            self.assertEqual(pick_window([("claude", 10, "footprint - Claude", chrome),
+                                          ("code", 20, "notes - Code", chrome)], nested, 22, "footprint"), "code")
+        with mock.patch.dict(os.environ, {"CLAUDE_CODE_ENTRYPOINT": "cli"}):
+            self.assertEqual(pick_window(windows, procs, 22, "footprint"), "code")
+            self.assertEqual(pick_window(windows, procs, 22), "other")  # no project name: the front one
+            self.assertIsNone(pick_window(windows, procs, 31, "footprint"))  # not in the app: no guess
+
     def test_only_the_newest_popup_stays(self):
         from footprint import popup
         os.makedirs(os.environ["FOOTPRINT_HOME"], exist_ok=True)

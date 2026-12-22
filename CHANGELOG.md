@@ -9,6 +9,7 @@ The plugin and the VS Code extension have their own version numbers. The extensi
   hash. An existing ledger is cleaned on the next run and keeps its counts.
 - The launcher moved from `bin/fp` to `scripts/fp`, because claude.ai refuses plugins with a `bin` folder.
 - The plugin folder has its own README, licence and icon.
+- `stage` and `glass` find the Claude app's window on Windows even when another app is in front.
 
 ## Plugin 0.4.0
 
