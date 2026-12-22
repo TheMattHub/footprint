@@ -3,6 +3,11 @@
 The plugin and the VS Code extension have their own version numbers. The extension's changes are in
 [vscode/CHANGELOG.md](vscode/CHANGELOG.md).
 
+## Plugin 0.7.0 (unreleased)
+
+- New on Windows: `/thirsty-tokens:thirsty watch` puts the auditor's face by the clock, with today's numbers
+  and the milestone scenes, whichever app you use and with no chat open.
+
 ## Plugin 0.6.0 (unreleased)
 
 - Footprint is now called Thirsty Tokens. The command is `/thirsty-tokens:thirsty` in Claude Code (type
