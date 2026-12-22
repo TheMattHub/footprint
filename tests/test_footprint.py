@@ -417,7 +417,7 @@ class TestHook(Env):
                      "thirsty team --api --days 30", "thirsty team spend.csv --roast", 'thirsty team "my spend.csv"',
                      "thirsty watch", "thirsty watch stop", "thirsty auditor", "thirsty auditor evil",
                      "thirsty auditor mute --week", "thirsty auditor tips off", "thirsty scenes", "thirsty scenes glass",
-                     "thirsty scenes preview bear stage", "thirsty display watch stop", "thirsty display"):
+                     "thirsty scenes preview bear stage", "thirsty scenes preview bear --stage", "thirsty team", "thirsty display watch stop", "thirsty display"):
             self.assertTrue(cli.TYPED_COMMAND.fullmatch(text), text)
 
     @unittest.skipUnless(shutil.which("node"), "needs Node")
@@ -870,6 +870,12 @@ class TestAnswer(Env):
         self.assertIn("Evil mode on", ask("auditor", "evil"))
         self.assertIn("The auditor is evil", ask("auditor"))  # typed alone it shows the options and changes nothing
         self.assertIn("There is no option 'loud'", ask("auditor", "loud"))
+        self.assertIn("Live roasts: off", ask("auditor", "roast"))  # which would cost tokens
+        self.assertIn("must be on or off", ask("auditor", "roast maybe"))
+        self.assertIn("There is no scene or style 'foo'", ask("scenes", "preview foo"))
+        self.assertIn("nope.csv", ask("team", "nope.csv"))
+        self.assertIn("There is no option", ask("auditor", "it's"))
+        self.assertIn("Gentle mode", ask("auditor", "Gentle"))
         ask("auditor", "mute --week")
         self.assertIn("muted until", ask("auditor"))
         self.assertIn("Fancy mode on", ask("scenes", "float"))

@@ -224,8 +224,16 @@ def cmd_answer(_args):
     plugin, _, name = (data.get("command_name") or "").partition(":")
     if plugin != "thirsty-tokens" or name not in SLASH:
         return
-    argv = SLASH[name] + split_args(data.get("command_args") or "")
-    print(json.dumps({"decision": "block", "reason": captured(data, argv),
+    text = data.get("command_args") or ""
+    try:
+        argv = split_args(text)
+    except ValueError:  # a quote left open
+        argv = text.split()
+    try:
+        reason = captured(data, SLASH[name] + argv)
+    except FileNotFoundError as e:  # a spend export that is not there
+        reason = f"{e.strerror}: {e.filename}"
+    print(json.dumps({"decision": "block", "reason": reason,
                       "hookSpecificOutput": {"hookEventName": "UserPromptExpansion", "suppressOriginalPrompt": True}}))
 
 
@@ -237,8 +245,8 @@ TYPED_COMMAND = re.compile(
     r"|(tips|roast)(\s+(on|off))?|statusline|watch(\s+stop)?"
     r"|auditor(\s+(gentle|evil|mute(\s+--(week|forever))?|unmute|(tips|roast)(\s+(on|off))?))?"
     r"|scenes(\s+(on|off|editor|stage|glass|float|scene"
-    r"|preview(\s+(tree|lake|glacier|squirrel|bear|papers))?(\s+(stage|glass|float|scene))?))?"
-    r"|display(\s+(watch(\s+stop)?|statusline))?|team\s+(--api|\S+\.csv|\"[^\"]+\.csv\")(\s+--.*)?))?", re.I)
+    r"|preview(\s+(tree|lake|glacier|squirrel|bear|papers))?(\s+(--)?(stage|glass|float|scene))?))?"
+    r"|display(\s+(watch(\s+stop)?|statusline))?|team|team\s+(--api|\S+\.csv|\"[^\"]+\.csv\")(\s+--.*)?))?", re.I)
 
 
 def cmd_prompt(args):
@@ -308,6 +316,7 @@ def cmd_report(args):
         w = report.summarize(days.get(d, {}), factors)["impact"]["water_l"]
         pts.append((d, w["low"], w["central"], w["high"]))
     s30 = report.summarize(ledger.totals(db, (date.today() - timedelta(days=29)).isoformat()), factors)
+    db.close()
     def energy_cell(e):
         return "not estimated" if e is None else "{:,.2f} kWh".format(e["central"] / 1000)
     rows = "".join(f"<tr><td>{report.html.escape(m)}</td><td>{n:,}</td><td>{energy_cell(e)}</td></tr>"
@@ -371,8 +380,15 @@ def cmd_fancy(args):
         style, "Fancy mode off. Text only, like a civilised auditor."))
 
 
+def switched_on(name, args):
+    choice = (args or ["on"])[0]
+    if choice not in ("on", "off"):
+        sys.exit(f"{name} must be on or off")
+    return choice == "on"
+
+
 def cmd_tips(args):
-    on = (args or ["on"])[0] != "off"
+    on = switched_on("tips", args)
     _set_config(tips=on)
     print("Tips on: the auditor says when a chat has grown long enough to /clear." if on
           else "Tips off. The auditor will watch in silence.")
@@ -380,7 +396,7 @@ def cmd_tips(args):
 
 def cmd_roast(args):
     from . import roast
-    on = (args or ["on"])[0] != "off"
+    on = switched_on("roast", args)
     if on and not roast.available():
         sys.exit("Live roasts need the claude command on your PATH.")
     _set_config(roast=on)
@@ -457,20 +473,28 @@ def on_off(value):
 
 
 def cmd_auditor(args):
+    args = [a.lower() for a in args]
+    if args in (["tips"], ["roast"]):
+        args = []  # no guess: roasts cost tokens
     cfg = read_config()
     state = (f"The auditor is {cfg['mode']}" + (f" and muted until end of {cfg['muted_until']}" if muted(cfg) else "")
              + f". Tips: {on_off(cfg['tips'])}. Live roasts: {on_off(cfg['roast'])}.")
     menu(args, state, {k: [k] for k in ("gentle", "evil", "mute", "unmute", "tips", "roast")},
          """  gentle, evil      the tone
-  mute, unmute      silence the messages for today; mute --week for seven days
+  mute, unmute      silence the messages for today; mute --week or --forever for longer
   tips on, off      a hint when a long chat is worth a /clear
   roast on, off     Claude writes each line, about 1,300 tokens each""")
 
 
 def cmd_scenes(args):
+    from . import popup
+    args = [a.lower() for a in args]
     styles = ("stage", "glass", "float", "scene")
     if args[:1] == ["preview"]:  # plain words here, dashes in the older popup command
         args = args[:1] + ["--" + a if a in styles else a for a in args[1:]]
+        wrong = [a for a in args[1:] if a not in popup.DRAW and a[2:] not in styles]
+        if wrong:
+            sys.exit(f"There is no scene or style '{wrong[0]}' to preview. Scenes: {', '.join(popup.DRAW)}. Styles: {', '.join(styles)}.")
     options = {k: ["fancy", k] for k in ("on", "off", "editor") + styles}
     options["preview"] = ["popup"]
     menu(args, f"Milestone scenes: {read_config()['fancy'] or 'off'}.", options,
@@ -484,11 +508,12 @@ def cmd_scenes(args):
 
 
 def cmd_display(args):
+    args = [a.lower() for a in args]
     menu(args, "Where today's numbers show, besides the Claude app.",
          {"watch": ["watch"], "statusline": ["setup-statusline"]},
          """  watch             the companion by the clock, with no chat open (Windows)
   watch stop        close it
-  statusline        add today's numbers to Claude Code's status line""")
+  statusline        today's numbers in the status line (Claude Code only)""")
 
 
 COMMANDS = {
