@@ -3,6 +3,15 @@
 The plugin and the VS Code extension have their own version numbers. The extension's changes are in
 [vscode/CHANGELOG.md](vscode/CHANGELOG.md).
 
+## Plugin 0.14.0 (unreleased)
+
+- Windows: the companion plays its scenes on the window of the app where your agent last replied, or else on the
+  Claude app's, instead of on whichever screen was in use. With no such window in view it uses that screen, as before.
+- Windows: choose where scenes play, under "Scenes play on" in the companion's menu or with `scenes screen app` and
+  `scenes screen 2`. Picking one in the menu plays a scene there. On a chosen screen, `stage` and `glass` play as `float`.
+- Windows: `float` and `scene` appear on the app your agent runs in, even when another window is in front.
+- If the companion is running, start it again after the update (`display watch`).
+
 ## Plugin 0.13.0 (unreleased)
 
 - Scenes have no daily limit and no minimum time between them any more: one plays at each milestone.

@@ -596,7 +596,7 @@ class TestHook(Env):
                      "thirsty fancy glass", "thirsty fancy off", "thirsty popup bear --stage", "thirsty tips off",
                      "thirsty team --api --days 30", "thirsty team spend.csv --roast", 'thirsty team "my spend.csv"',
                      "thirsty watch", "thirsty watch stop", "thirsty auditor", "thirsty auditor evil",
-                     "thirsty auditor mute --week", "thirsty auditor tips off", "thirsty scenes", "thirsty scenes glass", "thirsty scenes often", "thirsty scenes rare", "thirsty scenes normal",
+                     "thirsty auditor mute --week", "thirsty auditor tips off", "thirsty scenes", "thirsty scenes glass", "thirsty scenes often", "thirsty scenes rare", "thirsty scenes normal", "thirsty scenes screen", "thirsty scenes screen app", "thirsty scenes screen 2",
                      "thirsty scenes preview bear stage", "thirsty scenes preview bear --stage", "thirsty team", "thirsty display watch stop", "thirsty display"):
             self.assertTrue(cli.TYPED_COMMAND.fullmatch(text), text)
 
@@ -736,7 +736,7 @@ class TestFancy(Env):
         self.assertIn("/thirsty-tokens:scenes off", msg)
         self.assertEqual(len(plays), 1)
         self.assertIn("/thirsty-tokens:scenes off", plays[0][0][0])
-        self.assertEqual(plays[0][1]["style"], popup.best_style())
+        self.assertEqual(plays[0][0][4], popup.best_style())
         for name, count in (("m", 3), ("n", 9), ("o", 15), ("p", 20), ("q", 30), ("r", 40)):  # no limit
             msg, plays = self.first_hook(*(assistant_line(f"{name}{i}", out=100_000, cr=500_000) for i in range(count)))
             self.assertTrue(msg)
@@ -889,7 +889,7 @@ class TestFancy(Env):
         cli.captured({}, ["auditor", "evil"])
         with mock.patch.object(popup, "launch", return_value=True) as launch:
             cli.captured({}, ["scenes", "preview", "duck"])
-        self.assertEqual(launch.call_args[0][2:], ("evil", "duck", "float"))
+        self.assertEqual(launch.call_args[0][2:], ("evil", "duck", "float", None))
 
     def test_auditor_face_sours(self):
         from footprint import popup
@@ -924,28 +924,65 @@ class TestFancy(Env):
             self.assertIn(last["text"], json.loads(out.getvalue())["systemMessage"])
 
     @unittest.skipUnless(sys.platform.startswith("win"), "Windows screens")
-    def test_companion_scene_goes_to_the_screen_in_use(self):
-        from footprint import popup
-        left, top, right, bottom = popup.active_screen()
-        self.assertGreater(right - left, 400)
-        self.assertGreater(bottom - top, 300)
+    def test_windows_and_screens_can_be_found(self):
+        from footprint import gdi, popup
+        found = gdi.screens()
+        for left, top, right, bottom in found + [gdi.area("screen"), gdi.area("screen:1"), gdi.area("screen:99"), gdi.area("window:1")]:
+            self.assertGreater(right - left, 400)
+            self.assertGreater(bottom - top, 300)
+        self.assertEqual(gdi.area("screen:1"), found[0])
+        gdi.app_window(1)  # a window that is gone: looks for the Claude app without failing
+        hwnd = gdi.user32.CreateWindowExW(0, "Static", "Test", 0x90000000, 40, 30, 600, 400, None, None, None, None)
+        self.addCleanup(gdi.user32.DestroyWindow, hwnd)
+        self.assertEqual(gdi.app_window(hwnd), hwnd)
+        self.assertEqual(gdi.area(f"window:{hwnd}"), [40, 30, 640, 430])
+        self.assertEqual(popup.placement(f"window:{hwnd}", 364, 254, 1920, 1080), (640, 252, 152))
+        with mock.patch("sys.stdout", io.StringIO()) as out:
+            cli.main(["scenes", "screen", "1"])
+        self.assertIn("Screen 1 (main)", out.getvalue())
 
-    def test_companion_asks_for_the_screen_in_use(self):
+    def launched(self, *args, win=True):
         from footprint import popup
         with mock.patch.object(popup.subprocess, "Popen") as started, mock.patch.object(popup, "can_show", return_value=True), \
-                mock.patch.object(popup, "has_tk", return_value=True):
-            self.assertTrue(popup.launch("A line.", 1, "gentle", "bear", "float", on_screen=True))
-        self.assertEqual(json.loads(started.call_args[0][0][-1])["anchor"], "screen")
-        with mock.patch.object(popup, "active_screen", return_value=[1920, 0, 3840, 1040]):
-            self.assertEqual(popup.placement("screen", 364, 254, 1920, 1080), (3840, 3452, 762))
+                mock.patch.object(popup, "has_tk", return_value=True), mock.patch.object(popup, "presenting", return_value=False), \
+                mock.patch.object(popup, "ide_window", return_value=77), mock.patch.object(popup.sys, "platform", "win32" if win else "linux"):
+            self.assertTrue(popup.launch("A line.", 1, "gentle", "bear", *args))
+        spec = json.loads(started.call_args[0][0][-1])
+        return spec["style"], spec["anchor"], spec["hwnd"]
+
+    def test_scenes_go_to_the_app_or_the_chosen_screen(self):
+        from footprint import popup
+        self.assertEqual(self.launched("stage"), ("stage", "window:77", 77))
+        self.assertEqual(self.launched("float"), ("float", "window:77", None))
+        self.assertEqual(self.launched("glass", "screen:2"), ("float", "screen:2", None))
+        self.assertEqual(self.launched("scene", win=False), ("scene", None, None))
+        with mock.patch.object(popup, "from_gdi", return_value=[1920, 0, 3840, 1040]):
+            self.assertEqual(popup.placement("screen:2", 364, 254, 1920, 1080), (3840, 3452, 762))
+
+    def test_choosing_a_screen(self):
+        from footprint import popup
+        found = [[0, 0, 1920, 1040], [-1920, 0, 0, 1040], [0, -1080, 1920, 0], [1920, 0, 3840, 1040]]
+        self.assertEqual(popup.screen_names(found), ["Screen 1 (main)", "Screen 2 (left)", "Screen 3 (above)", "Screen 4 (right)"])
+        with mock.patch.object(popup, "from_gdi", return_value=found):
+            self.assertIn("Screen 2 (left)", cli.captured({}, ["scenes", "screen", "2"]))
+            self.assertEqual(cli.read_config()["screen"], 2)
+            self.assertIn("There is no screen '9'", cli.captured({}, ["scenes", "screen", "9"]))
+            self.assertIn("Scenes play on screen 2.", cli.captured({}, ["scenes", "screen"]))
+            cli.captured({}, ["scenes", "screen", "app"])
+            self.assertEqual(cli.read_config()["screen"], "app")
+        with mock.patch.object(popup, "from_gdi", return_value=None):
+            self.assertIn("Windows for now", cli.captured({}, ["scenes", "screen", "2"]))
+            self.assertEqual(cli.read_config()["screen"], "app")
 
     def test_popup_follows_the_ide_window(self):
         from footprint import popup
         # IDE on a second screen to the left of the main one: bottom-right corner of the IDE.
-        self.assertEqual(popup.placement([-1920, 0, 0, 1040], 364, 254, 1920, 1080), (0, -388, 762))
+        with mock.patch.object(popup, "from_gdi", return_value=[-1920, 0, 0, 1040]):
+            self.assertEqual(popup.placement("window:77", 364, 254, 1920, 1080), (0, -388, 762))
         # No anchor, or a window too small to hold it: bottom right of the main screen.
         self.assertEqual(popup.placement(None, 364, 254, 1920, 1080), (1920, 1532, 754))
-        self.assertEqual(popup.placement([0, 0, 300, 200], 364, 254, 1920, 1080), (1920, 1532, 754))
+        with mock.patch.object(popup, "from_gdi", return_value=[0, 0, 300, 200]):
+            self.assertEqual(popup.placement("window:77", 364, 254, 1920, 1080), (1920, 1532, 754))
 
     def test_stage_scenes_fill_the_window_and_move(self):
         from footprint import popup, stage
@@ -1145,19 +1182,19 @@ class TestWatch(Env):
         with mock.patch.object(popup, "idle_seconds", side_effect=[300, 301, 302, 0, 0]), \
                 mock.patch.object(popup, "user_state", side_effect=[1, 5, 5]), \
                 mock.patch.object(popup.time, "sleep") as sleep, mock.patch.object(popup, "show") as show:
-            popup.main(['{"anchor": [0, 0, 900, 900]}'])
+            popup.main(['{"anchor": "window:77"}'])
         # Two seconds of idling, one more behind the lock screen, then a moment to look up.
         self.assertEqual([c[0][0] for c in sleep.call_args_list], [1, 1, 1, 2])
-        show.assert_called_once_with(anchor="screen")
+        show.assert_called_once_with(anchor="window:77")
 
     def test_scene_plays_at_once_when_someone_is_there(self):
         from footprint import popup
         with mock.patch.object(popup, "idle_seconds", return_value=5), \
                 mock.patch.object(popup, "user_state", return_value=5), \
                 mock.patch.object(popup.time, "sleep") as sleep, mock.patch.object(popup, "show") as show:
-            popup.main(['{"anchor": [0, 0, 900, 900]}'])
+            popup.main(['{"anchor": "window:77"}'])
         sleep.assert_not_called()
-        show.assert_called_once_with(anchor=[0, 0, 900, 900])
+        show.assert_called_once_with(anchor="window:77")
 
     def test_waiting_scene_gives_way_to_a_newer_one(self):
         from footprint import popup
@@ -1187,6 +1224,24 @@ class TestWatch(Env):
             popup.main(["{}"])
         with open(os.path.join(os.environ["FOOTPRINT_HOME"], "error.log"), encoding="utf-8") as f:
             self.assertIn("no window", f.read())
+
+    def test_companion_plays_where_the_agent_replied(self):
+        from footprint import popup, watch
+        stdin = mock.patch("sys.stdin", io.StringIO(json.dumps({"transcript_path": self.transcript})))
+        self.write("a", 1)
+        with stdin, mock.patch.object(watch, "running", return_value=True), mock.patch("sys.stdout", io.StringIO()), \
+                mock.patch.object(popup, "from_gdi", return_value=4242) as gdi:
+            cli.main(["hook"])
+        self.assertEqual(gdi.call_args[0][0], "own_window")
+        w = watch.Watch()
+        for found, screen, anchor in ((4242, "app", "window:4242"), (None, "app", "screen"), (4242, 2, "screen:2")):
+            cli._set_config(screen=screen)
+            with mock.patch.object(popup, "from_gdi", return_value=found) as gdi, mock.patch.object(popup, "launch") as launch, \
+                    mock.patch.object(popup.sys, "platform", "win32"):
+                w.play("A line.")
+            self.assertEqual(launch.call_args[0][-1], anchor)
+            if screen == "app":
+                gdi.assert_called_once_with("app_window", 4242)
 
     def test_hook_leaves_the_scene_to_a_running_companion(self):
         from footprint import popup, watch
@@ -1236,6 +1291,14 @@ class TestWatch(Env):
             t.choose(tray.EVIL)
             t.choose(tray.MUTE)
         self.assertEqual((t.state.mode, t.state.muted), ("evil", True))
+        with mock.patch("sys.stdout", io.StringIO()), mock.patch.object(t.state, "play") as play:
+            t.choose(tray.ON_APP + 1)
+            self.assertEqual(cli.read_config()["screen"], 1)
+            t.choose(tray.ON_APP)
+        self.assertEqual((cli.read_config()["screen"], play.call_count), ("app", 2))
+        with mock.patch.object(tray.user32, "TrackPopupMenu", return_value=0) as shown:
+            t.menu()  # built and closed without a choice
+        shown.assert_called_once()
         self.assertTrue(tray.stop(watch.name()))
         t.run()  # sees the close message, removes the icon and returns
         self.assertFalse(watch.running())
@@ -1381,7 +1444,7 @@ class TestAnswer(Env):
         self.assertIn("Milestone scenes: float", ask("scenes"))
         with mock.patch("footprint.popup.launch", return_value=True) as launch:
             self.assertIn("Playing 'bear' (scene)", ask("scenes", "preview bear scene"))
-        self.assertEqual(launch.call_args[0][3:], ("bear", "scene"))
+        self.assertEqual(launch.call_args[0][3:], ("bear", "scene", None))
         with mock.patch("footprint.watch.main") as watch:
             ask("display", "watch stop")
         watch.assert_called_once_with(["stop"])

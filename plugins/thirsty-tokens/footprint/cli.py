@@ -17,7 +17,7 @@ from datetime import date, datetime, timedelta
 
 from . import core, ledger, messages, prices, report
 
-DEFAULT_CONFIG = {"mode": "gentle", "muted_until": None, "step_wh": 200, "pace": "normal", "fancy": False, "roast": False, "tips": True}
+DEFAULT_CONFIG = {"mode": "gentle", "muted_until": None, "step_wh": 200, "pace": "normal", "fancy": False, "screen": "app", "roast": False, "tips": True}
 POPUPS = ("stage", "glass", "scene", "float")  # the fancy styles that open a window of their own
 SPARK = "▁▂▃▄▅▆▇█"
 
@@ -181,6 +181,10 @@ def cmd_hook(args):
         if in_cloud() and not s["tokens"]:
             return  # every cloud chat starts on a new machine: the first message would come in each one
         write_status(status_text(db, factors, cfg, s))
+        if watch.running():  # it has no app of its own: this is where its scenes belong
+            window = popup.from_gdi("own_window", popup.project())
+            if window:
+                ledger.kv_set(db, "agent_window", window)
         if muted(cfg):
             return
         intro, welcome, cmd = None, False, TYPED.get((args or ["claude"])[0], TYPED["claude"])
@@ -226,7 +230,7 @@ def cmd_hook(args):
     print(json.dumps({"systemMessage": "\n".join(lines)}))
     sys.stdout.flush()  # the text first; the pop-up is extra and must never delay or replace it
     if welcome:
-        popup.launch(WELCOME.format(cmd=cmd), 1, cfg["mode"], "lake", style=style)
+        popup.launch(WELCOME.format(cmd=cmd), 1, cfg["mode"], "lake", style, popup.chosen_screen(cfg))
     if msg or tip:
         # Both at once is rare, and only one can be played: the advice is the one worth acting on.
         text, scene = (tip, popup.ADVICE) if tip else (msg, popup.pick_scene(day))
@@ -234,7 +238,7 @@ def cmd_hook(args):
         # The companion sees milestones by itself, but not advice.
         # The welcome scene is playing now, so a message that comes with it has none of its own.
         started = welcome or companion or style in POPUPS and popup.launch(
-            text, day, cfg["mode"], scene, style=style)
+            text, day, cfg["mode"], scene, style, popup.chosen_screen(cfg))
         write_milestone(text, day, cfg["mode"], scene, bool(started), style)
     if msg and cfg["roast"]:
         roast.launch(cfg["mode"], day)  # written now, shown at the next milestone
@@ -294,7 +298,7 @@ TYPED_COMMAND = re.compile(
     r"|popup(\s+(tree|lake|glacier|squirrel|bear|duck|papers))?(\s+--(stage|glass|float|scene))?"
     r"|(tips|roast)(\s+(on|off))?|statusline|watch(\s+stop)?"
     r"|auditor(\s+(gentle|evil|mute(\s+--(week|forever))?|unmute|(tips|roast)(\s+(on|off))?))?"
-    r"|scenes(\s+(on|off|often|normal|rare|editor|stage|glass|float|scene"
+    r"|scenes(\s+(on|off|often|normal|rare|screen(\s+(app|\d+))?|editor|stage|glass|float|scene"
     r"|preview(\s+(tree|lake|glacier|squirrel|bear|duck|papers))?(\s+(--)?(stage|glass|float|scene))?))?"
     r"|display(\s+(watch(\s+stop)?|statusline))?|team|team\s+(--api|\S+\.csv|\"[^\"]+\.csv\")(\s+--.*)?))?", re.I)
 
@@ -555,6 +559,26 @@ def cmd_pace(args):
           + ("" if cfg["fancy"] else " Pop-up scenes are off; scenes on adds them to the messages."))
 
 
+def cmd_screen(args):
+    from . import popup
+    names = popup.screen_names(popup.from_gdi("screens") or [])
+    if not names:
+        sys.exit("Choosing a screen works on Windows for now. Here scenes play on the app you work in.")
+    choice = args[0] if args else None
+    if choice == "app":
+        _set_config(screen="app")
+        print("Scenes play on the app you work in, such as Claude. When none is in view, on the screen you are using.")
+    elif choice and choice.isdigit() and 1 <= int(choice) <= len(names):
+        _set_config(screen=int(choice))
+        print(f"{names[int(choice) - 1]}: scenes play in its corner, without a background. scenes screen app goes back to the app you work in.")
+    else:
+        now = read_config()["screen"]
+        print((f"There is no screen '{choice}'.\n" if choice else "")
+              + f"Scenes play on {'the app you work in' if now == 'app' else f'screen {now}'}.\nAdd one of these after the command:\n"
+              + "  screen app        the app you work in, such as Claude\n"
+              + "\n".join(f"  screen {i + 1}          {n}" for i, n in enumerate(names)))
+
+
 def switched_on(name, args):
     choice = (args or ["on"])[0]
     if choice not in ("on", "off"):
@@ -679,11 +703,12 @@ def cmd_scenes(args):
         if wrong:
             sys.exit(f"There is no scene or style '{wrong[0]}' to preview. Scenes: {', '.join(popup.DRAW)}. Styles: {', '.join(styles)}.")
     options = {k: ["fancy", k] for k in ("on", "off", "editor") + styles}
-    options.update({k: ["pace", k] for k in PACES}, preview=["popup"])
+    options.update({k: ["pace", k] for k in PACES}, preview=["popup"], screen=["screen"])
     cfg = read_config()
     state = popup.best_style() if cfg["fancy"] == "auto" else cfg["fancy"] or "off"
     menu(args, f"Milestone scenes: {state}. Pace: {cfg['pace']} ({milestones_text(cfg)}...).", options,
          """  on, off           on: in the best style here
+  screen app        play on the app you work in; or on screen 1, 2 (Windows)
   often, rare       more or fewer milestones, so scenes and messages; or normal
   stage             along the bottom of the window (Windows; new on macOS)
   glass             stage, and the water bends the text under it (Windows)
@@ -706,7 +731,7 @@ COMMANDS = {
     "auditor": cmd_auditor, "scenes": cmd_scenes, "display": cmd_display,
     "hook": cmd_hook, "answer": cmd_answer, "prompt": cmd_prompt, "receipt": cmd_receipt, "report": cmd_report, "mode": cmd_mode,
     "mute": cmd_mute, "unmute": cmd_unmute, "setup-statusline": cmd_setup_statusline, "team": cmd_team,
-    "fancy": cmd_fancy, "pace": cmd_pace, "popup": cmd_popup, "tips": cmd_tips, "roast": cmd_roast, "roast-prepare": cmd_roast_prepare,
+    "fancy": cmd_fancy, "pace": cmd_pace, "screen": cmd_screen, "popup": cmd_popup, "tips": cmd_tips, "roast": cmd_roast, "roast-prepare": cmd_roast_prepare,
     "watch": cmd_watch, "project": cmd_project,
 }
 ALIASES = {"evil": ["mode", "evil"], "gentle": ["mode", "gentle"], "statusline": ["setup-statusline"],

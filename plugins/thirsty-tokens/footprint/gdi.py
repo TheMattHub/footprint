@@ -104,10 +104,9 @@ def processes():
     return table
 
 
-def host_window(folder=None):
-    """The window of the app, IDE or terminal this process runs in, even when another one is in front
-    (stage.pick_window decides), else the window in front."""
-    table, windows = processes(), []
+def titled_windows():
+    """(handle, pid, title, class) of every visible window with a title, front to back."""
+    windows = []
 
     def look(hwnd, _):
         if user32.IsWindowVisible(hwnd):
@@ -120,7 +119,81 @@ def host_window(folder=None):
         return True
 
     user32.EnumWindows(ENUM(look), 0)
-    return stage.pick_window(windows, table, os.getpid(), folder) or user32.GetForegroundWindow()
+    return windows
+
+
+def own_window(folder=None):
+    """The window of the app, IDE or terminal this process runs in, even when another one is in front
+    (stage.pick_window decides), or None."""
+    return stage.pick_window(titled_windows(), processes(), os.getpid(), folder)
+
+
+def host_window(folder=None):
+    """own_window, else the window in front."""
+    return own_window(folder) or user32.GetForegroundWindow()
+
+
+def on_view(hwnd):
+    return bool(hwnd and user32.IsWindowVisible(hwnd) and not user32.IsIconic(hwnd))
+
+
+def app_window(last=None):
+    """The window of the agent in use: `last`, where one replied last, else the Claude app's, else None."""
+    if on_view(last):
+        return last
+    return next((w[0] for w in stage.claude_windows(titled_windows(), processes()) if on_view(w[0])), None)
+
+
+# ---------------------------------------------------------------- which screen
+class MonitorInfo(ctypes.Structure):
+    _fields_ = [("size", wt.DWORD), ("screen", wt.RECT), ("work", wt.RECT), ("flags", wt.DWORD)]
+
+
+MONITORS = ctypes.WINFUNCTYPE(wt.BOOL, wt.HANDLE, wt.HDC, ctypes.POINTER(wt.RECT), wt.LPARAM)
+declare(user32, "MonitorFromWindow", wt.HANDLE, wt.HWND, wt.DWORD)
+declare(user32, "GetMonitorInfoW", wt.BOOL, wt.HANDLE, ctypes.POINTER(MonitorInfo))
+declare(user32, "EnumDisplayMonitors", wt.BOOL, wt.HDC, ctypes.POINTER(wt.RECT), MONITORS, wt.LPARAM)
+declare(user32, "GetWindowRect", wt.BOOL, wt.HWND, ctypes.POINTER(wt.RECT))
+
+
+def sides(r):
+    return [r.left, r.top, r.right, r.bottom]
+
+
+def monitor(handle):
+    """(is it the main one, [left, top, right, bottom] without the taskbar)"""
+    info = MonitorInfo(size=ctypes.sizeof(MonitorInfo))
+    if not user32.GetMonitorInfoW(handle, ctypes.byref(info)):
+        raise OSError("no monitor")
+    return bool(info.flags & 1), sides(info.work)
+
+
+def screens():
+    """Every screen as [left, top, right, bottom]: the main one first, then from left to right. The user's
+    screen numbers follow this order."""
+    handles = []
+    user32.EnumDisplayMonitors(None, None, MONITORS(lambda m, *_: handles.append(m) or True), 0)
+    return [area for _, area in sorted((monitor(m) for m in handles), key=lambda m: (not m[0], m[1]))]
+
+
+def area(anchor):
+    """[left, top, right, bottom] for "screen:2", "window:<handle>" or "screen", the screen in use; the last
+    also when the wanted one is gone. For the process that draws: another may count pixels differently on a
+    scaled screen."""
+    kind, _, n = anchor.partition(":")
+    if kind == "window" and on_view(int(n)):
+        r, (_, work) = wt.RECT(), monitor(user32.MonitorFromWindow(int(n), 2))
+        if user32.GetWindowRect(int(n), ctypes.byref(r)):
+            left, top, right, bottom = sides(r)
+            seen = [max(left, work[0]), max(top, work[1]), min(right, work[2]), min(bottom, work[3])]
+            if seen[2] - seen[0] >= 420 and seen[3] - seen[1] >= 310:  # room for a scene
+                return seen
+        return work
+    if kind == "screen" and n:
+        found = screens()
+        if int(n) <= len(found):
+            return found[int(n) - 1]
+    return monitor(user32.MonitorFromWindow(user32.GetForegroundWindow(), 1))[1]
 
 
 # ---------------------------------------------------------------- drawing
