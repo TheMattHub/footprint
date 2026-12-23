@@ -26,6 +26,8 @@ Owner role: claude.ai → **Organization settings → Claude Code → Managed se
 }
 ```
 
+If you registered it before under the key `thirsty-tokens`, its former name, leave that key as it is: colleagues' copies move over by themselves, and a second key would offer them a second copy.
+
 Every colleague now sees Footprint AI in `/plugin` and installs it with one click (or `claude plugin install footprint@footprint`), then runs `/footprint:display statusline` once.
 
 **Do not** also add `"enabledPlugins": { "footprint@footprint": true }`. That installs it on every machine and users cannot turn it off. An employer-distributed tool that measures each person's activity is exactly what Article 4 of the Statuto dei Lavoratori looks at, whatever the tool is called. Keeping the personal plugin voluntary, local and invisible to the employer is what keeps it a toy.
