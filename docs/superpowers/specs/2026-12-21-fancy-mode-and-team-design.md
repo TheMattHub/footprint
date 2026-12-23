@@ -84,7 +84,7 @@ Standard library only; Python 3.8+. The hook prints at most one `systemMessage` 
 
 ## 6. Useful, calm, pretty (built 2026-12-22, second round)
 
-- **Growing milestones.** 1, 2.5 and 5 times 200 Wh, then every doubling. On one month of real use this turns 20 to 106 messages a day into 4 to 7.
+- **Growing milestones.** 1, 2.5 and 5 times 200 Wh, then every doubling. On one month of real use this turns 20 to 106 messages a day into 4 to 7. Since 0.13.0 the gaps grow by 500 Wh each time instead of doubling, so that a heavier day shows more: 5 to 10 on the same days. `scenes often` and `scenes rare` divide or multiply every amount by four; the auditor's mood follows the energy, not the count.
 - **Advice.** The Stop hook compares what the chat reads per step now with what it read at first, from the two ends of the session log (about 3 ms). In 69 real sessions a chat began near 57k tokens per step and the median step of long ones read 200k to 300k. Levels 150k, 300k, 600k; growth of at least 2.5; one remark per level per chat. It plays its own scene, a pile of paper that gets swept away. Claude Code only: the other tools log context differently.
 - **Glass.** Refraction needs the pixels behind the overlay. A thread copies them (75 ms of waiting per copy, no CPU time); the overlay is excluded from its own copy with SetWindowDisplayAffinity, which also hides it from screenshots. Opt-in for both reasons.
 - **macOS.** `quartz.py` draws the same scenes with CoreGraphics. No Mac at hand: GitHub's runner checks that a window opens and the pixels are right. `fancy on` stays with `float` there until someone has watched it.

@@ -50,8 +50,8 @@ In Claude Code (in Codex type `thirsty`, in Gemini CLI `/thirsty`):
   - `auditor roast on` runs `claude -p` with today's numbers to write a fresh line, about 1,300 tokens each.
   - `team --api` reads the Claude Enterprise Analytics API with a key the organization's owner provides. The
     key is never stored.
-- **Scenes** open a small pixel-art window: one after your first reply, then at most five a day. `scenes off` stops
-  them, `scenes on` plays one at every milestone. Only the `glass` style copies a strip of the
+- **Scenes** open a small pixel-art window: one after your first reply, then one at each milestone.
+  `scenes off` stops them, `scenes rare` and `scenes often` change how many come. Only the `glass` style copies a strip of the
   screen, in memory, to bend the picture; it is never saved or sent.
 - **`display statusline`** edits `~/.claude/settings.json`, and only when you have no status line yet.
 

@@ -1,4 +1,4 @@
-# Gentle milestones. Shown when today's usage crosses another step (200 Wh, 500 Wh, 1 kWh, then every doubling; central estimate).
+# Gentle milestones. Shown when today's usage crosses another step (200 Wh, 500 Wh, 1 kWh, then at growing gaps; central estimate).
 # Placeholders: {water_l} {bottles} {espressos} {showers} {tree_days} {kwh} {wh} {co2_g} {km_car} {tokens_m}
 # Rule: tease the quantity, never the person. One line per message; '#' lines are comments.
 Milestone: {espressos} espressos' worth of water evaporated today. Italy forgives you.
