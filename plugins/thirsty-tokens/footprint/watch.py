@@ -71,8 +71,16 @@ class Watch:
         return line
 
     def play(self, line):
-        """A scene in the corner of the screen, whatever is in front."""
-        popup.launch(line, self.tier, self.mode, popup.pick_scene(self.tier), "float", on_screen=True)
+        """A scene in the corner of the screen the user chose, else of the app where an agent last replied or
+        the Claude app, else of the screen in use."""
+        db = ledger.connect()
+        cfg, last = cli.config(db), ledger.kv_get(db, "agent_window")
+        db.close()
+        anchor = popup.chosen_screen(cfg)
+        if not anchor:
+            window = popup.from_gdi("app_window", last)
+            anchor = f"window:{window}" if window else "screen"
+        popup.launch(line, self.tier, self.mode, popup.pick_scene(self.tier), "float", anchor)
 
 
 def main(args):

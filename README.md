@@ -111,7 +111,7 @@ The Claude, ChatGPT and Gemini apps keep no token counts on your machine, so Thi
 | `/thirsty-tokens:thirsty` | Receipt for today; add `week` or `month` for longer |
 | `/thirsty-tokens:report` | Opens a local 30-day report: by day, by model, receipt |
 | `/thirsty-tokens:auditor` | The messages: `evil` or `gentle` (evil is opt-in and stays on your machine), `mute` (no jokes and no scenes; the numbers stay), `mute --week`, `unmute`, `tips on`/`off`, `roast on`/`off` |
-| `/thirsty-tokens:scenes` | The pixel art: `on`, `off`, `often`, `rare`, `normal`, a style, or `preview bear` |
+| `/thirsty-tokens:scenes` | The pixel art: `on`, `off`, `often`, `rare`, `normal`, a style, `screen 2` (where, on Windows), or `preview bear` |
 | `/thirsty-tokens:display` | Where the numbers show: `watch`, `watch stop` (Windows), `statusline` |
 | `/thirsty-tokens:team` | Team page, for owners: `spend.csv` from the admin export, or `--api [--days 30]` from the Enterprise Analytics API; add `--roast` for the roast line |
 
@@ -143,7 +143,7 @@ Milestone messages appear after a response when your day crosses 200 Wh, 500 Wh,
 
 ### By the clock (Windows)
 
-`/thirsty-tokens:display watch` puts the auditor's face in the notification area, so you need no IDE and no open chat. Point at it for today's water and CO2; click it for the 30-day report, a scene, evil mode, mute and quit. Windows may first hide it behind the `^` arrow, so a notification points to it at each start. To keep it in view, drag it from there to beside the clock, next to the Wi-Fi and volume icons (not among the app buttons). It counts every tool's logs every 15 seconds and costs zero tokens. At a milestone, the scene plays in the corner of the screen you are working on, and the first start of the day plays one for the milestones already passed; while it runs, the chat leaves milestone scenes to it, so nothing plays twice. A scene that comes while you are away from the keyboard waits until you are back. `watch stop` closes it. It does not start with Windows, and after a plugin update, run `watch` again to restart it with the new version. New, so tell us how it looks.
+`/thirsty-tokens:display watch` puts the auditor's face in the notification area, so you need no IDE and no open chat. Point at it for today's water and CO2; click it for the 30-day report, a scene, where scenes play, evil mode, mute and quit. Windows may first hide it behind the `^` arrow, so a notification points to it at each start. To keep it in view, drag it from there to beside the clock, next to the Wi-Fi and volume icons (not among the app buttons). It counts every tool's logs every 15 seconds and costs zero tokens. At a milestone, the scene plays in the corner of the app where your agent last replied, else of the Claude app, else (none in view) of the screen you are using. To pick a screen instead, use "Scenes play on" in the menu, or `/thirsty-tokens:scenes screen 2`; `scenes screen app` goes back. The first start of the day plays one for the milestones already passed; while it runs, the chat leaves milestone scenes to it, so nothing plays twice. A scene that comes while you are away from the keyboard waits until you are back. `watch stop` closes it. It does not start with Windows, and after a plugin update, run `watch` again to restart it with the new version. New, so tell us how it looks.
 
 ### Claude desktop app
 

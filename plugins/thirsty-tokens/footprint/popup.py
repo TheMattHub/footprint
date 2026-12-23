@@ -368,53 +368,37 @@ def can_play():
             and (sys.platform.startswith("win") or has_tk()))
 
 
-def active_window():
-    """(left, top, right, bottom) of the window in front, read when the hook fires: that is the
-    IDE or terminal that just showed the reply. Windows only (ctypes); None elsewhere or on error."""
+def from_gdi(name, *args):
+    """What gdi.py says about windows and screens; None on other systems and on any error."""
     if not sys.platform.startswith("win"):
         return None
     try:
-        import ctypes
-        from ctypes import wintypes
-        user32 = ctypes.windll.user32
-        hwnd = user32.GetForegroundWindow()
-        rect = wintypes.RECT()
-        if not hwnd or user32.IsIconic(hwnd) or not user32.GetWindowRect(hwnd, ctypes.byref(rect)):
-            return None
-        return [rect.left, rect.top, rect.right, rect.bottom]
+        from . import gdi
+        return getattr(gdi, name)(*args)
     except Exception:
         return None
 
 
-def active_screen():
-    """(left, top, right, bottom), without the taskbar, of the screen the window in front is on. Read by the
-    pop-up itself, as another process may count pixels differently on a scaled screen. Windows only."""
-    if not sys.platform.startswith("win"):
-        return None
-    try:
-        import ctypes
-        from ctypes import wintypes
+def project():
+    return os.path.basename((os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()).rstrip("/\\"))
 
-        class Info(ctypes.Structure):
-            _fields_ = [("size", wintypes.DWORD), ("screen", wintypes.RECT), ("work", wintypes.RECT), ("flags", wintypes.DWORD)]
 
-        user32 = ctypes.WinDLL("user32")
-        user32.GetForegroundWindow.restype = wintypes.HWND
-        user32.MonitorFromWindow.restype, user32.MonitorFromWindow.argtypes = wintypes.HANDLE, (wintypes.HWND, wintypes.DWORD)
-        user32.GetMonitorInfoW.argtypes = (wintypes.HANDLE, ctypes.POINTER(Info))
-        info = Info(size=ctypes.sizeof(Info))
-        if not user32.GetMonitorInfoW(user32.MonitorFromWindow(user32.GetForegroundWindow(), 1), ctypes.byref(info)):
-            return None
-        return [info.work.left, info.work.top, info.work.right, info.work.bottom]
-    except Exception:
-        return None
+def chosen_screen(cfg):
+    """The anchor for a screen the user picked, or None: then scenes play on the app they work in."""
+    return f"screen:{cfg['screen']}" if cfg["screen"] != "app" and sys.platform.startswith("win") else None
+
+
+def screen_names(found):
+    """What to call each screen of gdi.screens()."""
+    def side(s, main):
+        return ("right" if s[0] >= main[2] else "left" if s[2] <= main[0] else "above" if s[1] < main[1] else "below")
+    return [f"Screen {i + 1} ({side(s, found[0]) if i else 'main'})" for i, s in enumerate(found)]
 
 
 def placement(anchor, ww, wh, screen_w, screen_h):
-    """(x_start, x_end, y): slide in from the anchor window's right edge to its bottom-right corner,
-    or the main screen's when there is no usable anchor (unreadable, minimised or too small)."""
-    if anchor == "screen":
-        anchor = active_screen()
+    """(x_start, x_end, y): slide in from the right edge of the anchor (see gdi.area) to its bottom-right
+    corner, or the main screen's when there is none."""
+    anchor = from_gdi("area", anchor) if anchor else None
     if anchor:
         left, top, right, bottom = anchor
         if right - left >= ww + 48 and bottom - top >= wh + 48:
@@ -479,7 +463,6 @@ def wait_for_person(spec, limit=3 * 3600):
         if not current() or time.time() > end:
             return False
         time.sleep(1)
-    spec["anchor"] = "screen"  # windows and monitors may have moved in the meantime
     time.sleep(2)  # let them look up first
     return current() and not presenting()
 
@@ -494,8 +477,7 @@ def ide_window():
             from .gdi import host_window
         else:
             return None
-        project = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
-        return host_window(os.path.basename(project.rstrip("/\\")))
+        return host_window(project())
     except Exception:
         return None
 
@@ -516,16 +498,22 @@ def claim():
     return current
 
 
-def launch(text, tier, mode, scene=None, style="scene", on_screen=False):
-    """Start the pop-up as a detached process and return at once. Never raises. on_screen: in the corner
-    of the screen in use, not of the window in front."""
+def launch(text, tier, mode, scene=None, style="scene", anchor=None):
+    """Start the pop-up as a detached process and return at once. Never raises. anchor: where, as in
+    gdi.area, instead of on the app this process runs in. "stage" and "glass" need that app, so they float there."""
     try:
         # Only Windows and the Mac's stage draw without tkinter.
         if not can_show() or presenting() or not (sys.platform.startswith("win") or style == "stage" or has_tk()):
             return False
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        if anchor and style in ("stage", "glass"):
+            style = "float"
+        windows, on_app = sys.platform.startswith("win"), style in ("stage", "glass")
+        hwnd = ide_window() if on_app or windows and not anchor else None
+        if hwnd and windows:
+            anchor = f"window:{hwnd}"
         spec = {"text": text, "tier": tier, "mode": mode, "scene": scene, "style": style,
-                "anchor": "screen" if on_screen else active_window(), "hwnd": ide_window() if style in ("stage", "glass") else None}
+                "anchor": anchor, "hwnd": hwnd if on_app else None}
         args = [sys.executable, root, "popup", json.dumps(spec)]
         kw = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL,
               "close_fds": True}
@@ -658,8 +646,11 @@ def main(args):
     style = next((a[2:] for a in args if a in ("--stage", "--glass", "--float", "--scene")), None) or mine
     text = ("Preview only. The real ones come with numbers. And opinions." if cfg["mode"] == "evil"
             else "Preview: this is how a milestone looks. No water was billed for it.")
-    if launch(text, 2, cfg["mode"], scene, style):
-        where = "along the bottom" if style in ("stage", "glass") else "in the corner"
-        print(f"Playing '{scene}' ({style}) {where} of this window.")
+    screen = chosen_screen(cfg)
+    if launch(text, 2, cfg["mode"], scene, style, screen):
+        if screen:
+            print(f"Playing '{scene}' in the corner of screen {cfg['screen']}.")
+        else:
+            print(f"Playing '{scene}' ({style}) {'along the bottom' if style in ('stage', 'glass') else 'in the corner'} of this window.")
     else:
         print("No pop-up here: no display (SSH, or a headless machine), Python has no tkinter, or something is full-screen; the text messages still work.")

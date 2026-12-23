@@ -12,8 +12,9 @@ WNDPROC = ctypes.WINFUNCTYPE(LRESULT, wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM)
 WM_DESTROY, WM_CLOSE, WM_TIMER, WM_APP = 0x02, 0x10, 0x113, 0x8000
 WM_LBUTTONUP, WM_RBUTTONUP = 0x202, 0x205
 NIM_ADD, NIM_MODIFY, NIM_DELETE = 0, 1, 2
-MF_GRAYED, MF_CHECKED, MF_SEPARATOR = 0x1, 0x8, 0x800
+MF_GRAYED, MF_CHECKED, MF_SEPARATOR, MF_POPUP = 0x1, 0x8, 0x800, 0x10
 REPORT, SCENE, EVIL, MUTE, QUIT = 1, 2, 3, 4, 5  # menu choices; 0 is "closed without one"
+ON_APP = 10  # and 11, 12... for screen 1, 2...
 
 
 class WindowClass(ctypes.Structure):
@@ -167,12 +168,17 @@ class Tray:
 
     def menu(self):
         menu = user32.CreatePopupMenu()
-        s = self.state
+        s, screens = self.state, user32.CreatePopupMenu()
+        now = cli.read_config()["screen"]
+        user32.AppendMenuW(screens, MF_CHECKED if now == "app" else 0, ON_APP, "The app I work in, such as Claude")
+        for i, label in enumerate(popup.screen_names(popup.from_gdi("screens") or []), 1):
+            user32.AppendMenuW(screens, MF_CHECKED if now == i else 0, ON_APP + i, label)
         for flags, choice, label in [
             (MF_GRAYED, 0, s.text or "Counting…"),
             (MF_SEPARATOR, 0, None),
             (0, REPORT, "Open the 30-day report"),
             (0, SCENE, "Play a scene"),
+            (MF_POPUP, screens, "Scenes play on"),
             (MF_SEPARATOR, 0, None),
             (MF_CHECKED if s.mode == "evil" else 0, EVIL, "Evil mode"),
             (MF_CHECKED if s.muted else 0, MUTE, "Muted" if s.muted else "Mute for today"),
@@ -201,8 +207,12 @@ class Tray:
         elif choice == QUIT:
             user32.DestroyWindow(self.hwnd)
             return
+        elif choice >= ON_APP:
+            cli.cmd_screen(["app" if choice == ON_APP else str(choice - ON_APP)])
         if choice:
             self.tick()
+        if choice >= ON_APP:  # shows which screen that is
+            s.play("Preview: the auditor will report from here.")
 
     def on_message(self, hwnd, message, wparam, lparam):
         try:
