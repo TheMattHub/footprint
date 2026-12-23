@@ -294,7 +294,7 @@ TYPED_COMMAND = re.compile(
     r"|popup(\s+(tree|lake|glacier|squirrel|bear|duck|papers))?(\s+--(stage|glass|float|scene))?"
     r"|(tips|roast)(\s+(on|off))?|statusline|watch(\s+stop)?"
     r"|auditor(\s+(gentle|evil|mute(\s+--(week|forever))?|unmute|(tips|roast)(\s+(on|off))?))?"
-    r"|scenes(\s+(on|off|editor|stage|glass|float|scene"
+    r"|scenes(\s+(on|off|often|normal|rare|editor|stage|glass|float|scene"
     r"|preview(\s+(tree|lake|glacier|squirrel|bear|duck|papers))?(\s+(--)?(stage|glass|float|scene))?))?"
     r"|display(\s+(watch(\s+stop)?|statusline))?|team|team\s+(--api|\S+\.csv|\"[^\"]+\.csv\")(\s+--.*)?))?", re.I)
 
@@ -544,6 +544,12 @@ def cmd_pace(args):
     if pace not in PACES:
         sys.exit("pace must be often, normal or rare")
     cfg = _set_config(pace=pace)
+    with contextlib.closing(ledger.connect()) as db, db:
+        # Today's milestones, recounted at the new pace: the next one is the next to be reached.
+        n = milestone_count(today_summary(db, core.load_factors())["impact"]["wh"]["central"], cfg)
+        for key in ("milestone", "watch_milestone"):
+            if ledger.kv_get(db, key):  # none yet: a new user, and it must stay that way
+                ledger.kv_set(db, key, {"day": date.today().isoformat(), "n": n})
     print({"often": "More often", "normal": "The normal pace", "rare": "Less often"}[pace]
           + f": the auditor speaks up at {milestones_text(cfg)} and so on, counted from zero each day."
           + ("" if cfg["fancy"] else " Pop-up scenes are off; scenes on adds them to the messages."))

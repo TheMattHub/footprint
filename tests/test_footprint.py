@@ -596,7 +596,7 @@ class TestHook(Env):
                      "thirsty fancy glass", "thirsty fancy off", "thirsty popup bear --stage", "thirsty tips off",
                      "thirsty team --api --days 30", "thirsty team spend.csv --roast", 'thirsty team "my spend.csv"',
                      "thirsty watch", "thirsty watch stop", "thirsty auditor", "thirsty auditor evil",
-                     "thirsty auditor mute --week", "thirsty auditor tips off", "thirsty scenes", "thirsty scenes glass",
+                     "thirsty auditor mute --week", "thirsty auditor tips off", "thirsty scenes", "thirsty scenes glass", "thirsty scenes often", "thirsty scenes rare", "thirsty scenes normal",
                      "thirsty scenes preview bear stage", "thirsty scenes preview bear --stage", "thirsty team", "thirsty display watch stop", "thirsty display"):
             self.assertTrue(cli.TYPED_COMMAND.fullmatch(text), text)
 
@@ -806,7 +806,7 @@ class TestFancy(Env):
         self.assertEqual(self.first_hook(*lines), ("", []))  # below the first milestone
         self.assertIn("50 Wh, 125 Wh, 250 Wh, 500 Wh, 875 Wh, 1.375 kWh", cli.captured({}, ["scenes", "often"]))
         self.assertIn("Pace: often", cli.captured({}, ["scenes"]))
-        msg, plays = self.first_hook()
+        msg, plays = self.first_hook(*(assistant_line(f"b{i}", out=100_000, cr=500_000) for i in range(2)))
         self.assertEqual(len(plays), 1)
         self.assertEqual(plays[0][0][1], 1)  # more messages, but the day is no heavier for it
         self.assertIn("800 Wh, 2 kWh", cli.captured({}, ["scenes", "rare"]))
@@ -814,6 +814,26 @@ class TestFancy(Env):
         cli.captured({}, ["scenes", "off"])
         self.assertIn("scenes are off", cli.captured({}, ["scenes", "normal"]))
         self.assertIn("scenes: off. Pace: normal", cli.captured({}, ["scenes"]))
+
+    def test_a_new_pace_neither_repeats_nor_skips_a_milestone(self):
+        from footprint import watch
+        w, real, wh = watch.Watch(), cli.today_summary, [1900]
+
+        def at_wh(*args):
+            s = real(*args)
+            s["impact"]["wh"]["central"] = wh[0]
+            return s
+        with mock.patch.object(cli, "today_summary", at_wh):
+            self.assertEqual(len(self.first_hook()[1]), 1)
+            w.look()
+            for pace in ("often", "rare", "normal"):
+                cli.captured({}, ["scenes", pace])
+                self.assertEqual(self.first_hook(), ("", []))
+                self.assertIsNone(w.look())
+            cli.captured({}, ["scenes", "rare"])
+            wh[0] = 2100
+            self.assertTrue(w.look())
+            self.assertEqual(len(self.first_hook()[1]), 1)
 
     def test_choosing_a_pace_first_does_not_decide_about_scenes(self):
         cli.captured({}, ["scenes", "rare"])

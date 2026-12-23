@@ -111,7 +111,7 @@ The Claude, ChatGPT and Gemini apps keep no token counts on your machine, so Thi
 | `/thirsty-tokens:thirsty` | Receipt for today; add `week` or `month` for longer |
 | `/thirsty-tokens:report` | Opens a local 30-day report: by day, by model, receipt |
 | `/thirsty-tokens:auditor` | The messages: `evil` or `gentle` (evil is opt-in and stays on your machine), `mute` (no jokes and no scenes; the numbers stay), `mute --week`, `unmute`, `tips on`/`off`, `roast on`/`off` |
-| `/thirsty-tokens:scenes` | The pixel art: `on`, `off`, a style, or `preview bear` |
+| `/thirsty-tokens:scenes` | The pixel art: `on`, `off`, `often`, `rare`, `normal`, a style, or `preview bear` |
 | `/thirsty-tokens:display` | Where the numbers show: `watch`, `watch stop` (Windows), `statusline` |
 | `/thirsty-tokens:team` | Team page, for owners: `spend.csv` from the admin export, or `--api [--days 30]` from the Enterprise Analytics API; add `--roast` for the roast line |
 

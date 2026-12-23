@@ -9,6 +9,7 @@ The plugin and the VS Code extension have their own version numbers. The extensi
 - Heavier days bring more milestones. After 2 kWh they come at 3.5, 5.5, 8, 11 kWh and so on, instead of every
   doubling: a 20 kWh day has ten, where it had seven.
 - `scenes often` and `scenes rare` bring about twice or half as many scenes and messages; `scenes normal` goes back.
+- If the companion by the clock is running, start it again after the update (`display watch`), or it keeps the old limits.
 
 ## Plugin 0.12.0 (unreleased)
 
