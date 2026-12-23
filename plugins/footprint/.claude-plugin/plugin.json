@@ -1,0 +1,12 @@
+{
+  "name": "footprint",
+  "displayName": "Footprint AI",
+  "version": "0.15.0",
+  "description": "An environmental receipt for your tokens: estimated energy, water and CO2e in your status line, with gentle or evil commentary and optional pixel-art pop-ups. Claude Code, Codex CLI, Gemini CLI. Local only, no model calls unless you ask.",
+  "author": { "name": "Matteo" },
+  "homepage": "https://github.com/TheMattHub/footprint",
+  "repository": "https://github.com/TheMattHub/footprint",
+  "license": "MIT",
+  "skills": "./claude-skills/",
+  "keywords": ["footprint", "sustainability", "carbon", "water", "energy", "statusline", "humor"]
+}

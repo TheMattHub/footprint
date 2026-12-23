@@ -1,5 +1,5 @@
 """Render the pop-up scenes and auditor faces: animated PNGs into vscode/media for the VS Code extension,
-animated SVGs into plugins/thirsty-tokens/media for the Claude app (hooks/register.js).
+animated SVGs into plugins/footprint/media for the Claude app (hooks/register.js).
 
     python tools/scenes.py          # write the files
     python tools/scenes.py --check  # exit 1 if they are out of date
@@ -16,12 +16,12 @@ import sys
 import zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, "plugins", "thirsty-tokens"))
+sys.path.insert(0, os.path.join(ROOT, "plugins", "footprint"))
 from footprint import popup  # noqa: E402
 
 MEDIA = os.path.join(ROOT, "vscode", "media")
 PLUGIN_ICON = "icon-plugin.png"  # Claude's plugin directory wants 512 px or more, inside the plugin
-APP_MEDIA = os.path.join(ROOT, "plugins", "thirsty-tokens", "media")
+APP_MEDIA = os.path.join(ROOT, "plugins", "footprint", "media")
 FRAMES = int(popup.PLAY_S * popup.FPS)
 
 
@@ -103,7 +103,7 @@ def render():
 
 def target(name):
     if name == PLUGIN_ICON:
-        return os.path.join(ROOT, "plugins", "thirsty-tokens", ".claude-plugin", "icon.png")
+        return os.path.join(ROOT, "plugins", "footprint", ".claude-plugin", "icon.png")
     return os.path.join(MEDIA, name)
 
 
@@ -192,7 +192,7 @@ def main(args):
     with open(path, "w", encoding="utf-8", newline="") as f:
         json.dump(want, f, indent=1)
         f.write("\n")
-    print(f"Wrote {len(files)} images and scenes.json to vscode/media, {len(app)} to plugins/thirsty-tokens/media.")
+    print(f"Wrote {len(files)} images and scenes.json to vscode/media, {len(app)} to plugins/footprint/media.")
     return 0
 
 

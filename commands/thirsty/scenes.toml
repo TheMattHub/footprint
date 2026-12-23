@@ -1,3 +1,0 @@
-description = "Pixel-art scenes at milestones: how often, which style, preview: on, off, often, rare, normal, stage, glass, float, scene, editor, screen 2, preview bear"
-# The extension's BeforeAgent hook sees this text first and answers it, so the model is never called.
-prompt = "/thirsty scenes {{args}}"

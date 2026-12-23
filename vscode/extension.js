@@ -1,4 +1,4 @@
-// Thirsty Tokens for VS Code: a display for what the plugin of the same name writes to ~/.footprint.
+// Footprint AI for VS Code: a display for what the plugin of the same name writes to ~/.footprint.
 // It reads two files and never runs the plugin, so it adds no tokens and no network calls.
 const vscode = require("vscode");
 const fs = require("fs");
@@ -111,7 +111,7 @@ class AuditorView {
     // The panel has not been opened in this window, and opening it from here would take the
     // keyboard focus. Offer it instead; the scene waits and plays when the panel opens.
     this.pending = Object.assign({}, m, { play: true });
-    vscode.window.showInformationMessage(`Thirsty Tokens: ${m.text}`, "Show the auditor").then((pick) => {
+    vscode.window.showInformationMessage(`Footprint AI: ${m.text}`, "Show the auditor").then((pick) => {
       if (pick) vscode.commands.executeCommand(VIEW + ".focus");
     });
     return false;
@@ -172,7 +172,7 @@ function html(webview, media) {
     today.textContent = today.title = i.line;
     setup.hidden = !i.setup;
     if (!spoke) text.textContent = i.setup
-      ? "The auditor has a desk but no meter. This extension shows what the free Thirsty Tokens plugin counts, so install that first."
+      ? "The auditor has a desk but no meter. This extension shows what the free Footprint AI plugin counts, so install that first."
       : i.line ? "No milestone yet today. The auditor is watching the meter."
       : "Nothing counted yet today. The numbers come after your first AI reply.";
   }
@@ -201,7 +201,7 @@ function activate(context) {
   }));
 
   const bar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
-  bar.name = "Thirsty Tokens";
+  bar.name = "Footprint AI";
   bar.command = VIEW + ".focus";
   context.subscriptions.push(bar);
   let flash = null; // the milestone line shown in the bar for a few seconds
@@ -214,7 +214,7 @@ function activate(context) {
     // "Today: 💧 4 L of water · 🌳 2 kg CO2 ▂▆ · quip": the numbers in the bar, everything in the tooltip.
     const parts = line.replace(/^Today:\s*/, "").split(" · ");
     bar.text = flash ? `$(megaphone) ${flash}` : line ? parts.slice(0, 2).join(" · ") : setup ? "💧 set up" : "💧 dry so far";
-    bar.tooltip = `Thirsty Tokens\n${flash || line || (setup ? "The plugin that does the counting has not run yet."
+    bar.tooltip = `Footprint AI\n${flash || line || (setup ? "The plugin that does the counting has not run yet."
       : "Nothing counted yet today.")}\nClick for the auditor.`;
     bar.show();
   }
@@ -277,7 +277,7 @@ function activate(context) {
     }),
     vscode.commands.registerCommand("footprint.replay", async () => {
       const m = readMilestone();
-      if (!m) return vscode.window.showInformationMessage("Thirsty Tokens: no milestone yet.");
+      if (!m) return vscode.window.showInformationMessage("Footprint AI: no milestone yet.");
       await vscode.commands.executeCommand(VIEW + ".focus");
       auditor.play({ ...m, time: null }); // asked for, so an old one is fine
     }),

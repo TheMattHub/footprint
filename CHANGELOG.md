@@ -3,6 +3,15 @@
 The plugin and the VS Code extension have their own version numbers. The extension's changes are in
 [vscode/CHANGELOG.md](vscode/CHANGELOG.md).
 
+## Plugin 0.15.0 (unreleased)
+
+- Thirsty Tokens is now called Footprint AI. The commands are `/footprint:footprint`, `/footprint:report` and so on in
+  Claude Code and Gemini CLI (there the receipt is `/footprint`), and `footprint` in Codex. The old ones no longer work.
+- Your counts and settings stay where they are, in `~/.footprint`, and carry over.
+- Claude Code replaces the old plugin by itself; Codex, Gemini CLI and VS Code need the old one removed. See
+  [Coming from Thirsty Tokens](README.md#coming-from-thirsty-tokens).
+- The folder is now `plugins/footprint`: scripts and scheduled jobs that call `plugins/thirsty-tokens` must change.
+
 ## Plugin 0.14.0 (unreleased)
 
 - Windows: the companion plays its scenes on the window of the app where your agent last replied, or else on the
@@ -113,7 +122,7 @@ The plugin and the VS Code extension have their own version numbers. The extensi
   `/thirsty` and press Tab), `/thirsty` in Gemini CLI and `thirsty` in Codex. Your counts and settings stay
   where they are, in `~/.footprint`, and carry over.
 - Remove the old plugin before you install this one: see
-  [Coming from Footprint](README.md#coming-from-footprint).
+  Coming from Footprint in that version's README.
 - The folder is now `plugins/thirsty-tokens`: scripts and scheduled jobs that call `plugins/footprint` must
   change.
 - The Claude desktop app shows today's numbers above the prompt, and the milestone scene if you turn it on

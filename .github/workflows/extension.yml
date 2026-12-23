@@ -19,10 +19,10 @@ jobs:
           node-version: 22
       - run: node test/smoke.js
         working-directory: vscode
-      - run: npx --yes @vscode/vsce@4.1.1 package --out ../thirsty-tokens.vsix
+      - run: npx --yes @vscode/vsce@4.1.1 package --out ../footprint-ai.vsix
         working-directory: vscode
       - uses: actions/upload-artifact@v4
         with:
-          name: thirsty-tokens
-          path: thirsty-tokens.vsix
+          name: footprint-ai
+          path: footprint-ai.vsix
           if-no-files-found: error

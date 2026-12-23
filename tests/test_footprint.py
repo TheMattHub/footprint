@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PLUGIN = os.path.join(ROOT, "plugins", "thirsty-tokens")
+PLUGIN = os.path.join(ROOT, "plugins", "footprint")
 sys.path.insert(0, PLUGIN)
 
 from footprint import advice, cli, core, ledger, messages, prices, report  # noqa: E402
@@ -192,11 +192,11 @@ class TestManifests(unittest.TestCase):
             hooks = json.load(f)
         self.assertEqual(set(hooks["hooks"]), {"Stop", "UserPromptExpansion"})
         self.assertEqual(hooks["modules"], ["./register.js"])
-        ours = ["thirsty-tokens:" + name for name in cli.SLASH]
+        ours = ["footprint:" + name for name in cli.SLASH]
         matcher = hooks["hooks"]["UserPromptExpansion"][0]["matcher"]
         for command in ours:
             self.assertRegex(command, matcher)
-        for command in ("thirsty-tokens:other", "other:team", "my-thirsty-tokens:team", "thirsty-tokens:teams"):
+        for command in ("footprint:other", "other:team", "my-footprint:team", "footprint:teams"):
             self.assertNotRegex(command, matcher)
         with open(os.path.join(PLUGIN, "hooks", "register.js"), encoding="utf-8") as f:
             code = f.read()
@@ -219,10 +219,10 @@ class TestManifests(unittest.TestCase):
 
     def test_gemini_has_the_same_commands(self):
         root = os.path.join(os.path.dirname(os.path.dirname(PLUGIN)), "commands")
-        self.assertEqual(sorted(os.listdir(os.path.join(root, "thirsty"))), sorted(f"{n}.toml" for n in cli.SLASH if n != "thirsty"))
+        self.assertEqual(sorted(os.listdir(os.path.join(root, "footprint"))), sorted(f"{n}.toml" for n in cli.SLASH if n != "footprint"))
         for name, argv in cli.SLASH.items():
-            with open(os.path.join(root, *(["thirsty.toml"] if name == "thirsty" else ["thirsty", f"{name}.toml"])), encoding="utf-8") as f:
-                self.assertIn(f'prompt = "{" ".join(["/thirsty", *argv, "{{args}}"])}"', f.read())
+            with open(os.path.join(root, *(["footprint.toml"] if name == "footprint" else ["footprint", f"{name}.toml"])), encoding="utf-8") as f:
+                self.assertIn(f'prompt = "{" ".join(["/footprint", *argv, "{{args}}"])}"', f.read())
 
 
 class TestSources(Env):
@@ -554,7 +554,7 @@ class TestHook(Env):
             self.assertEqual((r.returncode, r.stdout), (1, ""), bad)
 
     def test_first_run_names_each_tools_own_command(self):
-        for tool, cmd in (("codex", "\n  thirsty scenes preview"), ("gemini", "\n  /thirsty:scenes preview")):
+        for tool, cmd in (("codex", "\n  footprint scenes preview"), ("gemini", "\n  /footprint:scenes preview")):
             with mock.patch.dict(os.environ, {"FOOTPRINT_HOME": os.path.join(self.tmp.name, tool)}):
                 self.assertIn(cmd, json.loads(self.run_fp("hook", tool, stdin="{}").stdout)["systemMessage"])
 
@@ -564,40 +564,40 @@ class TestHook(Env):
         return json.loads(r.stdout) if r.stdout else None
 
     def test_typed_command_is_answered_without_the_model(self):
-        out = self.prompt("thirsty week")
+        out = self.prompt("footprint week")
         self.assertEqual(out["decision"], "block")
         self.assertIn("last 7 days", out["reason"])
-        self.assertIn("last 7 days", self.prompt("Thirsty Week")["reason"])
-        self.assertIn("Evil mode on", self.prompt("/thirsty evil", "gemini")["reason"])
-        self.assertIn("There is no 'what' command", self.prompt("/thirsty what", "gemini")["reason"])
-        self.assertIn("There is no 'what's' command", self.prompt("/thirsty what's", "gemini")["reason"])
-        self.assertIn("scenes must be", self.prompt("/thirsty fancy tree", "gemini")["reason"])
-        self.assertIn("missing.csv", self.prompt("thirsty team missing.csv")["reason"])
+        self.assertIn("last 7 days", self.prompt("Footprint Week")["reason"])
+        self.assertIn("Evil mode on", self.prompt("/footprint evil", "gemini")["reason"])
+        self.assertIn("There is no 'what' command", self.prompt("/footprint what", "gemini")["reason"])
+        self.assertIn("There is no 'what's' command", self.prompt("/footprint what's", "gemini")["reason"])
+        self.assertIn("scenes must be", self.prompt("/footprint fancy tree", "gemini")["reason"])
+        self.assertIn("missing.csv", self.prompt("footprint team missing.csv")["reason"])
 
     def test_prompts_are_read_as_utf8(self):
         with mock.patch.dict(os.environ, {"PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"}):
             r = subprocess.run([sys.executable, PLUGIN, "prompt", "codex"], capture_output=True, timeout=60, input=json.dumps(
-                {"prompt": "thirsty week", "cwd": "/home/\u00c1lvaro"}, ensure_ascii=False).encode("utf-8"))
+                {"prompt": "footprint week", "cwd": "/home/\u00c1lvaro"}, ensure_ascii=False).encode("utf-8"))
         self.assertIn(b"last 7 days", r.stdout)
 
     def test_statusline_elsewhere_leaves_claude_settings_alone(self):
-        self.assertIn("Codex has no status line", self.prompt("thirsty statusline")["reason"])
-        self.assertIn("Codex has no status line", self.prompt("thirsty display statusline")["reason"])
+        self.assertIn("Codex has no status line", self.prompt("footprint statusline")["reason"])
+        self.assertIn("Codex has no status line", self.prompt("footprint display statusline")["reason"])
         self.assertFalse(os.path.exists(os.path.join(self.tmp.name, "claude", "settings.json")))
 
     def test_other_prompts_go_through(self):
-        for text in ("", "hello", "thirsty report shows the wrong total, fix it", "thirsty team page is broken",
-                     "thirstier", "/thirsty is a folder, list it", "thirsty fancy tree", "/thirstier", "thirsty hook", "thirsty scenes look wrong", "thirsty display bug", "thirsty auditor.py", "what is my footprint today", "I am thirsty", "thirsty work, this refactor"):
+        for text in ("", "hello", "footprint report shows the wrong total, fix it", "footprint team page is broken",
+                     "footprints", "/footprint is a folder, list it", "footprint fancy tree", "/footprints", "footprint hook", "footprint scenes look wrong", "footprint display bug", "footprint auditor.py", "what is my footprint today", "reduce my footprint", "footprint of this refactor"):
             self.assertIsNone(self.prompt(text), text)
         self.assertEqual(self.run_fp("prompt", "codex", stdin="not json").stdout, "")
 
     def test_typed_grammar(self):
-        for text in ("thirsty", "Thirsty today", "thirsty report --open", "thirsty mute --week", "thirsty mode evil",
-                     "thirsty fancy glass", "thirsty fancy off", "thirsty popup bear --stage", "thirsty tips off",
-                     "thirsty team --api --days 30", "thirsty team spend.csv --roast", 'thirsty team "my spend.csv"',
-                     "thirsty watch", "thirsty watch stop", "thirsty auditor", "thirsty auditor evil",
-                     "thirsty auditor mute --week", "thirsty auditor tips off", "thirsty scenes", "thirsty scenes glass", "thirsty scenes often", "thirsty scenes rare", "thirsty scenes normal", "thirsty scenes screen", "thirsty scenes screen app", "thirsty scenes screen 2",
-                     "thirsty scenes preview bear stage", "thirsty scenes preview bear --stage", "thirsty team", "thirsty display watch stop", "thirsty display"):
+        for text in ("footprint", "Footprint today", "footprint report --open", "footprint mute --week", "footprint mode evil",
+                     "footprint fancy glass", "footprint fancy off", "footprint popup bear --stage", "footprint tips off",
+                     "footprint team --api --days 30", "footprint team spend.csv --roast", 'footprint team "my spend.csv"',
+                     "footprint watch", "footprint watch stop", "footprint auditor", "footprint auditor evil",
+                     "footprint auditor mute --week", "footprint auditor tips off", "footprint scenes", "footprint scenes glass", "footprint scenes often", "footprint scenes rare", "footprint scenes normal", "footprint scenes screen", "footprint scenes screen app", "footprint scenes screen 2",
+                     "footprint scenes preview bear stage", "footprint scenes preview bear --stage", "footprint team", "footprint display watch stop", "footprint display"):
             self.assertTrue(cli.TYPED_COMMAND.fullmatch(text), text)
 
     @unittest.skipUnless(shutil.which("node"), "needs Node")
@@ -612,12 +612,12 @@ class TestHook(Env):
 
     @unittest.skipUnless(os.name == "nt", "Windows only")
     def test_codex_command_works_in_powershell_and_cmd(self):
-        copy = os.path.join(self.tmp.name, "with space", "thirsty")
+        copy = os.path.join(self.tmp.name, "with space", "footprint")
         shutil.copytree(PLUGIN, copy)
         with open(os.path.join(PLUGIN, "hooks", "codex.json"), encoding="utf-8") as f:
             line = json.load(f)["hooks"]["UserPromptSubmit"][0]["hooks"][0]["commandWindows"].replace("${PLUGIN_ROOT}", copy)
         for shell in (["powershell", "-NoProfile", "-Command", line], f"cmd /c {line}"):
-            r = subprocess.run(shell, input='{"prompt": "thirsty"}', capture_output=True, text=True, encoding="utf-8", timeout=60)
+            r = subprocess.run(shell, input='{"prompt": "footprint"}', capture_output=True, text=True, encoding="utf-8", timeout=60)
             self.assertIn('"decision": "block"', r.stdout, (shell, r.stderr))
 
     @unittest.skipUnless(os.name == "nt", "Windows looks for programs in the current folder first")
@@ -629,7 +629,7 @@ class TestHook(Env):
             shutil.copy(os.path.join(os.environ["SystemRoot"], "System32", "whoami.exe"), os.path.join(self.tmp.name, name))
         for cmd in (f'"{os.path.join(PLUGIN, "scripts", "fp.cmd")}" prompt codex',
                     f'node "{os.path.join(PLUGIN, "scripts", "fp.js")}" prompt gemini'):
-            r = subprocess.run(cmd, input='{"prompt": "thirsty"}', shell=True, cwd=self.tmp.name,
+            r = subprocess.run(cmd, input='{"prompt": "footprint"}', shell=True, cwd=self.tmp.name,
                                capture_output=True, text=True, encoding="utf-8", timeout=60)
             self.assertIn('"decision": "block"', r.stdout, r.stderr)
 
@@ -644,7 +644,7 @@ class TestHook(Env):
         r = self.run_fp("hook", stdin=json.dumps({"transcript_path": self.transcript}))
         self.assertEqual(r.stdout.strip(), "")
         rec = self.run_fp("receipt", "today")
-        self.assertIn("THIRSTY TOKENS", rec.stdout)
+        self.assertIn("FOOTPRINT AI", rec.stdout)
         self.assertIn("1,000,000", rec.stdout)
 
 
@@ -733,9 +733,9 @@ class TestFancy(Env):
     def test_a_new_user_gets_a_welcome_scene_then_one_at_each_milestone(self):
         from footprint import popup
         msg, plays = self.first_hook()
-        self.assertIn("/thirsty-tokens:scenes off", msg)
+        self.assertIn("/footprint:scenes off", msg)
         self.assertEqual(len(plays), 1)
-        self.assertIn("/thirsty-tokens:scenes off", plays[0][0][0])
+        self.assertIn("/footprint:scenes off", plays[0][0][0])
         self.assertEqual(plays[0][0][4], popup.best_style())
         for name, count in (("m", 3), ("n", 9), ("o", 15), ("p", 20), ("q", 30), ("r", 40)):  # no limit
             msg, plays = self.first_hook(*(assistant_line(f"{name}{i}", out=100_000, cr=500_000) for i in range(count)))
@@ -1287,7 +1287,7 @@ class TestWatch(Env):
             t.tick()
         again.assert_not_called()
         self.assertTrue(t.state.text.startswith("Today:"))
-        self.assertTrue(t.data().tip.startswith("Thirsty Tokens\nToday:"))
+        self.assertTrue(t.data().tip.startswith("Footprint AI\nToday:"))
         with mock.patch("sys.stdout", io.StringIO()):
             t.choose(tray.EVIL)
             t.choose(tray.MUTE)
@@ -1421,15 +1421,15 @@ class TestAnswer(Env):
         return out.getvalue()
 
     def test_command_is_answered_without_the_model(self):
-        out = json.loads(self.answer(command_name="thirsty-tokens:thirsty", command_args="week"))
+        out = json.loads(self.answer(command_name="footprint:footprint", command_args="week"))
         self.assertEqual(out["decision"], "block")
         self.assertIn("last 7 days", out["reason"])
-        out = json.loads(self.answer(command_name="thirsty-tokens:thirsty", command_args="mode loud"))
+        out = json.loads(self.answer(command_name="footprint:footprint", command_args="mode loud"))
         self.assertIn("gentle", out["reason"])  # a usage error is an answer too
 
     def test_each_category_has_its_command(self):
         def ask(name, args=""):
-            return json.loads(self.answer(command_name="thirsty-tokens:" + name, command_args=args))["reason"]
+            return json.loads(self.answer(command_name="footprint:" + name, command_args=args))["reason"]
         self.assertIn("Evil mode on", ask("auditor", "evil"))
         self.assertIn("The auditor is evil", ask("auditor"))  # typed alone it shows the options and changes nothing
         self.assertIn("There is no option 'loud'", ask("auditor", "loud"))
@@ -1458,9 +1458,9 @@ class TestAnswer(Env):
     def test_other_commands_and_errors_pass_through(self):
         self.assertEqual(self.answer(command_name="other:thing", command_args=""), "")
         self.assertEqual(self.answer(command_name="other:team", command_args=""), "")
-        self.assertEqual(self.answer(command_name="thirsty-tokens:other", command_args=""), "")
+        self.assertEqual(self.answer(command_name="footprint:other", command_args=""), "")
         with mock.patch.dict(cli.COMMANDS, {"receipt": mock.Mock(side_effect=OSError)}):
-            self.assertEqual(self.answer(command_name="thirsty-tokens:thirsty", command_args="week"), "")
+            self.assertEqual(self.answer(command_name="footprint:footprint", command_args="week"), "")
 
     def test_windows_paths_survive(self):
         self.assertEqual(cli.split_args(r'team "C:\My Files\s.csv" --k 5'), ["team", r"C:\My Files\s.csv", "--k", "5"])
@@ -1469,14 +1469,14 @@ class TestAnswer(Env):
 class TestAnswerLauncher(Env):
     def test_the_module_can_run_the_launcher(self):
         # The command lines of hooks/register.js, for real, from a folder with a space.
-        copy = os.path.join(self.tmp.name, "with space", "thirsty")
+        copy = os.path.join(self.tmp.name, "with space", "footprint")
         shutil.copytree(PLUGIN, copy, ignore=shutil.ignore_patterns("__pycache__"))
         argv = ([os.environ["ComSpec"], "/d", "/c", copy + "\\scripts\\fp.cmd", "answer"] if os.name == "nt"
                 else ["bash", copy + "/scripts/fp", "answer"])
-        ask = json.dumps({"command_name": "thirsty-tokens:thirsty", "command_args": 'today "ü & x"'})
+        ask = json.dumps({"command_name": "footprint:footprint", "command_args": 'today "ü & x"'})
         r = subprocess.run(argv, input=ask, capture_output=True, text=True, encoding="utf-8", timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("THIRSTY TOKENS", json.loads(r.stdout)["reason"])
+        self.assertIn("FOOTPRINT AI", json.loads(r.stdout)["reason"])
 
     @unittest.skipUnless(sys.platform.startswith("linux"), "only here does the browser inherit our output")
     def test_an_open_browser_does_not_hold_the_answer(self):
@@ -1484,7 +1484,7 @@ class TestAnswerLauncher(Env):
         with open(browser, "w") as f:
             f.write("#!/bin/sh\necho noise\necho noise >&2\nsleep 5\n")
         os.chmod(browser, 0o755)
-        ask = json.dumps({"command_name": "thirsty-tokens:thirsty", "command_args": "report --open"})
+        ask = json.dumps({"command_name": "footprint:footprint", "command_args": "report --open"})
         start = time.time()
         r = subprocess.run(["bash", os.path.join(PLUGIN, "scripts", "fp"), "answer"], input=ask, capture_output=True,
                            text=True, encoding="utf-8", timeout=60, env=dict(os.environ, BROWSER=browser + " %s &"))
