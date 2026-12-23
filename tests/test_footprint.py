@@ -931,10 +931,11 @@ class TestFancy(Env):
             self.assertGreater(right - left, 400)
             self.assertGreater(bottom - top, 300)
         self.assertEqual(gdi.area("screen:1"), found[0])
-        gdi.app_window(1)  # a window that is gone: looks for the Claude app without failing
+        gdi.app_window([1, 1])  # a window that is gone: looks for the Claude app without failing
         hwnd = gdi.user32.CreateWindowExW(0, "Static", "Test", 0x90000000, 40, 30, 600, 400, None, None, None, None)
         self.addCleanup(gdi.user32.DestroyWindow, hwnd)
-        self.assertEqual(gdi.app_window(hwnd), hwnd)
+        self.assertEqual(gdi.app_window([hwnd, os.getpid()]), hwnd)
+        self.assertNotEqual(gdi.app_window([hwnd, 1]), hwnd)  # now someone else's window
         self.assertEqual(gdi.area(f"window:{hwnd}"), [40, 30, 640, 430])
         self.assertEqual(popup.placement(f"window:{hwnd}", 364, 254, 1920, 1080), (640, 252, 152))
         with mock.patch("sys.stdout", io.StringIO()) as out:
@@ -1230,9 +1231,9 @@ class TestWatch(Env):
         stdin = mock.patch("sys.stdin", io.StringIO(json.dumps({"transcript_path": self.transcript})))
         self.write("a", 1)
         with stdin, mock.patch.object(watch, "running", return_value=True), mock.patch("sys.stdout", io.StringIO()), \
-                mock.patch.object(popup, "from_gdi", return_value=4242) as gdi:
+                mock.patch.object(popup, "from_gdi", return_value=[4242, 7]) as gdi:
             cli.main(["hook"])
-        self.assertEqual(gdi.call_args[0][0], "own_window")
+        self.assertEqual(gdi.call_args[0][0], "agent_window")
         w = watch.Watch()
         for found, screen, anchor in ((4242, "app", "window:4242"), (None, "app", "screen"), (4242, 2, "screen:2")):
             cli._set_config(screen=screen)
@@ -1241,7 +1242,7 @@ class TestWatch(Env):
                 w.play("A line.")
             self.assertEqual(launch.call_args[0][-1], anchor)
             if screen == "app":
-                gdi.assert_called_once_with("app_window", 4242)
+                gdi.assert_called_once_with("app_window", [4242, 7])
 
     def test_hook_leaves_the_scene_to_a_running_companion(self):
         from footprint import popup, watch

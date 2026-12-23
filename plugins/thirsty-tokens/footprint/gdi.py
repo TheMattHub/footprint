@@ -133,14 +133,26 @@ def host_window(folder=None):
     return own_window(folder) or user32.GetForegroundWindow()
 
 
+def owner(hwnd):
+    pid = wt.DWORD()
+    user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    return pid.value
+
+
+def agent_window(folder=None):
+    """own_window for the companion to find again: [handle, pid], as Windows gives old handles to new windows."""
+    hwnd = own_window(folder)
+    return [hwnd, owner(hwnd)] if hwnd else None
+
+
 def on_view(hwnd):
     return bool(hwnd and user32.IsWindowVisible(hwnd) and not user32.IsIconic(hwnd))
 
 
 def app_window(last=None):
-    """The window of the agent in use: `last`, where one replied last, else the Claude app's, else None."""
-    if on_view(last):
-        return last
+    """The window of the agent in use: `last` (agent_window), where one replied last, else the Claude app's, else None."""
+    if last and on_view(last[0]) and owner(last[0]) == last[1]:
+        return last[0]
     return next((w[0] for w in stage.claude_windows(titled_windows(), processes()) if on_view(w[0])), None)
 
 

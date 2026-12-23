@@ -182,9 +182,7 @@ def cmd_hook(args):
             return  # every cloud chat starts on a new machine: the first message would come in each one
         write_status(status_text(db, factors, cfg, s))
         if watch.running():  # it has no app of its own: this is where its scenes belong
-            window = popup.from_gdi("own_window", popup.project())
-            if window:
-                ledger.kv_set(db, "agent_window", window)
+            ledger.kv_set(db, "agent_window", popup.from_gdi("agent_window", popup.project()))
         if muted(cfg):
             return
         intro, welcome, cmd = None, False, TYPED.get((args or ["claude"])[0], TYPED["claude"])
@@ -570,7 +568,7 @@ def cmd_screen(args):
         print("Scenes play on the app you work in, such as Claude. When none is in view, on the screen you are using.")
     elif choice and choice.isdigit() and 1 <= int(choice) <= len(names):
         _set_config(screen=int(choice))
-        print(f"{names[int(choice) - 1]}: scenes play in its corner, without a background. scenes screen app goes back to the app you work in.")
+        print(f"{names[int(choice) - 1]}: scenes play in its corner. scenes screen app goes back to the app you work in.")
     else:
         now = read_config()["screen"]
         print((f"There is no screen '{choice}'.\n" if choice else "")
