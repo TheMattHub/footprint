@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0 (unreleased)
+
+- Renamed to Footprint AI. If you installed a `.vsix` under the name Thirsty Tokens, uninstall it first: the new
+  name makes this a separate extension. Your settings carry over.
+
 ## 0.2.0 (unreleased)
 
 - Before the plugin has run, the status bar and the panel say so and link to the set-up steps. They used to

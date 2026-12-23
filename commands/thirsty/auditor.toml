@@ -1,3 +1,0 @@
-description = "The auditor's messages: tone, mute, tips and live roasts: gentle, evil, mute, unmute, tips on, tips off, roast on, roast off"
-# The extension's BeforeAgent hook sees this text first and answers it, so the model is never called.
-prompt = "/thirsty auditor {{args}}"

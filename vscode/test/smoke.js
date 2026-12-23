@@ -80,7 +80,7 @@ assert.ok(api.bar.tooltip.includes("A quip."));
 // and the scene plays once the panel opens.
 milestone({ time: now(-2), text: "First one.", tier: 1, mode: "gentle", scene: "squirrel" });
 api.onMilestone();
-assert.deepStrictEqual(notes, ["Thirsty Tokens: First one."]);
+assert.deepStrictEqual(notes, ["Footprint AI: First one."]);
 let onMessage = null;
 const view = {
   webview: {

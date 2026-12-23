@@ -1,8 +1,8 @@
 {
-  "name": "thirsty-tokens",
-  "displayName": "Thirsty Tokens",
-  "description": "Water and CO2 of your AI coding tokens in the status bar, with the auditor's pixel-art scenes at each milestone. Shows what the Thirsty Tokens plugin records; spends no tokens.",
-  "version": "0.2.0",
+  "name": "footprint-ai",
+  "displayName": "Footprint AI",
+  "description": "Water and CO2 of your AI coding tokens in the status bar, with the auditor's pixel-art scenes at each milestone. Shows what the Footprint AI plugin records; spends no tokens.",
+  "version": "0.3.0",
   "publisher": "thematthub",
   "license": "MIT",
   "icon": "media/icon.png",
@@ -16,23 +16,23 @@
   "activationEvents": ["onStartupFinished"],
   "contributes": {
     "viewsContainers": {
-      "panel": [{"id": "footprint", "title": "Thirsty Tokens", "icon": "media/tree.svg"}]
+      "panel": [{"id": "footprint", "title": "Footprint AI", "icon": "media/tree.svg"}]
     },
     "views": {
       "footprint": [{"type": "webview", "id": "footprint.auditor", "name": "Auditor"}]
     },
     "commands": [
-      {"command": "footprint.replay", "title": "Thirsty Tokens: Replay the last milestone"},
-      {"command": "footprint.preview", "title": "Thirsty Tokens: Play a scene"}
+      {"command": "footprint.replay", "title": "Footprint AI: Replay the last milestone"},
+      {"command": "footprint.preview", "title": "Footprint AI: Play a scene"}
     ],
     "configuration": {
-      "title": "Thirsty Tokens",
+      "title": "Footprint AI",
       "properties": {
         "footprint.home": {
           "type": "string",
           "default": "",
           "scope": "machine",
-          "description": "Folder the Thirsty Tokens plugin writes to. Empty: $FOOTPRINT_HOME, else ~/.footprint."
+          "description": "Folder the Footprint AI plugin writes to. Empty: $FOOTPRINT_HOME, else ~/.footprint."
         },
         "footprint.statusBar": {
           "type": "boolean",
@@ -42,7 +42,7 @@
         "footprint.scenes": {
           "type": "boolean",
           "default": true,
-          "description": "Play the auditor's scene in the Thirsty Tokens panel at each milestone."
+          "description": "Play the auditor's scene in the Footprint AI panel at each milestone."
         }
       }
     }
