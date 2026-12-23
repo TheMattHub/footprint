@@ -1,6 +1,6 @@
 ---
-description: "Pixel-art scenes at milestones: turn on, pick a style, preview"
-argument-hint: "[on|off|stage|glass|float|scene|editor|preview bear]"
+description: "Pixel-art scenes at milestones: how often, which style, preview"
+argument-hint: "[on|off|often|rare|stage|glass|float|scene|editor|preview bear]"
 allowed-tools: Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/fp" *)
 disable-model-invocation: true
 ---

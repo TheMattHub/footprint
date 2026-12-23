@@ -479,8 +479,8 @@ class TestPacks(unittest.TestCase):
 
 class TestFaces(unittest.TestCase):
     def test_faces_escalate_by_tier(self):
-        self.assertEqual([cli.face("gentle", n) for n in (1, 2, 3, 4, 5, 40)], ["🧐", "🧐", "🤨", "🤨", "😤", "😤"])
-        self.assertEqual([cli.face("evil", n) for n in (1, 3, 6)], ["😠", "😡", "😈"])
+        self.assertEqual([cli.face("gentle", t) for t in (1, 2, 3)], ["🧐", "🤨", "😤"])
+        self.assertEqual([cli.face("evil", t) for t in (1, 2, 3)], ["😠", "😡", "😈"])
         self.assertEqual(cli.face("unknown-mode", 1), "🧐")
 
 
@@ -596,7 +596,7 @@ class TestHook(Env):
                      "thirsty fancy glass", "thirsty fancy off", "thirsty popup bear --stage", "thirsty tips off",
                      "thirsty team --api --days 30", "thirsty team spend.csv --roast", 'thirsty team "my spend.csv"',
                      "thirsty watch", "thirsty watch stop", "thirsty auditor", "thirsty auditor evil",
-                     "thirsty auditor mute --week", "thirsty auditor tips off", "thirsty scenes", "thirsty scenes glass",
+                     "thirsty auditor mute --week", "thirsty auditor tips off", "thirsty scenes", "thirsty scenes glass", "thirsty scenes often", "thirsty scenes rare", "thirsty scenes normal",
                      "thirsty scenes preview bear stage", "thirsty scenes preview bear --stage", "thirsty team", "thirsty display watch stop", "thirsty display"):
             self.assertTrue(cli.TYPED_COMMAND.fullmatch(text), text)
 
@@ -730,34 +730,24 @@ class TestFancy(Env):
             cli.main(["hook"])
         return json.loads(out.getvalue())["systemMessage"] if out.getvalue() else "", launch.call_args_list
 
-    def test_a_new_user_gets_one_welcome_scene_then_small_doses(self):
+    def test_a_new_user_gets_a_welcome_scene_then_one_at_each_milestone(self):
         from footprint import popup
         msg, plays = self.first_hook()
         self.assertIn("/thirsty-tokens:scenes off", msg)
         self.assertEqual(len(plays), 1)
         self.assertIn("/thirsty-tokens:scenes off", plays[0][0][0])
         self.assertEqual(plays[0][1]["style"], popup.best_style())
-        self.assertIn("at most 5 a day", cli.captured({}, ["scenes"]))
-        # A milestone minutes later is text only, in every display.
-        msg, plays = self.first_hook(*(assistant_line(f"m{i}", out=100_000, cr=500_000) for i in range(3)))
-        self.assertTrue(msg)
-        self.assertEqual(plays, [])
-        with open(os.path.join(ledger.home(), "last-milestone.json"), encoding="utf-8") as f:
-            self.assertTrue(json.load(f)["popup"])
-        # Asked for by name, they come at every milestone.
-        cli.captured({}, ["scenes", "on"])
-        msg, plays = self.first_hook(*(assistant_line(f"n{i}", out=100_000, cr=500_000) for i in range(9)))
-        self.assertEqual(len(plays), 1)
+        for name, count in (("m", 3), ("n", 9), ("o", 15), ("p", 20), ("q", 30), ("r", 40)):  # no limit
+            msg, plays = self.first_hook(*(assistant_line(f"{name}{i}", out=100_000, cr=500_000) for i in range(count)))
+            self.assertTrue(msg)
+            self.assertEqual(len(plays), 1)
+        self.assertEqual(self.first_hook(), ("", []))  # nothing new, nothing played
 
-    def test_daily_limit(self):
-        db = ledger.connect()
-        self.addCleanup(db.close)
-        with mock.patch.object(cli.time, "time") as now:
-            got = []
-            for minutes in (0, 10, -10, 31, 62, 93, 124, 200):
-                now.return_value = 1e9 + minutes * 60
-                got.append(cli.auto_dose(db))
-        self.assertEqual(got, [True, False, False, True, True, True, True, False])
+    def test_one_scene_when_the_welcome_meets_a_milestone(self):
+        msg, plays = self.first_hook(*(assistant_line(f"m{i}", out=100_000, cr=500_000) for i in range(3)))
+        self.assertEqual(len(plays), 1)
+        with open(os.path.join(ledger.home(), "last-milestone.json"), encoding="utf-8") as f:
+            self.assertTrue(json.load(f)["popup"])  # nor does another display play a second one
 
     def test_scenes_stay_off_for_who_said_no_and_for_existing_users(self):
         cli.captured({}, ["scenes", "off"])
@@ -790,7 +780,7 @@ class TestFancy(Env):
             msg, plays = self.first_hook()
         self.assertEqual(plays, [])
         self.assertIn("The first comes at a milestone", msg)
-        self.assertIn("at most 5 a day", cli.captured({}, ["scenes"]))
+        self.assertNotIn("scenes: off", cli.captured({}, ["scenes"]))
 
     def test_no_default_scenes_over_ssh(self):
         from footprint import popup
@@ -800,26 +790,62 @@ class TestFancy(Env):
             del os.environ["SSH_CONNECTION"]
             self.assertTrue(popup.can_play())
 
-    def test_the_companion_keeps_to_the_limits_too(self):
+    def test_the_companion_plays_each_milestone_too(self):
         from footprint import popup, watch
         self.first_hook()  # the welcome scene
         w = watch.Watch()
-        with open(self.transcript, "a") as f:
-            f.writelines(assistant_line(f"w{i}", out=100_000, cr=500_000) for i in range(3))
         with mock.patch.object(popup, "can_play", return_value=True):
-            self.assertIsNone(w.look())
-        cli.captured({}, ["scenes", "on"])
-        with open(self.transcript, "a") as f:
-            f.writelines(assistant_line(f"x{i}", out=100_000, cr=500_000) for i in range(9))
-        self.assertTrue(w.look())
+            for name, count in (("w", 3), ("x", 9), ("y", 20)):
+                with open(self.transcript, "a") as f:
+                    f.writelines(assistant_line(f"{name}{i}", out=100_000, cr=500_000) for i in range(count))
+                self.assertTrue(w.look())
 
-    def test_a_new_user_with_the_companion_open_gets_the_limits(self):
+    def test_pace_changes_how_many_scenes_come(self):
+        lines = [assistant_line("a", out=100_000, cr=500_000)]
+        self.first_hook()
+        self.assertEqual(self.first_hook(*lines), ("", []))  # below the first milestone
+        self.assertIn("50 Wh, 125 Wh, 250 Wh, 500 Wh, 875 Wh, 1.375 kWh", cli.captured({}, ["scenes", "often"]))
+        self.assertIn("Pace: often", cli.captured({}, ["scenes"]))
+        msg, plays = self.first_hook(*(assistant_line(f"b{i}", out=100_000, cr=500_000) for i in range(2)))
+        self.assertEqual(len(plays), 1)
+        self.assertEqual(plays[0][0][1], 1)  # more messages, but the day is no heavier for it
+        self.assertIn("800 Wh, 2 kWh", cli.captured({}, ["scenes", "rare"]))
+        self.assertEqual(self.first_hook(), ("", []))
+        cli.captured({}, ["scenes", "off"])
+        self.assertIn("scenes are off", cli.captured({}, ["scenes", "normal"]))
+        self.assertIn("scenes: off. Pace: normal", cli.captured({}, ["scenes"]))
+
+    def test_a_new_pace_neither_repeats_nor_skips_a_milestone(self):
+        from footprint import watch
+        w, real, wh = watch.Watch(), cli.today_summary, [1900]
+
+        def at_wh(*args):
+            s = real(*args)
+            s["impact"]["wh"]["central"] = wh[0]
+            return s
+        with mock.patch.object(cli, "today_summary", at_wh):
+            self.assertEqual(len(self.first_hook()[1]), 1)
+            w.look()
+            for pace in ("often", "rare", "normal"):
+                cli.captured({}, ["scenes", pace])
+                self.assertEqual(self.first_hook(), ("", []))
+                self.assertIsNone(w.look())
+            cli.captured({}, ["scenes", "rare"])
+            wh[0] = 2100
+            self.assertTrue(w.look())
+            self.assertEqual(len(self.first_hook()[1]), 1)
+
+    def test_choosing_a_pace_first_does_not_decide_about_scenes(self):
+        cli.captured({}, ["scenes", "rare"])
+        self.assertEqual(len(self.first_hook()[1]), 1)
+
+    def test_a_new_user_with_the_companion_open_has_scenes_on(self):
         from footprint import watch
         with mock.patch.object(watch, "running", return_value=True):
             msg, plays = self.first_hook()
         self.assertEqual(plays, [])
         self.assertIn("The first comes at a milestone", msg)
-        self.assertIn("at most 5 a day", cli.captured({}, ["scenes"]))
+        self.assertNotIn("scenes: off", cli.captured({}, ["scenes"]))
 
     def test_the_hook_does_not_use_up_the_companions_scene(self):
         from footprint import watch
@@ -833,14 +859,6 @@ class TestFancy(Env):
         self.assertTrue(msg)
         self.assertEqual(plays, [])
         self.assertTrue(watch.Watch().look())
-
-    def test_a_full_screen_app_does_not_use_up_the_day(self):
-        from footprint import popup
-        db = ledger.connect()
-        self.addCleanup(db.close)
-        with mock.patch.object(popup, "presenting", return_value=True):
-            self.assertFalse(cli.auto_dose(db))
-        self.assertTrue(cli.auto_dose(db))
 
     def test_mute_takes_the_joke_away_at_once(self):
         self.first_hook()
@@ -1323,7 +1341,13 @@ class TestAdvice(Env):
                 self.assertIn("/clear", line.format(**vals))
 
     def test_milestones_thin_out(self):
-        self.assertEqual([cli.milestone_count(x) for x in (0, 0.9, 1, 2.5, 5, 9.9, 10, 20, 106)], [0, 0, 1, 2, 3, 3, 4, 5, 7])
+        def counts(pace):
+            cfg = dict(cli.DEFAULT_CONFIG, pace=pace)
+            return [cli.milestone_count(kwh * 1000, cfg) for kwh in (0, 0.19, 0.2, 0.5, 1, 1.9, 2, 4, 8, 21)]
+        self.assertEqual(counts("normal"), [0, 0, 1, 2, 3, 3, 4, 5, 7, 10])
+        self.assertEqual(counts("often"), [0, 2, 2, 4, 5, 6, 7, 9, 12, 19])
+        self.assertEqual(counts("rare"), [0, 0, 0, 0, 1, 1, 2, 3, 4, 5])
+        self.assertEqual([cli.day_tier(wh) for wh in (999, 1000, 3999, 4000)], [1, 2, 2, 3])
 
 
 class TestAnswer(Env):

@@ -49,21 +49,20 @@ class Watch:
                 cfg = cli.config(db)
                 s = cli.today_summary(db, factors)
                 text = cli.status_text(db, factors, cfg, s)
-                n = cli.milestone_count(s["impact"]["wh"]["central"] / max(1, cfg["step_wh"]))
+                wh = s["impact"]["wh"]["central"]
+                n = cli.milestone_count(wh, cfg)
                 # Kept in the ledger: a companion started again must not skip what was passed meanwhile, as the
                 # hook leaves those scenes to it. Started for the first time today, it plays one to say hello.
                 seen = ledger.kv_get(db, "watch_milestone", {})
                 before = seen.get("n", 0) if seen.get("day") == today else 0
                 if (seen.get("day"), before) != (today, n):
                     ledger.kv_set(db, "watch_milestone", {"day": today, "n": n})
-                self.mode, self.muted, self.tier = cfg["mode"], cli.muted(cfg), cli.day_tier(n)
+                self.mode, self.muted, self.tier = cfg["mode"], cli.muted(cfg), cli.day_tier(wh)
                 if n > before and not self.muted:
                     bags = ledger.kv_get(db, "bags", {})
                     line = messages.pick(f"{self.mode}/milestone", bags, s["values"],
                                          self.tier if self.mode == "evil" else None)
                     ledger.kv_set(db, "bags", bags)
-                    if cfg["fancy"] == "auto" and not cli.auto_dose(db):
-                        line = None
         finally:
             db.close()
         if (today, text) != (self.day, self.text):

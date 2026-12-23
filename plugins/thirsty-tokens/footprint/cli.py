@@ -17,7 +17,7 @@ from datetime import date, datetime, timedelta
 
 from . import core, ledger, messages, prices, report
 
-DEFAULT_CONFIG = {"mode": "gentle", "muted_until": None, "step_wh": 200, "fancy": False, "roast": False, "tips": True}
+DEFAULT_CONFIG = {"mode": "gentle", "muted_until": None, "step_wh": 200, "pace": "normal", "fancy": False, "roast": False, "tips": True}
 POPUPS = ("stage", "glass", "scene", "float")  # the fancy styles that open a window of their own
 SPARK = "▁▂▃▄▅▆▇█"
 
@@ -36,30 +36,11 @@ def config(db):
 
 
 def scene_style(cfg):
-    """The style scenes play in, or False. "auto" is what a new user starts with: the best style, in small doses."""
+    """The style scenes play in, or False. "auto" is what a new user starts with: the best style."""
     from . import popup
     if cfg["fancy"] == "auto":  # asked each time: the next session may be over SSH
         return popup.best_style() if popup.can_play() else False
     return cfg["fancy"]
-
-
-# To make scenes rarer, raise the gap.
-AUTO_A_DAY, AUTO_GAP_S = 5, 30 * 60
-
-
-def auto_dose(db):
-    """Whether one more scene fits the limits for people who never chose scenes; if so, it is counted.
-    Only whoever is about to play the scene asks."""
-    from . import popup
-    if popup.presenting():  # it would not be seen, so it must not use up the day
-        return False
-    now, today = time.time(), date.today().isoformat()
-    st = ledger.kv_get(db, "auto_scenes", {})
-    n = st.get("n", 0) if st.get("day") == today else 0
-    if n >= AUTO_A_DAY or abs(now - st.get("at", 0)) < AUTO_GAP_S:
-        return False
-    ledger.kv_set(db, "auto_scenes", {"day": today, "n": n + 1, "at": now})
-    return True
 
 
 def muted(cfg):
@@ -71,26 +52,44 @@ def today_summary(db, factors):
     return report.summarize(ledger.totals(db, t, t), factors)
 
 
-def day_tier(n):
-    """How heavy the day is, from today's milestone count: 1 (1-2), 2 (3-4), 3 (5+)."""
-    return 1 if n <= 2 else 2 if n <= 4 else 3
+def day_tier(wh):
+    """How heavy the day is: 1, 2 from 1 kWh, 3 from 4 kWh. The same at every pace."""
+    return 1 if wh < 1000 else 2 if wh < 4000 else 3
 
 
-def milestone_count(steps):
-    """Milestones passed after `steps` times step_wh: at 1, 2.5, 5, then every doubling. Even steps
-    meant over a hundred messages on a heavy day; doubling keeps the heaviest near seven."""
-    n, at = 0, [1, 2.5, 5]
-    while steps >= (at[n] if n < 3 else 5 * 2 ** (n - 2)):
+# How often the auditor speaks and plays a scene: what the milestones are multiplied by.
+PACES = {"often": 0.25, "normal": 1, "rare": 4}
+
+
+def milestone_at(k):
+    """Milestone k (from 0) in steps: 1, 2.5, 5, 10, 17.5, 27.5... Each gap is a little wider than the last,
+    so four times the use brings about twice the milestones. Even steps meant over a hundred on a heavy day."""
+    return 2.5 + 1.25 * k * (k - 1) if k else 1
+
+
+def step_wh(cfg):
+    return max(1, cfg["step_wh"] * PACES.get(cfg["pace"], 1))
+
+
+def milestone_count(wh, cfg):
+    """Milestones passed today."""
+    n = 0
+    while wh >= milestone_at(n) * step_wh(cfg):
         n += 1
     return n
+
+
+def milestones_text(cfg):
+    at = [milestone_at(k) * step_wh(cfg) for k in range(6)]
+    return ", ".join(f"{x / 1000:g} kWh" if x >= 1000 else f"{x:g} Wh" for x in at)
 
 
 # The auditor's face on milestone messages: it sours as the day gets heavier, meaner in evil mode.
 FACES = {"gentle": ("🧐", "🤨", "😤"), "evil": ("😠", "😡", "😈")}
 
 
-def face(mode, n):
-    return FACES.get(mode, FACES["gentle"])[day_tier(n) - 1]
+def face(mode, tier):
+    return FACES.get(mode, FACES["gentle"])[tier - 1]
 
 
 def status_text(db, factors, cfg, s):
@@ -153,13 +152,13 @@ def refresh(db, transcript_path=None, days=7):
 
 
 # Shown once, on the hook's first run: it says how to stop the scenes, and live roasts must be found to be chosen.
-INTRO = """The auditor has moved in. They count your tokens on this machine, spend none, and speak up a few times a day.
+INTRO = """The auditor has moved in. They count your tokens on this machine, spend none, and speak up as the day gets heavier.
 {scenes}
   {cmd}auditor evil    a meaner auditor (gentle: back to manners, mute: silence)
   {cmd}auditor roast on    Claude writes fresh roasts, about 1,300 tokens each"""
 # New users get scenes, unless nothing can draw them here; then they are told how to look for them.
-INTRO_SCENES = f"""Pixel-art scenes come with them, free, at most {AUTO_A_DAY} a day. {{when}}
-  {{cmd}}scenes off    no more scenes (scenes on: at every milestone; scenes glass: water that bends your code, Windows)"""
+INTRO_SCENES = """Pixel-art scenes come with them, free: the more you use, the more you see. {when}
+  {cmd}scenes off    no more scenes (scenes rare, scenes often: fewer or more; scenes glass: water that bends your code, Windows)"""
 INTRO_NO_SCENES = "  {cmd}scenes preview    see a pixel-art scene, free (scenes on: one at each milestone)"
 WELCOME = "I am the auditor. I count your tokens, and this lake counts on you. Enough already? {cmd}scenes off"
 # What the user types before a command's name in each tool. Each tool's hook names itself; Claude Code's does not.
@@ -192,12 +191,13 @@ def cmd_hook(args):
             if "fancy" not in chosen and not old and popup.can_play():
                 ledger.kv_set(db, "config", {**chosen, "fancy": "auto"})
                 cfg = config(db)
-                welcome = not watch.running() and auto_dose(db)
+                welcome = not watch.running() and not popup.presenting()
             scenes = INTRO_SCENES if cfg["fancy"] == "auto" else INTRO_NO_SCENES
             intro = INTRO.format(cmd=cmd, scenes=scenes.format(
                 cmd=cmd, when="One is playing now." if welcome else "The first comes at a milestone."))
             ledger.kv_set(db, "intro_shown", date.today().isoformat())
-        n = milestone_count(s["impact"]["wh"]["central"] / max(1, cfg["step_wh"]))
+        wh = s["impact"]["wh"]["central"]
+        n, day = milestone_count(wh, cfg), day_tier(wh)
         ms = ledger.kv_get(db, "milestone", {})
         last = ms.get("n", 0) if ms.get("day") == date.today().isoformat() else 0
         msg, tip, style = None, None, scene_style(cfg)
@@ -211,7 +211,7 @@ def cmd_hook(args):
             ledger.kv_set(db, "milestone", {"day": date.today().isoformat(), "n": n})
         if n > last:
             ledger.kv_set(db, "milestone", {"day": date.today().isoformat(), "n": n})
-            tier = day_tier(n) if cfg["mode"] == "evil" else None
+            tier = day if cfg["mode"] == "evil" else None
             if not tip and style in POPUPS and not watch.running():
                 # Its scene plays below; a companion started later today need not play it again.
                 ledger.kv_set(db, "watch_milestone", {"day": date.today().isoformat(), "n": n})
@@ -219,10 +219,8 @@ def cmd_hook(args):
                 f"{cfg['mode']}/milestone", bags, s["values"], tier)
         if msg or tip:
             ledger.kv_set(db, "bags", bags)
-        # The welcome scene is today's first, so the message that may come with it has none of its own.
         companion = not tip and watch.running()  # it plays milestones itself, and counts them
-        held = bool(style and (msg or tip)) and cfg["fancy"] == "auto" and not companion and (welcome or not auto_dose(db))
-    lines = ([f"{face(cfg['mode'], n)} {msg}"] if msg else []) + ([f"{face(cfg['mode'], n)} {tip}"] if tip else []) + ([intro] if intro else [])
+    lines = ([f"{face(cfg['mode'], day)} {msg}"] if msg else []) + ([f"{face(cfg['mode'], day)} {tip}"] if tip else []) + ([intro] if intro else [])
     if not lines:
         return
     print(json.dumps({"systemMessage": "\n".join(lines)}))
@@ -231,15 +229,15 @@ def cmd_hook(args):
         popup.launch(WELCOME.format(cmd=cmd), 1, cfg["mode"], "lake", style=style)
     if msg or tip:
         # Both at once is rare, and only one can be played: the advice is the one worth acting on.
-        text, scene = (tip, popup.ADVICE) if tip else (msg, popup.pick_scene(day_tier(n)))
+        text, scene = (tip, popup.ADVICE) if tip else (msg, popup.pick_scene(day))
         # "editor" and off start none, and the VS Code extension, if installed, plays the scene instead.
         # The companion sees milestones by itself, but not advice.
-        # held: over the limit for scenes nobody asked for, so the other displays leave it out as well.
-        started = held or companion or style in POPUPS and popup.launch(
-            text, day_tier(n), cfg["mode"], scene, style=style)
-        write_milestone(text, day_tier(n), cfg["mode"], scene, bool(started), style)
+        # The welcome scene is playing now, so a message that comes with it has none of its own.
+        started = welcome or companion or style in POPUPS and popup.launch(
+            text, day, cfg["mode"], scene, style=style)
+        write_milestone(text, day, cfg["mode"], scene, bool(started), style)
     if msg and cfg["roast"]:
-        roast.launch(cfg["mode"], day_tier(n))  # written now, shown at the next milestone
+        roast.launch(cfg["mode"], day)  # written now, shown at the next milestone
 
 
 def split_args(text):
@@ -296,7 +294,7 @@ TYPED_COMMAND = re.compile(
     r"|popup(\s+(tree|lake|glacier|squirrel|bear|duck|papers))?(\s+--(stage|glass|float|scene))?"
     r"|(tips|roast)(\s+(on|off))?|statusline|watch(\s+stop)?"
     r"|auditor(\s+(gentle|evil|mute(\s+--(week|forever))?|unmute|(tips|roast)(\s+(on|off))?))?"
-    r"|scenes(\s+(on|off|editor|stage|glass|float|scene"
+    r"|scenes(\s+(on|off|often|normal|rare|editor|stage|glass|float|scene"
     r"|preview(\s+(tree|lake|glacier|squirrel|bear|duck|papers))?(\s+(--)?(stage|glass|float|scene))?))?"
     r"|display(\s+(watch(\s+stop)?|statusline))?|team|team\s+(--api|\S+\.csv|\"[^\"]+\.csv\")(\s+--.*)?))?", re.I)
 
@@ -465,7 +463,7 @@ def cmd_report(args):
         pts.append((d, w["low"], w["central"], w["high"]))
     s30, bill = usage_since(db, (date.today() - timedelta(days=29)).isoformat(), factors)
     cost, cfg, signoff = dict(bill["models"]), config(db), sign_off(db)
-    tier = day_tier(milestone_count(today_summary(db, factors)["impact"]["wh"]["central"] / max(1, cfg["step_wh"])))
+    tier = day_tier(today_summary(db, factors)["impact"]["wh"]["central"])
     db.close()
 
     def energy_cell(e):
@@ -539,6 +537,22 @@ def cmd_fancy(args):
         style, "Scenes off. Text only, like a civilised auditor. (The companion by the clock and the VS Code panel "
                  "still play theirs: close the one, or untick footprint.scenes in the other. mute silences the auditor everywhere.)")
           + (" Can't wait for one? Add preview instead of on." if style in POPUPS else ""))
+
+
+def cmd_pace(args):
+    pace = (args or ["normal"])[0]
+    if pace not in PACES:
+        sys.exit("pace must be often, normal or rare")
+    cfg = _set_config(pace=pace)
+    with contextlib.closing(ledger.connect()) as db, db:
+        # Today's milestones, recounted at the new pace: the next one is the next to be reached.
+        n = milestone_count(today_summary(db, core.load_factors())["impact"]["wh"]["central"], cfg)
+        for key in ("milestone", "watch_milestone"):
+            if ledger.kv_get(db, key):  # none yet: a new user, and it must stay that way
+                ledger.kv_set(db, key, {"day": date.today().isoformat(), "n": n})
+    print({"often": "More often", "normal": "The normal pace", "rare": "Less often"}[pace]
+          + f": the auditor speaks up at {milestones_text(cfg)} and so on, counted from zero each day."
+          + ("" if cfg["fancy"] else " Pop-up scenes are off; scenes on adds them to the messages."))
 
 
 def switched_on(name, args):
@@ -665,11 +679,12 @@ def cmd_scenes(args):
         if wrong:
             sys.exit(f"There is no scene or style '{wrong[0]}' to preview. Scenes: {', '.join(popup.DRAW)}. Styles: {', '.join(styles)}.")
     options = {k: ["fancy", k] for k in ("on", "off", "editor") + styles}
-    options["preview"] = ["popup"]
+    options.update({k: ["pace", k] for k in PACES}, preview=["popup"])
     cfg = read_config()
-    state = f"{popup.best_style()}, at most {AUTO_A_DAY} a day until you choose" if cfg["fancy"] == "auto" else cfg["fancy"] or "off"
-    menu(args, f"Milestone scenes: {state}.", options,
-         """  on, off           on: at every milestone, in the best style here
+    state = popup.best_style() if cfg["fancy"] == "auto" else cfg["fancy"] or "off"
+    menu(args, f"Milestone scenes: {state}. Pace: {cfg['pace']} ({milestones_text(cfg)}...).", options,
+         """  on, off           on: in the best style here
+  often, rare       more or fewer milestones, so scenes and messages; or normal
   stage             along the bottom of the window (Windows; new on macOS)
   glass             stage, and the water bends the text under it (Windows)
   float             in the corner, no background
@@ -691,7 +706,7 @@ COMMANDS = {
     "auditor": cmd_auditor, "scenes": cmd_scenes, "display": cmd_display,
     "hook": cmd_hook, "answer": cmd_answer, "prompt": cmd_prompt, "receipt": cmd_receipt, "report": cmd_report, "mode": cmd_mode,
     "mute": cmd_mute, "unmute": cmd_unmute, "setup-statusline": cmd_setup_statusline, "team": cmd_team,
-    "fancy": cmd_fancy, "popup": cmd_popup, "tips": cmd_tips, "roast": cmd_roast, "roast-prepare": cmd_roast_prepare,
+    "fancy": cmd_fancy, "pace": cmd_pace, "popup": cmd_popup, "tips": cmd_tips, "roast": cmd_roast, "roast-prepare": cmd_roast_prepare,
     "watch": cmd_watch, "project": cmd_project,
 }
 ALIASES = {"evil": ["mode", "evil"], "gentle": ["mode", "gentle"], "statusline": ["setup-statusline"],
@@ -701,7 +716,7 @@ HELP = """Thirsty Tokens: the environmental receipt for your tokens
   today, week, month   the receipt
   report --open        30 days as a page in your browser
   auditor              tone, mute, tips and live roasts
-  scenes               pixel art at milestones: styles and preview
+  scenes               pixel art at milestones: how often, styles, preview
   display              the companion by the clock, and the status line
   team                 an anonymous page for a whole team
 auditor, scenes, display and team explain themselves when typed alone."""
