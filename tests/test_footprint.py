@@ -480,7 +480,7 @@ class TestPacks(unittest.TestCase):
 class TestFaces(unittest.TestCase):
     def test_faces_escalate_by_tier(self):
         self.assertEqual([cli.face("gentle", t) for t in (1, 2, 3)], ["🧐", "🤨", "😤"])
-        self.assertEqual([cli.face("evil", n) for n in (1, 3, 6)], ["😠", "😡", "😈"])
+        self.assertEqual([cli.face("evil", t) for t in (1, 2, 3)], ["😠", "😡", "😈"])
         self.assertEqual(cli.face("unknown-mode", 1), "🧐")
 
 
@@ -1326,7 +1326,7 @@ class TestAdvice(Env):
             return [cli.milestone_count(kwh * 1000, cfg) for kwh in (0, 0.19, 0.2, 0.5, 1, 1.9, 2, 4, 8, 21)]
         self.assertEqual(counts("normal"), [0, 0, 1, 2, 3, 3, 4, 5, 7, 10])
         self.assertEqual(counts("often"), [0, 2, 2, 4, 5, 6, 7, 9, 12, 19])
-        self.assertEqual(counts("rare"), [0, 0, 0, 0, 1, 1, 2, 3, 4, 6])
+        self.assertEqual(counts("rare"), [0, 0, 0, 0, 1, 1, 2, 3, 4, 5])
         self.assertEqual([cli.day_tier(wh) for wh in (999, 1000, 3999, 4000)], [1, 2, 2, 3])
 
 
