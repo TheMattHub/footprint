@@ -4,6 +4,7 @@ Tokens are facts; everything here is a model. Every result is a band
 (low, central, high) so no caller can show a point estimate by accident.
 """
 import json
+import math
 import os
 
 PKG_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -86,6 +87,34 @@ def values(imp, factors, tokens_total=0):
         "km_car": f"{co2 / 1000 / u['car_kg_co2_per_km']:,.1f}",
         "tokens_m": f"{tokens_total / 1e6:,.1f}",
     }
+
+
+def comparisons(imp, factors, most=3):
+    """Up to `most` everyday equivalents of the central estimate, as phrases: the ones whose number is easiest to read."""
+    u = factors["units"]
+    wh, co2, water = imp["wh"]["central"], imp["co2_g"]["central"], imp["water_l"]["central"]
+    groups = (  # at most one for water, one for CO2 and two for energy, so that they differ
+        (1, ((water / u["bottle_l"], "bottle of water", "bottles of water"),
+             (water / u["espresso_l"], "espresso of water", "espressos of water"),
+             (water / u["shower_l"], "shower", "showers"))),
+        (1, ((co2 / (u["tree_kg_co2_per_year"] * 1000 / 365), "day of a city tree taking up CO2", "days of a city tree taking up CO2"),
+             (co2 / 1000 / u["car_kg_co2_per_km"], "km in a petrol car", "km in a petrol car"))),
+        (2, ((wh / u["phone_charge_wh"], "phone charge", "phone charges"),
+             (wh / u["oven_w"] * 60, "minute of an electric oven", "minutes of an electric oven"),
+             (wh / u["ebike_wh_per_km"], "km on an e-bike", "km on an e-bike"),
+             (wh / u["ev_wh_per_km"], "km in an electric car", "km in an electric car"))),
+    )
+    found = []
+    for limit, options in groups:
+        # Readable: 1 to 1,000, and the nearer to 10 the better.
+        ranked = sorted((abs(math.log10(n / 10)), n, one, many) for n, one, many in options if 1 <= n < 1000)
+        found += ranked[:limit]
+    out = []
+    for _, n, one, many in sorted(found)[:most]:
+        shown = f"{n:.1f}" if n < 9.95 else f"{n:.0f}"
+        shown = shown[:-2] if shown.endswith(".0") else shown
+        out.append(f"{shown} {one if shown == '1' else many}")
+    return out
 
 
 def fmt_band(band, unit, digits=1):

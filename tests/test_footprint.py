@@ -302,13 +302,18 @@ class TestManifests(unittest.TestCase):
         self.assertEqual(re.findall(r"['\"`]command\.run['\"`],([^}]*})", code), [" { command: COMMANDS }"])
         self.assertEqual(re.findall("'([^']+)'", re.search(r"const COMMANDS = \[([^\]]*)\]\n", code).group(1)), ours)
 
-    def test_the_project_skill(self):
+    def test_the_skills(self):
         with open(os.path.join(PLUGIN, ".claude-plugin", "plugin.json"), encoding="utf-8") as f:
             folder = json.load(f)["skills"]
         # Not skills/, which Codex would load too: its description costs tokens and is no use there.
         self.assertFalse(os.path.exists(os.path.join(PLUGIN, "skills")))
-        self.assertEqual(os.listdir(os.path.join(PLUGIN, folder)), ["project"])
-        with open(os.path.join(PLUGIN, folder, "project", "SKILL.md"), encoding="utf-8") as f:
+        self.assertEqual(sorted(os.listdir(os.path.join(PLUGIN, folder))), ["chat", "project"])
+        for skill in ("chat", "project"):
+            with self.subTest(skill):
+                self.check_skill(os.path.join(PLUGIN, folder, skill, "SKILL.md"))
+
+    def check_skill(self, path):
+        with open(path, encoding="utf-8") as f:
             text = f.read()
         self.assertEqual(re.findall("^allowed-tools:.*", text, re.M),
                          ['allowed-tools: Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/fp" *)'])
@@ -649,6 +654,51 @@ class TestHook(Env):
         for bad in ("", "claude-opus-5-6 1 2 3", "claude-opus-5-6 1 2 3 x", "claude-opus-5-6 1 2 3 -4"):
             r = self.run_fp("project", stdin=bad)
             self.assertEqual((r.returncode, r.stdout), (1, ""), bad)
+
+    def test_measured_chat(self):
+        r = self.run_fp("chat", stdin="measured claude-opus-5-6 20 4957 48411 1031306 6\n")
+        first, same, second, price, tip = r.stdout.splitlines()
+        self.assertEqual(first.replace("This chat", "This project"),
+                         self.run_fp("project", stdin="claude-opus-5-6 20 4957 48411 1031306").stdout.splitlines()[0])
+        self.assertEqual(second, "Measured: 1,084,694 tokens in 6 steps. Water and CO2 are estimates, not measurements.")
+        self.assertEqual(same, "About the same as 6.6 espressos of water · 5.4 km on an e-bike · 2 phone charges")
+        self.assertTrue(price.startswith("At API prices: $0.55 to $0.69."), price)
+        self.assertIn("about 180,000 tokens", tip)
+        self.assertFalse(os.path.exists(os.environ["FOOTPRINT_HOME"]))  # nothing is stored, so nothing counts twice
+
+    def test_comparisons_have_readable_numbers(self):
+        f = core.load_factors()
+        for wh in (0.1, 1, 8, 38, 400, 1500, 60_000, 3_000_000):
+            same = core.comparisons(core.impact({"low": wh / 2, "central": wh, "high": wh * 2}, f), f)
+            self.assertLessEqual(len(same), 3)
+            self.assertGreaterEqual(len(same), {0.1: 0, 1: 0}.get(wh, 2 if wh < 1e6 else 0), wh)
+            for phrase in same:
+                self.assertTrue(1 <= float(phrase.split()[0]) <= 1000, phrase)
+        self.assertEqual(core.comparisons(core.impact({"low": 7, "central": 7, "high": 7}, f), f),
+                         ["1.2 espressos of water", "1 km on an e-bike"])
+
+    def test_estimated_chat(self):
+        out = self.run_fp("chat", stdin="estimated claude-opus-5-6 tools 6 48000").stdout
+        self.assertIn("Estimated: about 844,286 (range 470,057–1,405,090) tokens in 6 steps.", out)
+        self.assertNotIn("Measured", out)
+        plain = self.run_fp("chat", stdin="estimated claude-opus-5-6 plain 1 100").stdout
+        self.assertIn("in 1 step.", plain)
+        self.assertNotIn("Each step", plain)
+
+    def test_chat_with_an_unknown_model(self):
+        out = self.run_fp("chat", stdin="measured mystery-1 1 2 3 4 1").stdout
+        self.assertEqual(out, "Measured: 10 tokens in 1 step, 10 of them from models we cannot estimate. "
+                              "Water and CO2 are estimates, not measurements.\n")
+
+    def test_chat_with_bad_numbers(self):
+        ok = "estimated claude-opus-5-6 plain 3 500"
+        for bad in ("", "claude-opus-5-6 1 2 3 4", "measured claude-opus-5-6 1 2 3 4", "measured claude-opus-5-6 1 2 3 4 0",
+                    "measured claude-opus-5-6 1 2 3 -4 1", "estimated claude-opus-5-6 huge 3 500", "estimated claude-opus-5-6 plain 0 500",
+                    "estimated claude-opus-5-6 plain 3 many", ok + "\n" + ok, "measured claude-opus-5-6 1 2 3 4 1\n" + ok):
+            r = self.run_fp("chat", stdin=bad)
+            self.assertEqual((r.returncode, r.stdout), (1, ""), bad)
+            self.assertNotIn("Traceback", r.stderr)
+            self.assertTrue(r.stderr.strip())
 
     def test_first_run_names_each_tools_own_command(self):
         for tool, cmd in (("codex", "\n  footprint scenes preview"), ("gemini", "\n  /footprint:scenes preview")):

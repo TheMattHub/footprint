@@ -8,7 +8,7 @@ An environmental receipt for your AI coding tokens. Footprint AI estimates the e
 Today: 💧 11.6 L of water · 🌳 620 g CO2 ▂▃▅▇ · The glaciers are watching.
 ```
 
-- **Zero model tokens.** Arithmetic runs in a local script; messages are pre-written. In Claude Code even the plugin's commands are answered by the plugin itself, before the model is called. Three exceptions: live roasts, if you turn them on; a [project's total](#claude-code-projects), when you ask for it; and the one sentence, about 50 tokens, that tells Claude Code that total exists.
+- **Zero model tokens.** Arithmetic runs in a local script; messages are pre-written. In Claude Code even the plugin's commands are answered by the plugin itself, before the model is called. Three exceptions: live roasts, if you turn them on; the total of a [project](#claude-code-projects) or of [one chat](#one-ordinary-chat), when you ask for it; and the two sentences, about 100 tokens, that tell Claude those totals exist.
 - **Local only.** Reads the token counters each tool already writes to its own folder (`~/.claude/projects`, `~/.codex/sessions`, `~/.gemini/tmp`). Stores counters, never prompts. No network calls.
 - **Honest numbers.** Every figure is an estimate with a low–high range. No model vendor publishes per-token energy data, so the ranges are wide on purpose.
 - **Team edition.** An anonymous team page from the claude.ai spend export (Team and Enterprise), or live from the Enterprise Analytics API, with a privacy floor that refuses to show any group smaller than 5 people.
@@ -101,9 +101,23 @@ This project so far: 💧 36.9 L (range 6.3–164.2) of water · 🌳 2.0 kg (ra
 
 Claude looks up the totals that Claude Code keeps for each chat, and the plugin's script does the arithmetic. This costs about 1,000 tokens a chat, plus what Claude re-reads of the conversation you ask in. You can ask Claude to schedule it, once a day for example. The result is not added to the numbers on your computer. Two limits: a chat that switched models is counted as its latest one, and a main chat that was restarted and has started no thread since can be missed when you ask from a thread.
 
+### One ordinary chat
+
+With the plugin on in your claude.ai account, ask in the chat "how much water did this chat use?":
+
+```
+This chat so far: 💧 198 mL (range 34–883) of water · 🌳 11 g (range 2–29) CO2
+About the same as 6.6 espressos of water · 5.4 km on an e-bike · 2 phone charges
+Measured: 1,084,694 tokens in 6 steps. Water and CO2 are estimates, not measurements.
+At API prices: $0.55 to $0.69. With a subscription you do not pay this.
+Each step re-reads about 180,000 tokens. A new chat for the next topic, and turning off connectors and skills you do not use, make every step lighter.
+```
+
+The tokens are measured where Claude has its `explain-usage` skill. Elsewhere they are estimated from the steps and the length of the chat, with a wide range, and the answer says so. Asking makes Claude re-read the chat a few times, so ask once, at the end. The result is not added to the numbers on your computer.
+
 ### Chat apps and local models
 
-The Claude, ChatGPT and Gemini apps keep no token counts on your machine, so Footprint AI cannot see them. Team owners can use the team edition below with the Claude Team spend export; individuals can try [AI Wattch](https://github.com/AIWattch/AI-Wattch), a browser extension. Local models are not read directly yet. If you run one through Claude Code or Codex, its tokens are counted from that tool's log, but water and CO2 are not estimated (unless its name looks like a hosted model's): it runs on your own electricity, and a plug-in power meter gives a truer number than any estimate.
+The Claude, ChatGPT and Gemini apps keep no token counts on your machine, so Footprint AI cannot count them by itself; in a Claude chat you can [ask](#one-ordinary-chat). Team owners can use the team edition below with the Claude Team spend export; individuals can try [AI Wattch](https://github.com/AIWattch/AI-Wattch), a browser extension. Local models are not read directly yet. If you run one through Claude Code or Codex, its tokens are counted from that tool's log, but water and CO2 are not estimated (unless its name looks like a hosted model's): it runs on your own electricity, and a plug-in power meter gives a truer number than any estimate.
 
 ## Use
 
