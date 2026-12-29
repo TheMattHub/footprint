@@ -101,6 +101,8 @@ def comparisons(imp, factors, most=3):
              (co2 / 1000 / u["car_kg_co2_per_km"], "km in a petrol car", "km in a petrol car"))),
         (2, ((wh / u["phone_charge_wh"], "phone charge", "phone charges"),
              (wh / u["oven_w"] * 60, "minute of an electric oven", "minutes of an electric oven"),
+             (wh / u["oven_w"] * 3600 if wh / u["oven_w"] * 60 < 1 else 0,  # so that a tiny chat has one too
+              "second of an electric oven", "seconds of an electric oven"),
              (wh / u["ebike_wh_per_km"], "km on an e-bike", "km on an e-bike"),
              (wh / u["ev_wh_per_km"], "km in an electric car", "km in an electric car"))),
     )
@@ -109,8 +111,11 @@ def comparisons(imp, factors, most=3):
         # Readable: 1 to 1,000, and the nearer to 10 the better.
         ranked = sorted((abs(math.log10(n / 10)), n, one, many) for n, one, many in options if 1 <= n < 1000)
         found += ranked[:limit]
-    out = []
-    for _, n, one, many in sorted(found)[:most]:
+    out, cars = [], 0
+    for _, n, one, many in sorted(found):
+        cars += "car" in many.split()
+        if len(out) == most or ("car" in many.split() and cars > 1):
+            continue  # two cars with different km, one by CO2 and one by energy, would look like a mistake
         shown = f"{n:.1f}" if n < 9.95 else f"{n:.0f}"
         shown = shown[:-2] if shown.endswith(".0") else shown
         out.append(f"{shown} {one if shown == '1' else many}")

@@ -450,7 +450,7 @@ def cmd_chat(_args):
     if not lines:
         sys.exit("No chat to count.")
     measured = lines[0][0] == "measured"
-    rows, steps = {b: {} for b in core.BANDS}, 0  # band -> model -> tokens; a measured chat has the same in all three
+    rows, steps, model_steps = {b: {} for b in core.BANDS}, 0, {}  # band -> model -> tokens; a measured chat has the same in all three
     for line in lines:
         try:
             if measured:
@@ -469,7 +469,10 @@ def cmd_chat(_args):
         except ValueError:
             sys.exit("Not 'measured model input output cache_write cache_read steps' or one "
                      f"'estimated model {'|'.join(chat.START)} steps chars': {' '.join(line)}")
+        if not chat.possible(bands["central"], n):
+            sys.exit(f"No chat of {n} step{'s' if n != 1 else ''} can have these counts. Check the numbers and their order: {' '.join(line)}")
         steps += n
+        model_steps[model] = model_steps.get(model, 0) + n
         for b in core.BANDS:
             total = rows[b].setdefault(model, dict.fromkeys(core.TOKEN_TYPES, 0))
             for kind_, count in bands[b].items():
@@ -489,14 +492,19 @@ def cmd_chat(_args):
     n = {b: s[b]["tokens"] for b in core.BANDS}
     count = f"Measured: {n['central']:,}" if measured else f"Estimated: about {n['central']:,} (range {n['low']:,}–{n['high']:,})"
     print(f"{count} tokens in {steps} step{'s' if steps != 1 else ''}"
-          + (f", {unknown:,} of them from models we cannot estimate" if unknown else "")
-          + ". Water and CO2 are estimates, not measurements.")
+          + (f", {unknown:,} of them from models we cannot estimate" if 0 < unknown < n["central"] else "")
+          + (". Water and CO2 cannot be estimated for this model." if unknown == n["central"]
+             else ". Water and CO2 are estimates, not measurements."))
     known = {m: prices.price_of(m, today, price_list) for m in rows["central"]}
     if all(known.values()):
         # How long the cache is kept is not known here, so the price runs from all 5 minutes to all 1 hour.
-        low, high = (sum(prices.dollars({**t, "cache_write_1h": t["cache_write"] * hour}, known[m]) for m, t in rows[b].items())
+        # Long prompts can cost more; the average prompt decides, as the single ones are not known either.
+        low, high = (prices.fmt(sum(prices.dollars({**t, "cache_write_1h": t["cache_write"] * hour}, known[m],
+                                                   (sum(t.values()) - t["output"]) // model_steps[m]) for m, t in rows[b].items()))
                      for b, hour in (("low", 0), ("high", 1)))
-        print(f"At API prices: {prices.fmt(low)} to {prices.fmt(high)}. With a subscription you do not pay this.")
+        print(f"At API prices: {low if low == high else f'{low} to {high}'}. With a subscription you do not pay this.")
+    else:
+        print(f"No API price known for {', '.join(m for m, p in known.items() if not p)}.")
     per_step = (n["central"] - s["central"]["by_type"]["output"]) // steps
     if per_step >= 100_000:
         print(f"Each step re-reads about {round(per_step, -3):,} tokens. A new chat for the next topic, and turning off "

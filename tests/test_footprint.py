@@ -671,11 +671,12 @@ class TestHook(Env):
         for wh in (0.1, 1, 8, 38, 400, 1500, 60_000, 3_000_000):
             same = core.comparisons(core.impact({"low": wh / 2, "central": wh, "high": wh * 2}, f), f)
             self.assertLessEqual(len(same), 3)
-            self.assertGreaterEqual(len(same), {0.1: 0, 1: 0}.get(wh, 2 if wh < 1e6 else 0), wh)
+            self.assertGreaterEqual(len(same), {0.1: 0, 1: 1}.get(wh, 2 if wh < 1e6 else 0), wh)
             for phrase in same:
                 self.assertTrue(1 <= float(phrase.split()[0]) <= 1000, phrase)
+            self.assertLessEqual(sum("car" in phrase.split() for phrase in same), 1)
         self.assertEqual(core.comparisons(core.impact({"low": 7, "central": 7, "high": 7}, f), f),
-                         ["1.2 espressos of water", "1 km on an e-bike"])
+                         ["13 seconds of an electric oven", "1.2 espressos of water", "1 km on an e-bike"])
 
     def test_estimated_chat(self):
         out = self.run_fp("chat", stdin="estimated claude-opus-5-6 tools 6 48000").stdout
@@ -687,14 +688,24 @@ class TestHook(Env):
 
     def test_chat_with_an_unknown_model(self):
         out = self.run_fp("chat", stdin="measured mystery-1 1 2 3 4 1").stdout
-        self.assertEqual(out, "Measured: 10 tokens in 1 step, 10 of them from models we cannot estimate. "
-                              "Water and CO2 are estimates, not measurements.\n")
+        self.assertEqual(out, "Measured: 10 tokens in 1 step. Water and CO2 cannot be estimated for this model.\n"
+                              "No API price known for mystery-1.\n")
+        out = self.run_fp("chat", stdin="measured claude-opus-5-6 1 2 3 4 1\nmeasured mystery-1 1 2 3 4 1").stdout
+        self.assertIn("20 tokens in 2 steps, 10 of them from models we cannot estimate. Water and CO2 are estimates", out)
+
+    def test_chat_price_of_long_prompts(self):
+        # Haiku 5.5 costs five times as much per request over 100,000 tokens.
+        short = self.run_fp("chat", stdin="measured claude-haiku-5-5 0 20000 0 9000000 100").stdout
+        long = self.run_fp("chat", stdin="measured claude-haiku-5-5 0 20000 0 9000000 50").stdout
+        self.assertIn("At API prices: $0.10.", short)
+        self.assertIn("At API prices: $0.50.", long)
 
     def test_chat_with_bad_numbers(self):
         ok = "estimated claude-opus-5-6 plain 3 500"
         for bad in ("", "claude-opus-5-6 1 2 3 4", "measured claude-opus-5-6 1 2 3 4", "measured claude-opus-5-6 1 2 3 4 0",
                     "measured claude-opus-5-6 1 2 3 -4 1", "estimated claude-opus-5-6 huge 3 500", "estimated claude-opus-5-6 plain 0 500",
-                    "estimated claude-opus-5-6 plain 3 many", ok + "\n" + ok, "measured claude-opus-5-6 1 2 3 4 1\n" + ok):
+                    "estimated claude-opus-5-6 plain 3 many", "measured claude-opus-5-6 0 0 0 0 1", "measured claude-opus-5-6 0 0 0 1000001 1",
+                    "measured claude-opus-5-6 9 128001 9 9 1", "estimated claude-opus-5-6 plain 5 100000000", ok + "\n" + ok, "measured claude-opus-5-6 1 2 3 4 1\n" + ok):
             r = self.run_fp("chat", stdin=bad)
             self.assertEqual((r.returncode, r.stdout), (1, ""), bad)
             self.assertNotIn("Traceback", r.stderr)

@@ -13,6 +13,15 @@ START = {  # instructions, skills and tool descriptions, there from the first st
 }
 
 
+MOST_READ, MOST_WRITTEN = 1_000_000, 128_000  # tokens in one step: the largest context window and answer
+
+
+def possible(tokens, steps):
+    """Whether a chat of that many steps can hold these counts, to catch a slip of a digit or a mixed-up order."""
+    read = sum(tokens.values()) - tokens["output"]
+    return read > 0 and read <= steps * MOST_READ and tokens["output"] <= steps * MOST_WRITTEN
+
+
 def estimate(kind, steps, chars):
     """{band: {token_type: count}}"""
     out = {}
