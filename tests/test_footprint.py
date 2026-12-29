@@ -1,4 +1,5 @@
 """Run: python -m unittest discover tests   (from the repo root; standard library only)."""
+import contextlib
 import csv
 import io
 import json
@@ -92,6 +93,102 @@ class TestLedger(Env):
         ledger.scan(db, self.projects)
         ledger.scan(db, self.projects)  # rescans never double count
         self.assertEqual(ledger.totals(db, "0000-01-01")["claude-opus-4-5-20251101"]["output"], 1007)
+
+
+class TestPlaceholderOutput(Env):
+    """Claude Code can log output_tokens: 2 for a long answer. Made-up logs, real field shapes."""
+    M = "claude-opus-5-6"
+
+    @classmethod
+    def line(cls, mid, *content, out=2, **kw):
+        obj = json.loads(assistant_line(mid, out=out, model=cls.M, **kw))
+        obj["message"]["content"] = [{"type": "text", "text": b} if isinstance(b, str) else b for b in content]
+        return json.dumps(obj) + "\n"
+
+    def write(self, *lines, mode="w", name="session.jsonl"):
+        with open(os.path.join(self.projects, name), mode, encoding="utf-8") as f:
+            f.writelines(lines)
+
+    def outputs(self):
+        """The output in totals, billed and daily, after a refresh; they must agree."""
+        with contextlib.closing(ledger.connect()) as db:
+            with db:
+                cli.refresh(db)
+            found = {ledger.totals(db, "0000-01-01")[self.M]["output"],
+                     sum(row[4]["output"] for row in ledger.billed(db, "0000-01-01", [])),
+                     sum(day[self.M]["output"] for day in ledger.daily(db, 7).values())}
+        self.assertEqual(len(found), 1, found)
+        return found.pop()
+
+    def test_placeholder_is_corrected_everywhere(self):
+        self.write(self.line("a", "x" * 7000))
+        self.assertEqual(self.outputs(), 2000)
+        text = cli.captured({}, ["today"])
+        self.assertRegex(text, r"output +2,000\n")
+        self.assertIn(" 2,000 output tokens estimated\n", text)
+        with contextlib.closing(ledger.connect()) as db:
+            self.assertEqual(db.execute("SELECT output FROM msgs").fetchall(), [(2,)])  # as logged
+
+    def test_normal_counts_are_left_alone(self):
+        self.write(self.line("a", "x" * 7000, out=1000),  # half of what the text needs: still plausible
+                   self.line("b", "x" * 7000, out=9000),  # more than the text: hidden thinking
+                   self.line("c", "ok", out=1),
+                   self.line("d", "x" * 7000, out=0, inp=0, cw=0, cr=0))  # an error message, not a request
+        self.assertEqual(self.outputs(), 10_001)
+        self.assertNotIn("estimated\n", cli.captured({}, ["today"]))
+
+    def test_split_answer_in_two_reads_is_the_same_as_in_one(self):
+        edit = {"type": "tool_use", "id": "toolu_1", "name": "Edit", "input": {"new_string": "z" * 3482}}  # 3,500 as JSON
+        parts = [self.line("a", {"type": "thinking", "thinking": "t" * 3500, "signature": "s" * 900}),
+                 self.line("a", "x" * 3500), self.line("a", edit)]
+        self.write(*parts[:2])
+        self.assertEqual(self.outputs(), 2000)
+        self.write(parts[2], mode="a")
+        self.assertEqual(self.outputs(), 3000)
+        shutil.rmtree(ledger.home())
+        self.assertEqual(self.outputs(), 3000)
+
+    def test_real_count_arriving_later_wins(self):
+        self.write(self.line("a", "x" * 7000))
+        self.assertEqual(self.outputs(), 2000)
+        self.write(self.line("a", "x" * 7000, out=2345), mode="a")
+        self.assertEqual(self.outputs(), 2345)
+
+    def test_reading_again_changes_nothing(self):
+        lines = [self.line("a", "x" * 3500), self.line("a", "y" * 3500), self.line("b", "x" * 3500)]
+        self.write(*lines)
+        self.assertEqual(self.outputs(), 3000)  # the same text in another answer counts
+        self.assertEqual(self.outputs(), 3000)
+        self.write(*lines, name="resumed.jsonl")  # a resumed chat copies the earlier lines
+        self.assertEqual(self.outputs(), 3000)
+        self.write(*lines[:2])  # shorter than before: read from the start
+        self.assertEqual(self.outputs(), 3000)
+
+    def test_logs_an_older_version_counted(self):
+        self.write(self.line("a", "x" * 7000))
+        with contextlib.closing(ledger.connect()) as db, db:
+            ledger.scan(db, self.projects)  # all that older versions do
+        self.assertEqual(self.outputs(), 2000)
+
+    def test_no_text_in_the_ledger(self):
+        words = ("private words " * 50, "secret thought " * 50, "hidden command " * 50)
+        self.write(self.line("a", words[0], {"type": "thinking", "thinking": words[1]},
+                             {"type": "tool_use", "id": "toolu_1", "name": "Bash", "input": {"command": words[2]}}))
+        self.assertGreater(self.outputs(), 100)
+        for name in os.listdir(ledger.home()):
+            with open(os.path.join(ledger.home(), name), "rb") as f:
+                data = f.read()
+            for w in words:
+                self.assertNotIn(w.split()[0].encode(), data, name)
+                self.assertNotIn(w.split()[1].encode(), data, name)
+
+    def test_odd_content_does_not_stop_the_count(self):
+        self.write(self.line("a", {"type": "text"}, {"type": "text", "text": 5}, {"type": "new_kind"}, "x" * 7000),
+                   self.line("b", "\ud800" * 7000))
+        obj = json.loads(self.line("c"))
+        obj["message"]["content"] = None
+        self.write(json.dumps(obj) + "\n", mode="a")
+        self.assertEqual(self.outputs(), 4002)
 
 
 class TestNoPathsStored(Env):

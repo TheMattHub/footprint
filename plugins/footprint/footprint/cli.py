@@ -147,8 +147,11 @@ def refresh(db, transcript_path=None, days=7):
     Walking all folders costs tens of milliseconds, so this runs every time, with no per-tool rules."""
     for root in ledger.roots().values():
         ledger.scan(db, root, max_age_days=days)
+    ledger.scan(db, ledger.roots()["claude"], days, ledger.ingest_visible)
     if transcript_path:  # in case the tool's folder sits where roots() cannot see it
         ledger.ingest_file(db, transcript_path)
+        with contextlib.suppress(OSError):  # a new session's log may not exist yet
+            ledger.ingest_visible(db, transcript_path)
 
 
 # Shown once, on the hook's first run: it says how to stop the scenes, and live roasts must be found to be chosen.
