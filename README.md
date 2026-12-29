@@ -190,13 +190,15 @@ Energy = Σ tokens × Wh per million tokens, by token type (input, output incl. 
 
 High is Simon P. Couch's deliberately pessimistic Claude Code estimate; central is his non-pessimistic case; low is half of central, in line with Microsoft Research's lower quartile. Model families scale by list-price ratio to Opus 4.5, the model the energy figures were built on: Opus 1, Sonnet 0.6, Haiku 0.2, Fable 1.6; GPT-6 Astra 1.6, Sol 0.4, Terra 0.2 and Luna 0.02, GPT-5.x 1.1, Codex models 0.46, Gemini Pro 0.44, Gemini Flash 0.15. Across vendors a price ratio is a weak proxy for energy, so treat GPT and Gemini figures as rougher still. Unknown models, and open-weight ones such as gpt-oss, are counted but not estimated. Water covers data-centre cooling plus power generation.
 
+Claude Code sometimes logs a placeholder, such as 2, instead of an answer's output tokens. When the logged count is less than half of what the visible text needs at 3.5 characters per token, the estimate from the text is used, and the receipt says so. Thinking that the log does not show is missing from that estimate, so the real output can be higher.
+
 These are estimates, not measurements. Factor sources: [Couch](https://www.simonpcouch.com/blog/2026-01-20-cc-impact/), [Microsoft Research](https://www.microsoft.com/en-us/research/?p=1150769), [Google](https://cloud.google.com/blog/products/infrastructure/measuring-the-environmental-impact-of-ai-inference), [centrail via TechBytes](https://techbytes.app/posts/how-to-estimate-claude-codes-carbon-footprint/), [US EPA](https://www.epa.gov/energy/greenhouse-gas-equivalencies-calculator-calculations-and-references).
 
 **Dollars.** The receipt also shows what the tokens would cost at each vendor's official API list price, in total and per model. With a subscription that is a comparison, not your bill. Input, output, cache writes (five minutes and one hour) and cache reads each have their own price, and long prompts and Claude's fast mode are priced as the vendors do. The prices are in [`prices.json`](plugins/footprint/data/prices.json), with their date, sources and what they leave out, and change only when the plugin is updated. A model that is not in the list says "no price" and stays out of the total.
 
 ## Privacy
 
-- Personal data never leaves your machine; `~/.footprint/` holds token counters per message id, session ids, your settings and a one-way hash of each log file's path: never prompts, code or project names. (An `error.log` there, written only when something fails, can name a file.)
+- Personal data never leaves your machine; `~/.footprint/` holds token counters per message id, the length and a one-way hash of each part of Claude's answers, session ids, your settings and a one-way hash of each log file's path: never prompts, code or project names. (An `error.log` there, written only when something fails, can name a file.)
 - The team edition reads emails and IDs (from the export or the API) only to count people in memory; they are never written. Any breakdown with a group under 5 people is dropped, in the API, any day, product and model group under 5 people is left out of every number, and fewer than 5 people overall is refused. The API key is read from the environment and never stored.
 - Nothing ranks or compares people. Evil mode never appears on team pages.
 

@@ -11,6 +11,8 @@ The plugin and the VS Code extension have their own version numbers. The extensi
 - Claude Code replaces the old plugin by itself; Codex, Gemini CLI and VS Code need the old one removed. See
   [Coming from Thirsty Tokens](README.md#coming-from-thirsty-tokens).
 - The folder is now `plugins/footprint`: scripts and scheduled jobs that call `plugins/thirsty-tokens` must change.
+- Claude Code sometimes logs a placeholder, such as 2, instead of an answer's output tokens. Footprint AI now notices,
+  estimates the output from the answer's length and says so on the receipt. Recent days can go up.
 
 ## Plugin 0.14.0 (unreleased)
 

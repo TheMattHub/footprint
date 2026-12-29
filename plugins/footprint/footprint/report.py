@@ -25,6 +25,7 @@ def summarize(tokens_by_model, factors):
     imp = core.impact(e, factors)
     total = sum(by_type.values())
     return {"impact": imp, "by_type": by_type, "tokens": total, "unknown_tokens": unknown,
+            "output_estimated": sum(t.get("output_estimated", 0) for t in tokens_by_model.values()),
             "per_model": per_model, "values": core.values(imp, factors, total)}
 
 
@@ -67,6 +68,8 @@ def receipt(title, s, factors, width=46, bill=None, signoff=None):
     ]
     if s["unknown_tokens"]:
         rows += [f" {s['unknown_tokens']:,} tokens from unknown models", " not estimated"]
+    if s["output_estimated"]:
+        rows += [f" {s['output_estimated']:,} output tokens estimated", " from the text: the log had a placeholder"]
     if bill:
         rows += [f" API list prices of {bill['revision']}:", " not your bill if you have a subscription"]
         if any(c is None for _, c in bill["models"]):

@@ -43,8 +43,8 @@ In Claude Code (in Codex type `footprint`, in Gemini CLI `/footprint`):
 - **A `UserPromptExpansion` hook** answers a command when the module cannot. In Codex and Gemini CLI a hook
   that sees each prompt does this; it ignores and never stores other prompts.
 - **The commands** pre-approve one program, the plugin's own launcher, `scripts/fp`.
-- **It stores** message ids, session ids, days, model names, token counts, your settings and a one-way hash
-  of each log file's path. It never stores prompts, code or project names. If something fails, the Python error goes to
+- **It stores** message ids, session ids, days, model names, token counts, the length and a one-way hash of each
+  part of Claude's answers, your settings and a one-way hash of each log file's path. It never stores prompts, code or project names. If something fails, the Python error goes to
   `~/.footprint/error.log`, which can name a file.
 - **It sends nothing by default.** Two features you must turn on use the network:
   - `auditor roast on` runs `claude -p` with today's numbers to write a fresh line, about 1,300 tokens each.

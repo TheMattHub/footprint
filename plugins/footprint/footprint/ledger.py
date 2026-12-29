@@ -3,6 +3,8 @@
 Design notes:
 - Only usage counters are stored (message id, day, model, four token counts). No prompts, no paths:
   a log file is remembered by a hash of its path, because the path holds the project's name.
+- Claude Code can log a placeholder instead of an answer's output tokens. The length of each part of an
+  answer is therefore kept too, under a hash of that part, and the totals estimate the output from it.
 - Logs are append-only JSONL; we keep a byte offset per file and read only new bytes.
 - Streamed responses repeat one message id on several lines; the upsert keeps the max of
   each counter, so re-reading or duplicates never double count.
@@ -32,6 +34,8 @@ def connect():
         CREATE INDEX IF NOT EXISTS msgs_day ON msgs(day);
         CREATE TABLE IF NOT EXISTS billing (id TEXT PRIMARY KEY, cache_write_1h INT, fast INT);
         CREATE TABLE IF NOT EXISTS billing_files (path TEXT PRIMARY KEY, offset INT);
+        CREATE TABLE IF NOT EXISTS visible (id TEXT, part INT, chars INT, PRIMARY KEY (id, part)) WITHOUT ROWID;
+        CREATE TABLE IF NOT EXISTS visible_files (path TEXT PRIMARY KEY, offset INT);
         CREATE TABLE IF NOT EXISTS files (path TEXT PRIMARY KEY, offset INT, mtime REAL);
         CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT);
         """
@@ -170,6 +174,25 @@ def _billing(obj):
     return (hour, fast) if hour or fast else None
 
 
+def _visible(rid, msg):
+    """[(record id, part, characters)] for what a Claude message shows: text, thinking and tool calls. An answer
+    is spread over several log lines, and a line can be read again from a resumed chat's copy; `part`, a
+    one-way hash, tells a new part from a repeated one. The id in it keeps equal texts in two answers apart."""
+    content, out = msg.get("content"), []
+    for b in content if isinstance(content, list) else [{"type": "text", "text": content}]:
+        kind = b.get("type") if isinstance(b, dict) else None
+        if kind in ("text", "thinking"):
+            body = b.get(kind)
+        elif kind in ("tool_use", "server_tool_use"):
+            body = json.dumps(b.get("input") or {}, ensure_ascii=False)
+        else:
+            continue
+        if body and isinstance(body, str):
+            key = "\0".join((rid, kind, b.get("id") or body)).encode("utf-8", "surrogatepass")
+            out.append((rid, int.from_bytes(hashlib.sha256(key).digest()[:8], "big", signed=True), len(body)))
+    return out
+
+
 def parse(obj, state):
     """Any tool's log line -> record or None. The line's own shape says which tool wrote it, so
     files need no classifying (Gemini subagent logs, for one, have no telltale name)."""
@@ -193,6 +216,11 @@ ON CONFLICT(id) DO UPDATE SET
 UPSERT_BILLING = """
 INSERT INTO billing VALUES (?,?,?)
 ON CONFLICT(id) DO UPDATE SET cache_write_1h=MAX(cache_write_1h, excluded.cache_write_1h), fast=MAX(fast, excluded.fast)
+"""
+
+
+UPSERT_VISIBLE = """
+INSERT INTO visible VALUES (?,?,?) ON CONFLICT(id, part) DO UPDATE SET chars=MAX(chars, excluded.chars)
 """
 
 
@@ -238,12 +266,12 @@ def ingest_file(db, path):
     return n
 
 
-def ingest_billing(db, path):
-    """Like ingest_file, but only what the prices need, from Claude Code logs, with read offsets of its own.
+def _ingest_extra(db, path, offsets, store):
+    """Like ingest_file, but for what a table beside msgs needs from Claude Code logs, with read offsets of its own.
     So it catches up on logs that an older version, or a session still running one, has already counted,
-    and it can never change a token count."""
+    and it never touches msgs. store(obj, record) writes one line and says whether it did."""
     size, pk = os.path.getsize(path), path_key(path)
-    row = db.execute("SELECT offset FROM billing_files WHERE path=?", (pk,)).fetchone()
+    row = db.execute(f"SELECT offset FROM {offsets} WHERE path=?", (pk,)).fetchone()
     offset = row[0] if row and row[0] <= size else 0
     if row and offset == size:
         return 0
@@ -254,14 +282,30 @@ def ingest_billing(db, path):
             try:
                 obj = json.loads(raw.decode("utf-8", "replace"))
                 rec = _claude(obj, None)
-                extra = rec and _billing(obj)
+                n += bool(rec and store(obj, rec))
             except (ValueError, TypeError, AttributeError, KeyError):
-                extra = None  # the tokens still count, at the usual price
-            if extra:
-                db.execute(UPSERT_BILLING, (rec[0],) + extra)
-                n += 1
-        db.execute("INSERT OR REPLACE INTO billing_files VALUES (?,?)", (pk, offset))
+                pass  # the tokens still count, as logged and at the usual price
+        db.execute(f"INSERT OR REPLACE INTO {offsets} VALUES (?,?)", (pk, offset))
     return n
+
+
+def ingest_billing(db, path):
+    """What the prices need."""
+    def store(obj, rec):
+        extra = _billing(obj)
+        if extra:
+            db.execute(UPSERT_BILLING, (rec[0],) + extra)
+        return extra
+    return _ingest_extra(db, path, "billing_files", store)
+
+
+def ingest_visible(db, path):
+    """What it takes to notice a placeholder output count and to estimate the real one."""
+    def store(obj, rec):
+        parts = _visible(rec[0], obj["message"])
+        db.executemany(UPSERT_VISIBLE, parts)
+        return parts
+    return _ingest_extra(db, path, "visible_files", store)
 
 
 def scan(db, root, max_age_days=None, ingest=ingest_file):
@@ -280,16 +324,36 @@ def scan(db, root, max_age_days=None, ingest=ingest_file):
     return n
 
 
+# msgs with the output corrected. A count below half of what the visible text needs is a placeholder; the
+# estimate from the text replaces it. 3.5 characters per token is a rough average; half of it leaves room for
+# text that packs more into a token. Thinking that the log does not show is missing, so the real output can
+# be higher. Under 20 tokens it is not worth guessing. No prompt tokens at all means an error message or an
+# answer restored from history, not a request. Worked out on reading, so the order in which lines arrive
+# does not matter and msgs keeps what was logged.
+CHARS_PER_TOKEN = 3.5
+COUNTED = f"""
+(SELECT id, day, model, input, cache_write, cache_read,
+        CASE WHEN placeholder THEN CAST(ROUND(needed) AS INT) ELSE logged END AS output,
+        CASE WHEN placeholder THEN CAST(ROUND(needed) AS INT) ELSE 0 END AS estimated
+ FROM (SELECT *, needed > 20 AND logged < needed / 2 AND input + cache_write + cache_read > 0 AS placeholder
+       FROM (SELECT id, day, model, input, output AS logged, cache_write, cache_read,
+                    COALESCE((SELECT SUM(chars) FROM visible WHERE visible.id = msgs.id), 0) / {CHARS_PER_TOKEN} AS needed
+             FROM msgs)))
+"""
+
+
 def totals(db, since_day, until_day=None):
-    """Token totals per model for days in [since_day, until_day]."""
+    """Token totals per model for days in [since_day, until_day]. output_estimated, there only when it is not 0,
+    is the part of output that was estimated from the text."""
     until_day = until_day or "9999-12-31"
     rows = db.execute(
-        "SELECT model, SUM(input), SUM(output), SUM(cache_write), SUM(cache_read) FROM msgs "
-        "WHERE day >= ? AND day <= ? GROUP BY model",
+        "SELECT model, SUM(input), SUM(output), SUM(cache_write), SUM(cache_read), SUM(estimated) "
+        f"FROM {COUNTED} WHERE day >= ? AND day <= ? GROUP BY model",
         (since_day, until_day),
     ).fetchall()
-    return {m: {"input": a or 0, "output": b or 0, "cache_write": c or 0, "cache_read": d or 0}
-            for m, a, b, c, d in rows}
+    return {m: {"input": a or 0, "output": b or 0, "cache_write": c or 0, "cache_read": d or 0,
+                **({"output_estimated": e} if e else {})}
+            for m, a, b, c, d, e in rows}
 
 
 def billed(db, since_day, thresholds):
@@ -300,7 +364,7 @@ def billed(db, since_day, thresholds):
     rows = db.execute(
         f"SELECT model, day, {over if thresholds else 0} AS over_size, COALESCE(fast, 0) AS is_fast, SUM(input), SUM(output), "
         "SUM(cache_write), SUM(cache_read), SUM(COALESCE(cache_write_1h, 0)) "
-        "FROM msgs LEFT JOIN billing USING (id) WHERE day >= ? GROUP BY model, day, over_size, is_fast",
+        f"FROM {COUNTED} LEFT JOIN billing USING (id) WHERE day >= ? GROUP BY model, day, over_size, is_fast",
         (since_day,),
     ).fetchall()
     return [(m, day, o, bool(f), {"input": a, "output": b, "cache_write": c, "cache_read": d, "cache_write_1h": h})
@@ -310,7 +374,7 @@ def billed(db, since_day, thresholds):
 def daily(db, days):
     start = (date.today() - timedelta(days=days - 1)).isoformat()
     rows = db.execute(
-        "SELECT day, model, SUM(input), SUM(output), SUM(cache_write), SUM(cache_read) FROM msgs "
+        f"SELECT day, model, SUM(input), SUM(output), SUM(cache_write), SUM(cache_read) FROM {COUNTED} "
         "WHERE day >= ? GROUP BY day, model ORDER BY day",
         (start,),
     ).fetchall()
