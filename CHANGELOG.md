@@ -13,6 +13,9 @@ The plugin and the VS Code extension have their own version numbers. The extensi
 - The folder is now `plugins/footprint`: scripts and scheduled jobs that call `plugins/thirsty-tokens` must change.
 - Claude Code sometimes logs a placeholder, such as 2, instead of an answer's output tokens. Footprint AI now notices,
   estimates the output from the answer's length and says so on the receipt. Recent days can go up.
+- In an ordinary Claude chat, ask how much water the chat used: Claude answers with the water, CO2 and API price of that
+  chat, measured or estimated, and everyday comparisons such as phone charges and km on an e-bike. The plugin must be on
+  for your claude.ai account. For this, every chat now carries one more skill sentence, about 50 tokens.
 
 ## Plugin 0.14.0 (unreleased)
 

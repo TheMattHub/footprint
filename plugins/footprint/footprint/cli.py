@@ -15,7 +15,7 @@ import traceback
 import webbrowser
 from datetime import date, datetime, timedelta
 
-from . import core, ledger, messages, prices, report
+from . import chat, core, ledger, messages, prices, report
 
 DEFAULT_CONFIG = {"mode": "gentle", "muted_until": None, "step_wh": 200, "pace": "normal", "fancy": False, "screen": "app", "roast": False, "tips": True}
 POPUPS = ("stage", "glass", "scene", "float")  # the fancy styles that open a window of their own
@@ -441,6 +441,76 @@ def cmd_project(_args):
         print(f"{FACES['gentle'][0]} {line}")
 
 
+def cmd_chat(_args):
+    """One ordinary chat, from its counters or from its steps and length (claude-skills/chat). On stdin, one line per model
+    'measured model input output cache_write cache_read steps', or a single 'estimated model kind steps chars'. Nothing is stored."""
+    if sys.stdin.isatty():
+        sys.exit("In a Claude chat, ask Claude for the chat's footprint.")
+    lines = [x.split() for x in sys.stdin.read().splitlines() if x.strip()]
+    if not lines:
+        sys.exit("No chat to count.")
+    measured = lines[0][0] == "measured"
+    rows, steps, model_steps = {b: {} for b in core.BANDS}, 0, {}  # band -> model -> tokens; a measured chat has the same in all three
+    for line in lines:
+        try:
+            if measured:
+                how, model, *counts = line
+                counts = [int(c) for c in counts]
+                if how != "measured" or len(counts) != len(core.TOKEN_TYPES) + 1 or min(counts) < 0 or counts[-1] < 1:
+                    raise ValueError
+                bands = dict.fromkeys(core.BANDS, dict(zip(core.TOKEN_TYPES, counts)))
+                n = counts[-1]
+            else:
+                how, model, kind, n, chars = line
+                n, chars = int(n), int(chars)
+                if how != "estimated" or len(lines) > 1 or kind not in chat.START or n < 1 or chars < 0:
+                    raise ValueError
+                bands = chat.estimate(kind, n, chars)
+        except ValueError:
+            sys.exit("Not 'measured model input output cache_write cache_read steps' or one "
+                     f"'estimated model {'|'.join(chat.START)} steps chars': {' '.join(line)}")
+        if not chat.possible(bands["central"], n):
+            sys.exit(f"No chat of {n} step{'s' if n != 1 else ''} can have these counts. Check the numbers and their order: {' '.join(line)}")
+        steps += n
+        model_steps[model] = model_steps.get(model, 0) + n
+        for b in core.BANDS:
+            total = rows[b].setdefault(model, dict.fromkeys(core.TOKEN_TYPES, 0))
+            for kind_, count in bands[b].items():
+                total[kind_] += count
+    factors, price_list, today = core.load_factors(), prices.load_prices(), date.today().isoformat()
+    s = {b: report.summarize(rows[b], factors) for b in core.BANDS}
+    unknown = s["central"]["unknown_tokens"]
+    if s["central"]["tokens"] > unknown:
+        # The low tokens go with the low factors and the high with the high.
+        imp = {k: {b: s[b]["impact"][k][b] for b in core.BANDS} for k in ("wh", "water_l", "co2_g")}
+        co2_kg = {b: x / 1000 for b, x in imp["co2_g"].items()}
+        print(f"This chat so far: 💧 {small_or_large(imp['water_l'], 'mL', 'L')} of water · "
+              f"🌳 {small_or_large(co2_kg, 'g', 'kg')} CO2")
+        same = core.comparisons(imp, factors)
+        if same:
+            print("About the same as " + " · ".join(same))
+    n = {b: s[b]["tokens"] for b in core.BANDS}
+    count = f"Measured: {n['central']:,}" if measured else f"Estimated: about {n['central']:,} (range {n['low']:,}–{n['high']:,})"
+    print(f"{count} tokens in {steps} step{'s' if steps != 1 else ''}"
+          + (f", {unknown:,} of them from models we cannot estimate" if 0 < unknown < n["central"] else "")
+          + (". Water and CO2 cannot be estimated for this model." if unknown == n["central"]
+             else ". Water and CO2 are estimates, not measurements."))
+    known = {m: prices.price_of(m, today, price_list) for m in rows["central"]}
+    if all(known.values()):
+        # How long the cache is kept is not known here, so the price runs from all 5 minutes to all 1 hour.
+        # Long prompts can cost more; the average prompt decides, as the single ones are not known either.
+        low, high = (prices.fmt(sum(prices.dollars({**t, "cache_write_1h": t["cache_write"] * hour}, known[m],
+                                                   (sum(t.values()) - t["output"]) // model_steps[m]) for m, t in rows[b].items()))
+                     for b, hour in (("low", 0), ("high", 1)))
+        print(f"At API prices: {low if low == high else f'{low} to {high}'}. With a subscription you do not pay this.")
+    else:
+        print(f"No API price known for {', '.join(m for m, p in known.items() if not p)}.")
+    per_step = (n["central"] - s["central"]["by_type"]["output"]) // steps
+    if per_step >= 100_000:
+        print(f"Each step re-reads about {round(per_step, -3):,} tokens. A new chat for the next topic, and turning off "
+              "connectors and skills you do not use, make every step lighter.")
+
+
 def open_page(url):
     """On Linux the browser inherits our output, and whoever reads it would wait until the browser closes."""
     null, saved = os.open(os.devnull, os.O_WRONLY), [(fd, os.dup(fd)) for fd in (1, 2)]
@@ -733,7 +803,7 @@ COMMANDS = {
     "hook": cmd_hook, "answer": cmd_answer, "prompt": cmd_prompt, "receipt": cmd_receipt, "report": cmd_report, "mode": cmd_mode,
     "mute": cmd_mute, "unmute": cmd_unmute, "setup-statusline": cmd_setup_statusline, "team": cmd_team,
     "fancy": cmd_fancy, "pace": cmd_pace, "screen": cmd_screen, "popup": cmd_popup, "tips": cmd_tips, "roast": cmd_roast, "roast-prepare": cmd_roast_prepare,
-    "watch": cmd_watch, "project": cmd_project,
+    "watch": cmd_watch, "project": cmd_project, "chat": cmd_chat,
 }
 ALIASES = {"evil": ["mode", "evil"], "gentle": ["mode", "gentle"], "statusline": ["setup-statusline"],
            "today": ["receipt", "today"], "week": ["receipt", "week"], "month": ["receipt", "month"]}
