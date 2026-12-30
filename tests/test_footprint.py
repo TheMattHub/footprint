@@ -19,7 +19,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PLUGIN = os.path.join(ROOT, "plugins", "footprint")
 sys.path.insert(0, PLUGIN)
 
-from footprint import advice, cli, core, ledger, messages, prices, report  # noqa: E402
+from footprint import advice, chat, cli, core, ledger, messages, prices, report  # noqa: E402
 
 
 def assistant_line(mid, out=500, inp=10, cw=1000, cr=20000, model="claude-opus-4-5-20251101", ts=None):
@@ -680,11 +680,28 @@ class TestHook(Env):
 
     def test_estimated_chat(self):
         out = self.run_fp("chat", stdin="estimated claude-opus-5-6 tools 6 48000").stdout
-        self.assertIn("Estimated: about 844,286 (range 470,057–1,405,090) tokens in 6 steps.", out)
+        self.assertIn("Estimated: about 1,144,286 (range 830,057–1,525,090) tokens in 6 steps.", out)
         self.assertNotIn("Measured", out)
         plain = self.run_fp("chat", stdin="estimated claude-opus-5-6 plain 1 100").stdout
         self.assertIn("in 1 step.", plain)
         self.assertNotIn("Each step", plain)
+
+    def test_estimate_of_a_chat_with_many_tools(self):
+        # Measured chats, numbers only: steps and characters by eye, then the real tokens and those written to the cache.
+        for steps, chars, real, written in ((10, 60_000, 1_762_792, 60_418), (13, 95_000, 2_674_664, 71_121), (6, 48_000, 1_084_694, 48_411)):
+            e = chat.estimate("tools", steps, chars)
+            total = {b: sum(t.values()) for b, t in e.items()}
+            self.assertLess(abs(total["central"] / real - 1), 0.15)
+            self.assertTrue(total["low"] < real < total["high"])
+            self.assertLess(abs(e["central"]["cache_write"] / written - 1), 0.15)
+        self.assertEqual(chat.estimate("plain", 1, 0)["central"], {"input": 0, "output": 0, "cache_write": 25_000, "cache_read": 0})
+
+    def test_long_estimate_says_it_is_weak(self):
+        weak = "the estimate is weak"
+        self.assertIn(weak, self.run_fp("chat", stdin="estimated claude-opus-5-6 tools 100 600000").stdout)
+        self.assertNotIn(weak, self.run_fp("chat", stdin="estimated claude-opus-5-6 tools 99 600000").stdout)
+        self.assertGreater(sum(chat.estimate("tools", 110, 700_000)["high"].values()), 64_673_290)  # what that chat really used
+        self.assertNotIn(weak, self.run_fp("chat", stdin="measured claude-opus-5-6 20 50000 400000 20000000 120").stdout)
 
     def test_chat_with_an_unknown_model(self):
         out = self.run_fp("chat", stdin="measured mystery-1 1 2 3 4 1").stdout
