@@ -495,6 +495,8 @@ def cmd_chat(_args):
           + (f", {unknown:,} of them from models we cannot estimate" if 0 < unknown < n["central"] else "")
           + (". Water and CO2 cannot be estimated for this model." if unknown == n["central"]
              else ". Water and CO2 are estimates, not measurements."))
+    if not measured and steps >= chat.LONG:
+        print("In a chat this long the estimate is weak: the real numbers can be much higher, even above the range.")
     known = {m: prices.price_of(m, today, price_list) for m in rows["central"]}
     if all(known.values()):
         # How long the cache is kept is not known here, so the price runs from all 5 minutes to all 1 hour.
