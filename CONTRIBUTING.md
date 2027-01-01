@@ -21,5 +21,6 @@ Likely to be declined, and why:
 - Run the tests: `python3 -m unittest discover tests`. They read only temporary folders, never your real logs.
 - Show the failing case on the real code path in your issue or PR (a command and its output).
 - One concern per pull request. Write the PR title as a release note ("Gemini reader: count tool-use tokens as input").
+- Describe what users will notice in `CHANGELOG.md`, under a `## Next` heading at the top (add it if it is missing). Leave the version numbers alone: they go up at release.
 - Never commit real session logs or a real spend export. Fixtures use real field shapes with made-up numbers.
 - Comment on why a non-obvious choice was made, not on what the code does.
