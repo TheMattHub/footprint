@@ -14,7 +14,7 @@ All three changes are by [@portioli-labs](https://github.com/portioli-labs).
 - Where that chat has no token counter, the estimate for chats with many tools starts from values checked on ten measured
   chats. From 100 steps on, the range is wider and the answer says that the estimate is weak. ([#24](https://github.com/TheMattHub/footprint/pull/24))
 - Claude Code sometimes logs a placeholder, such as 2, instead of an answer's output tokens. Footprint AI now notices,
-  estimates the output from the answer's length and says so on the receipt. This is rare: about 1 answer
+  estimates the output from the answer's length and says so on the receipt. Recent days can go up a little: it was about 1 answer
   in 8,000 in the real logs we checked. ([#22](https://github.com/TheMattHub/footprint/pull/22))
 
 ## Plugin 0.15.0 (unreleased)
